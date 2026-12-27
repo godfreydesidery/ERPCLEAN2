@@ -98,7 +98,7 @@
                     <td class="small">{{ lc.basis | enumLabel }}</td>
                     <td class="small">{{ lc.currency }}</td>
                     <td class="num">{{ +lc.totalChargeAmount | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ lc.createdAt | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ lc.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/landed-costs/uid', lc.uid]"

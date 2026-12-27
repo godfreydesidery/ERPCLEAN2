@@ -388,8 +388,8 @@
                         <tr>
                           <td class="mono fw-semibold">{{ bill.billNumber }}</td>
                           <td class="small">{{ bill.supplierInvoiceNo || '—' }}</td>
-                          <td class="small">{{ bill.billDate | appDate }}</td>
-                          <td class="small">{{ (bill.dueDate | appDate) || '—' }}</td>
+                          <td class="text-nowrap small">{{ bill.billDate | appDate }}</td>
+                          <td class="text-nowrap small">{{ (bill.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(bill.grossAmount) }}</td>
                           <td class="num fw-semibold text-danger">
                             {{ fmtMoney(bill.outstandingAmount) }}

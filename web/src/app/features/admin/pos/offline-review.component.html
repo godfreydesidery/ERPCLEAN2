@@ -103,7 +103,7 @@
                             </div>
                           }
                         </td>
-                        <td class="text-muted">{{ (i.createdAt | appDate:'datetime') || '—' }}</td>
+                        <td class="text-nowrap text-muted">{{ (i.createdAt | appDate:'datetime') || '—' }}</td>
                         <td>
                           <div class="d-flex flex-wrap gap-1">
                             @if (i.kind === 'HELD' && i.heldRequest) {
@@ -219,7 +219,7 @@
                         <td>{{ p.tillName || '—' }}</td>
                         <td>{{ reasonLabel(p.reason) }}</td>
                         <td>{{ p.switchedByName || '—' }}</td>
-                        <td class="text-muted">{{ (p.startedAt | appDate:'datetime') || '—' }}</td>
+                        <td class="text-nowrap text-muted">{{ (p.startedAt | appDate:'datetime') || '—' }}</td>
                         <td class="text-muted">
                           @if (p.endedAt) { {{ p.endedAt | appDate:'datetime' }} } @else { Still offline }
                         </td>

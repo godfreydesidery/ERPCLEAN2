@@ -184,6 +184,8 @@ export interface SalesOrderDto {
    * when the order was never submitted for approval.
    */
   approvalStatus?: SalesOrderApprovalStatus | null;
+  /** Whether the company uses order approval. Null on list rows. */
+  approvalEnabled?: boolean | null;
 }
 
 // ── DeliveryLineDto ───────────────────────────────────────────────────────────────

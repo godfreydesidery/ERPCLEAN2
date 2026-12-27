@@ -69,7 +69,7 @@
           <tbody>
             @for (m of t.movements; track $index) {
               <tr>
-                <td>{{ m.occurredAt | appDate: 'datetime' }}</td>
+                <td class="text-nowrap">{{ m.occurredAt | appDate: 'datetime' }}</td>
                 <td>{{ m.type | enumLabel }}</td>
                 <td>
                   {{ (m.documentType | enumLabel) || '—' }}

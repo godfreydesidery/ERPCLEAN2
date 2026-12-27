@@ -15,5 +15,8 @@ public interface SalesOrderRepository extends JpaRepository<SalesOrder, Long> {
     @Query("SELECT o.companyId FROM SalesOrder o WHERE o.uid = :uid")
     Optional<Long> findCompanyIdByUid(@Param("uid") String uid);
 
+    /** Company-scoped lookup by id. */
+    Optional<SalesOrder> findByCompanyIdAndId(Long companyId, Long id);
+
     Page<SalesOrder> findByCompanyId(Long companyId, Pageable pageable);
 }

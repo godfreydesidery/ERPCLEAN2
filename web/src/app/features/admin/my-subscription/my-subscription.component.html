@@ -124,7 +124,7 @@
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
                         <td>{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</td>
-                        <td>{{ inv.dueOn | appDate }}</td>
+                        <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
                         <td>{{ inv.status | enumLabel }}</td>
                         <td>
@@ -160,9 +160,9 @@
                   <tbody>
                     @for (p of s.payments; track p.uid) {
                       <tr>
-                        <td>{{ p.paidOn | appDate }}</td>
+                        <td class="text-nowrap">{{ p.paidOn | appDate }}</td>
                         <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
-                        <td>{{ p.paidUntil | appDate }}</td>
+                        <td class="text-nowrap">{{ p.paidUntil | appDate }}</td>
                         <td>{{ p.reference || '—' }}</td>
                       </tr>
                     }

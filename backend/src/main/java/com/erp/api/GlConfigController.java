@@ -2,6 +2,7 @@ package com.erp.api;
 
 import com.erp.modules.gl.domain.dto.GlConfigDto;
 import com.erp.modules.gl.domain.dto.SetGlConfigRequest;
+import com.erp.modules.gl.domain.enums.GlConfigKey;
 import com.erp.modules.gl.service.GlConfigService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -44,5 +45,12 @@ public class GlConfigController {
     @PreAuthorize("@perm.has('GL.VIEW')")
     public List<GlConfigDto> list(@RequestParam Long companyId) {
         return service.list(companyId);
+    }
+
+    /** The uses with no posting account yet: what "Add Posting Account" can offer (#563). */
+    @GetMapping("/unset-keys")
+    @PreAuthorize("@perm.has('GL.VIEW')")
+    public List<GlConfigKey> unsetKeys(@RequestParam Long companyId) {
+        return service.unsetKeys(companyId);
     }
 }

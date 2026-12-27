@@ -86,8 +86,10 @@ public class ChartOfAccountController {
             + "or @perm.has('PETTY_CASH.MANAGE') or @perm.has('AP.BILL.ENTER') "
             + "or @perm.has('HR.LOAN.MANAGE') or @perm.has('HR.PAYCOMPONENT.MANAGE') "
             + "or @perm.has('FA.CATEGORY.MANAGE')")
-    public ApiResponse<List<AccountDto>> list(@RequestParam Long companyId, Pageable pageable) {
-        Page<AccountDto> page = service.list(companyId, pageable);
+    public ApiResponse<List<AccountDto>> list(@RequestParam Long companyId,
+                                              @RequestParam(required = false) String q,
+                                              Pageable pageable) {
+        Page<AccountDto> page = service.list(companyId, q, pageable);
         return ApiResponse.ok(page.getContent(), PageMeta.from(page));
     }
 }

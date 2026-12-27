@@ -43,6 +43,7 @@
                               [(ngModel)]="agentUid"
                               [options]="agentOptions()"
                               placeholder="All agents" />
+              <app-lookup-notice [state]="agentsFailure()" what="agent" />
             </div>
           }
           @if (canFilterRoute()) {
@@ -54,6 +55,7 @@
                               [(ngModel)]="routeUid"
                               [options]="routeOptions()"
                               placeholder="All routes" />
+              <app-lookup-notice [state]="routesFailure()" what="route" />
             </div>
           }
           @if (canFilterSupplier()) {
@@ -65,6 +67,7 @@
                               [(ngModel)]="supplierUid"
                               [options]="supplierOptions()"
                               placeholder="All suppliers" />
+              <app-lookup-notice [state]="suppliersFailure()" what="supplier" />
             </div>
           }
           <!-- RPT-08: the shared branch picker. Blank = All branches — for branch-limited staff

@@ -22,6 +22,7 @@ import {
   FixedAssetStatus,
 } from './models/fixed-assets.model';
 import { todayLocal } from '../../../shared/date.util';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
@@ -43,7 +44,7 @@ interface CategoryGroup {
  */
 @Component({
   selector: 'app-fa-register-report',
-  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
+  imports: [LookupNoticeComponent, AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './fa-register-report.component.html',
   styleUrl: './fa-register-report.component.scss',
 })
@@ -66,6 +67,11 @@ export class FaRegisterReportComponent implements OnInit {
   readonly branchOptions = computed<UidOption[]>(() =>
     this.branches().map((b) => ({ uid: b.uid, label: b.name, hint: b.code })),
   );
+
+  /** Why a filter's list is empty, when it could not be read (#563 W22). */
+  readonly categoriesFailure = signal<LookupFailure | null>(null);
+  readonly branchesFailure = signal<LookupFailure | null>(null);
+  readonly costCentresFailure = signal<LookupFailure | null>(null);
 
   readonly statusOptions: readonly { value: FixedAssetStatus; label: string }[] = [
     { value: 'IN_SERVICE', label: 'In service' },
@@ -132,11 +138,11 @@ export class FaRegisterReportComponent implements OnInit {
             const company = list[0];
             this.faService.listCategories(company.id).subscribe({
               next: (cats) => this.categories.set(cats.filter((c) => c.status === 'ACTIVE')),
-              error: () => undefined,
+              error: (err: unknown) => this.categoriesFailure.set(lookupFailure(err)),
             });
             this.branchService.list(company.uid).subscribe({
               next: (bs) => this.branches.set(bs),
-              error: () => undefined,
+              error: (err: unknown) => this.branchesFailure.set(lookupFailure(err)),
             });
             this.costCentreService.listDimensions(company.id).subscribe({
               next: (dims) => {
@@ -145,10 +151,10 @@ export class FaRegisterReportComponent implements OnInit {
                 this.costCentreService.listValues(cc.uid, 0, 200).subscribe({
                   next: ({ rows }) =>
                     this.costCentres.set(rows.map((v) => ({ uid: v.uid, label: v.name, hint: v.code }))),
-                  error: () => undefined,
+                  error: (err: unknown) => this.costCentresFailure.set(lookupFailure(err)),
                 });
               },
-              error: () => undefined,
+              error: (err: unknown) => this.costCentresFailure.set(lookupFailure(err)),
             });
           },
           error: () => undefined,

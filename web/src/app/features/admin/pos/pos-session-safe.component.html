@@ -44,7 +44,7 @@
             <tbody>
               @for (t of topUps(); track t.uid) {
                 <tr>
-                  <td>{{ (t.recordedAt | appDate:'datetime') || '—' }}</td>
+                  <td class="text-nowrap">{{ (t.recordedAt | appDate:'datetime') || '—' }}</td>
                   <td>{{ t.recordedByName || '—' }}</td>
                   <td>{{ t.approvedByName || '—' }}</td>
                   <td>{{ t.note || '—' }}</td>

@@ -131,7 +131,7 @@
                         <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
                       </span>
                     </td>
-                    <td>{{ r.submittedAt | appDate }}</td>
+                    <td class="text-nowrap">{{ r.submittedAt | appDate }}</td>
                     <td class="text-center">
                       @if (r.autoApproved) {
                         <i role="img" class="bi bi-check-circle-fill text-success" aria-label="Auto-approved"></i>

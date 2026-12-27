@@ -78,7 +78,7 @@
                   <td>{{ typeLabel(op.documentType) }}</td>
                   <td class="num">{{ op.currency }} {{ fmtMoney(op.amount) }}</td>
                   <td>{{ op.createdByName || '—' }}</td>
-                  <td>{{ op.createdAt | appDate:'datetime' }}</td>
+                  <td class="text-nowrap">{{ op.createdAt | appDate:'datetime' }}</td>
                   <td>
                     <span class="status-tag" [class]="'status-tag status-tag--' + statusOf(op).tone">
                       <span class="status-tag__dot" aria-hidden="true"></span>{{ statusOf(op).label }}

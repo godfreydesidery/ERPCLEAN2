@@ -110,8 +110,8 @@
                       @for (row of applyRows(); track row.bill.uid) {
                         <tr>
                           <td class="mono fw-semibold">{{ row.bill.billNumber }}</td>
-                          <td>{{ row.bill.billDate | appDate }}</td>
-                          <td>{{ (row.bill.dueDate | appDate) || '—' }}</td>
+                          <td class="text-nowrap">{{ row.bill.billDate | appDate }}</td>
+                          <td class="text-nowrap">{{ (row.bill.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(row.bill.outstandingAmount) }}</td>
                           <td>
                             <label [for]="'dnApply_' + row.bill.uid" class="visually-hidden">
@@ -201,7 +201,7 @@
                 @for (row of filtered(); track row.uid) {
                   <tr>
                     <td class="mono fw-semibold">{{ row.debitNoteNumber }}</td>
-                    <td>{{ row.noteDate | appDate }}</td>
+                    <td class="text-nowrap">{{ row.noteDate | appDate }}</td>
                     <td>{{ supplierLabel(row) }}</td>
                     <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
                     <td class="num">{{ fmtMoney(row.unappliedAmount) }}</td>

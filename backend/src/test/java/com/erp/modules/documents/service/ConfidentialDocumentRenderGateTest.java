@@ -73,7 +73,8 @@ class ConfidentialDocumentRenderGateTest {
                 mock(ArCreditNoteService.class), mock(ArAgeingQuery.class),
                 mock(QuotationService.class), numbers, modelBuilder, pdfRenderer,
                 mock(PdfStatementRenderer.class), scopeGuard, mock(OutboxPublisher.class),
-                mock(AuditService.class), new ObjectMapper(), payslips, debitNotes, permissions);
+                mock(AuditService.class), new ObjectMapper(), payslips, debitNotes, permissions,
+                mock(com.erp.modules.iam.service.UserLookupService.class));
 
         RequestContext.set(new RequestContext.Principal(7L, "sales", false, COMPANY, 20L, null));
         for (DocumentType t : new DocumentType[] {DocumentType.PAYSLIP, DocumentType.DEBIT_NOTE}) {

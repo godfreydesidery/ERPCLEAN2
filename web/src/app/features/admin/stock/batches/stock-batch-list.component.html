@@ -109,8 +109,8 @@
                   <td><span class="mono small">{{ row.productCode }}</span><br>{{ row.productName }}</td>
                   <td class="mono fw-semibold">{{ row.lotNumber }}</td>
                   <td>{{ row.branchName }}<br><span class="small text-muted">{{ row.locationName }}</span></td>
-                  <td>{{ (row.manufactureDate | appDate) || '—' }}</td>
-                  <td>{{ (row.expiryDate | appDate) || '—' }}</td>
+                  <td class="text-nowrap">{{ (row.manufactureDate | appDate) || '—' }}</td>
+                  <td class="text-nowrap">{{ (row.expiryDate | appDate) || '—' }}</td>
                   <td class="num">{{ row.daysLeft ?? '—' }}</td>
                   <td class="num">{{ row.qty }} {{ row.unitName }}</td>
                   @if (showValue()) {

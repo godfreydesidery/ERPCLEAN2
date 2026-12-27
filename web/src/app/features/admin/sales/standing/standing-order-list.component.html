@@ -104,8 +104,8 @@
                         {{ so.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="small text-muted">{{ so.startDate | appDate }}</td>
-                    <td class="small text-muted">{{ (so.nextRunDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small text-muted">{{ so.startDate | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ (so.nextRunDate | appDate) || '—' }}</td>
                     <td class="small">{{ so.currency }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"

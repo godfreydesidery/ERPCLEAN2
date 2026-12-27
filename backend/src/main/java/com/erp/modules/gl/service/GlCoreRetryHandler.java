@@ -62,7 +62,9 @@ public class GlCoreRetryHandler implements GlPostingRetryHandler {
                     longValue(a, "departmentValueId"), longValue(a, "projectId"),
                     longValue(a, "projectTaskId"),
                     // Absent on failures stored before ADR-0085, and on sales without a charge.
-                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET));
+                    decimal(a, GLPostingSafeInvoker.SERVICE_CHARGE_NET),
+                    // Absent on failures stored before #563 W19.
+                    text(a, "invoiceNumber"));
             case SALE_RETURN -> invoker.postSaleReturnInNewTx(r.companyId(), r.branchId(),
                     r.sourceRef(), text(a, "returnNumber"), text(a, "currency"),
                     decimal(a, "gross"), decimal(a, "net"), decimal(a, "vat"), r.postingDate(),

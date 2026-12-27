@@ -5,6 +5,7 @@ import com.erp.modules.ap.service.ApDebitNoteService;
 import com.erp.modules.ar.domain.dto.ArCreditNoteDto;
 import com.erp.modules.ar.domain.dto.ArStatementDto;
 import com.erp.modules.ar.service.ArAgeingQuery;
+import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.sales.domain.dto.SalesInvoiceLineDto;
 import com.erp.modules.ar.service.ArCreditNoteService;
 import com.erp.modules.documents.domain.dto.DocumentGeneratedPayload;
@@ -58,6 +59,7 @@ import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
@@ -111,6 +113,8 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
     private final OutboxPublisher          outboxPublisher;
     private final AuditService             audit;
     private final ObjectMapper             objectMapper;
+    /** Names for the "printed by" column. */
+    private final UserLookupService        userLookup;
 
     public DocumentRenderServiceImpl(
             DocumentTemplateRepository templates,
@@ -133,7 +137,9 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
             ObjectMapper objectMapper,
             PayslipService payslipService,
             ApDebitNoteService apDebitNoteService,
-            PermissionResolver permissionResolver) {
+            PermissionResolver permissionResolver,
+            UserLookupService userLookup) {
+        this.userLookup = userLookup;
         this.templates            = templates;
         this.brandings            = brandings;
         this.generatedDocs        = generatedDocs;
@@ -230,7 +236,7 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
                 .detail(Map.of("documentType", type.name(), "docNumber", docNumber,
                         "sourceUid", req.sourceUid() != null ? req.sourceUid() : "")));
 
-        return GeneratedDocumentDto.from(gd);
+        return named(gd);
     }
 
     // -------------------------------------------------------------------------
@@ -289,8 +295,17 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
             if (to        != null) predicates.add(cb.lessThanOrEqualTo(root.get("generatedAt"), to));
             return cb.and(predicates.toArray(new Predicate[0]));
         };
-        return generatedDocs.findAll(spec, pageable)
-                .map(GeneratedDocumentDto::from);
+        Page<GeneratedDocument> page = generatedDocs.findAll(spec, pageable);
+        Map<Long, String> names = userLookup.displayNamesByIds(page.getContent().stream()
+                .map(GeneratedDocument::getGeneratedBy).filter(Objects::nonNull).distinct().toList());
+        return page.map(g -> GeneratedDocumentDto.from(g,
+                g.getGeneratedBy() == null ? null : names.get(g.getGeneratedBy())));
+    }
+
+    private GeneratedDocumentDto named(GeneratedDocument g) {
+        Long by = g.getGeneratedBy();
+        return GeneratedDocumentDto.from(g,
+                by == null ? null : userLookup.displayNamesByIds(List.of(by)).get(by));
     }
 
     @Override
@@ -300,7 +315,7 @@ public class DocumentRenderServiceImpl implements DocumentRenderService {
         GeneratedDocument gd = generatedDocs.findByUid(uid)
                 .orElseThrow(() -> new NotFoundException("Generated document not found."));
         scopeGuard.assertCanActIn(principal, gd.getCompanyId());
-        return GeneratedDocumentDto.from(gd);
+        return named(gd);
     }
 
     // -------------------------------------------------------------------------

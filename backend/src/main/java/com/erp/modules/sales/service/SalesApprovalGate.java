@@ -45,6 +45,13 @@ public class SalesApprovalGate {
         this.customers      = customers;
     }
 
+    /** Whether the company has sales order approval switched on. */
+    @Transactional(readOnly = true)
+    public boolean isEnabled(Long companyId) {
+        return settings.findByCompanyId(companyId)
+                .map(SalesSettings::isSoApprovalEnabled).orElse(false);
+    }
+
     /**
      * Determines whether the order needs approval given current settings.
      * Returns {@code true} if approval is required.

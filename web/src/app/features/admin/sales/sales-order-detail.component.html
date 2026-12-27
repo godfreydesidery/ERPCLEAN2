@@ -616,7 +616,7 @@
                           {{ d.status | enumLabel }}
                         </span>
                       </td>
-                      <td>{{ d.deliveryDate | appDate }}</td>
+                      <td class="text-nowrap">{{ d.deliveryDate | appDate }}</td>
                       <td>
                         @if (d.confirmedAt) {
                           {{ d.confirmedAt | appDate:'datetime' }}

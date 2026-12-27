@@ -1,8 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { catchError, map, of } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -17,6 +19,7 @@ import {
 } from './models/approvals.model';
 import { documentTypeLabel, documentTypeOptions } from './document-type.util';
 import { ApprovalsService } from './approvals.service';
+import { ApproverRoleSelectComponent } from './approver-role-select.component';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -30,7 +33,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-approval-policy-detail',
-  imports: [RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [ApproverRoleSelectComponent, RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './approval-policy-detail.component.html',
   styleUrl: './approval-policy-detail.component.scss',
 })
@@ -42,6 +45,15 @@ export class ApprovalPolicyDetailComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
+
+  /** Role names by code; empty when they cannot be read, and the code is shown in words. */
+  readonly roleNames = toSignal(
+    this.approvalsService.listApproverRoles().pipe(
+      map((rows) => new Map(rows.map((r) => [r.code, r.name]))),
+      catchError(() => of(new Map<string, string>())),
+    ),
+    { initialValue: new Map<string, string>() },
+  );
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly branchOptions = signal<UidOption[]>([]);

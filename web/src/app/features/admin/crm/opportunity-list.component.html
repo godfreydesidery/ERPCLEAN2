@@ -105,7 +105,7 @@
                     <td class="small text-muted">{{ stageName(row.pipelineStageId) }}</td>
                     <td class="num small">{{ +row.winProbability | number:'1.0-0' }}%</td>
                     <td class="num mono">{{ row.currency }} {{ +row.estimatedValueAmount | number:'1.2-2' }}</td>
-                    <td class="small text-muted">{{ (row.expectedCloseDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small text-muted">{{ (row.expectedCloseDate | appDate) || '—' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/crm/opportunities/uid', row.uid]"

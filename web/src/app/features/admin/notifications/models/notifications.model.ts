@@ -82,6 +82,7 @@ export interface NotificationDeliveryDto {
   typeKey: string;
   /** Nullable. */
   recipientUserId: string | null;
+  recipientName?: string | null;
   channel: string;
   outcome: string;
   suppressionReason: string | null;

@@ -105,8 +105,8 @@
                   <td>{{ r.branchName }}</td>
                   <td>{{ r.tillName }}</td>
                   <td>{{ r.cashierName }}</td>
-                  <td>{{ r.openedAt | appDate:'datetime' }}</td>
-                  <td>{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
+                  <td class="text-nowrap">{{ r.openedAt | appDate:'datetime' }}</td>
+                  <td class="text-nowrap">{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
                   <td>{{ statusLabel(r.status) }}</td>
                   <td class="num">{{ r.salesAmount === null ? 'Hidden' : fmtMoney(r.salesAmount) }}</td>
                   <td class="num">{{ r.salesCount }}</td>

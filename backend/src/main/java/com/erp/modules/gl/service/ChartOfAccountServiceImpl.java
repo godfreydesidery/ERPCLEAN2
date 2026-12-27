@@ -21,6 +21,7 @@ import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -138,8 +139,14 @@ public class ChartOfAccountServiceImpl implements ChartOfAccountService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<AccountDto> list(Long companyId, Pageable pageable) {
+    public Page<AccountDto> list(Long companyId, String q, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        if (q != null && !q.isBlank()) {
+            String escaped = q.trim().toLowerCase(Locale.ROOT)
+                    .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+            return accounts.search(companyId, "%" + escaped + "%", pageable)
+                    .map(ChartOfAccountServiceImpl::toDto);
+        }
         return accounts.findByCompanyId(companyId, pageable).map(ChartOfAccountServiceImpl::toDto);
     }
 

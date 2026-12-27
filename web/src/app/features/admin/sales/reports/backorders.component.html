@@ -122,8 +122,8 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>
                     </td>
-                    <td class="small">{{ (row.orderDate | appDate) || '—' }}</td>
-                    <td class="small">{{ (row.requestedDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.orderDate | appDate) || '—' }}</td>
+                    <td class="text-nowrap small">{{ (row.requestedDate | appDate) || '—' }}</td>
                     <td>{{ row.customerName }}</td>
                     <td class="small">{{ row.branchName }}</td>
                     <td>

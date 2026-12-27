@@ -157,7 +157,7 @@
                 @for (e of rows(); track e.uid) {
                   <tr>
                     <td class="mono small">{{ e.batchNumber }}</td>
-                    <td class="small">{{ e.postingDate | appDate }}</td>
+                    <td class="text-nowrap small">{{ e.postingDate | appDate }}</td>
                     <td>{{ e.description | withoutIds }}</td>
                     <td>
                       <span class="status-tag"

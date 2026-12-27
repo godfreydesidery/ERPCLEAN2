@@ -134,6 +134,28 @@ class ApprovalsEngineIT extends PostgresIntegrationTest {
         RequestContext.clear();
     }
 
+    /** #563 W19: the step form lists the roles this tenant can use, by name, and nobody else's. */
+    @Test
+    void approverRoles_listsThisTenantsRolesByName() {
+        Organisation other = organisations.save(new Organisation("Other Tenant"));
+        Role theirs = new Role("THEIR_ROLE", "Their Role");
+        theirs.setOrganisationId(other.getId());
+        roles.save(theirs);
+        RequestContext.set(new RequestContext.Principal(buyerUser.getId(), "buyer", false,
+                company.getId(), branch.getId(), null, org.getId()));
+        try {
+            assertThat(policyService.approverRoles())
+                    .anySatisfy(r -> {
+                        assertThat(r.code()).isEqualTo("PURCHASING_MANAGER");
+                        assertThat(r.name()).isEqualTo("PM Role");
+                        assertThat(r.active()).isTrue();
+                    })
+                    .noneMatch(r -> r.code().equals("THEIR_ROLE"));
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
     // ------------------------------------------------------------------
     // 1. Happy path: two-step approval → fully APPROVED
     // ------------------------------------------------------------------

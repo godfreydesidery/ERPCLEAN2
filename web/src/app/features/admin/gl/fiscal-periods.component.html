@@ -169,8 +169,8 @@
                 @for (p of periods(); track p.uid) {
                   <tr [class.is-muted]="p.status === 'CLOSED'">
                     <td class="fw-semibold">{{ p.periodNo }}</td>
-                    <td class="small">{{ p.startDate | appDate }}</td>
-                    <td class="small">{{ p.endDate | appDate }}</td>
+                    <td class="text-nowrap small">{{ p.startDate | appDate }}</td>
+                    <td class="text-nowrap small">{{ p.endDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="p.status === 'OPEN'"

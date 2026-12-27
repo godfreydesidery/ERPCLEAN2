@@ -309,7 +309,7 @@
                     </td>
                     <td class="small">{{ inv.currency }}</td>
                     <td class="num">{{ fmtMoney(inv.grossTotalAmount) }}</td>
-                    <td class="small text-muted">{{ inv.createdAt | appDate }}</td>
+                    <td class="text-nowrap small text-muted">{{ inv.createdAt | appDate }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
                          [routerLink]="['/admin/sales-invoices/uid', inv.uid]"

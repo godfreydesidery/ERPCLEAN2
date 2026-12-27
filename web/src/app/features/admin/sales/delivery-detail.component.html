@@ -145,7 +145,7 @@
                       {{ ret.status | enumLabel }}
                     </span>
                   </td>
-                  <td class="small text-muted">{{ ret.returnDate | appDate }}</td>
+                  <td class="text-nowrap small text-muted">{{ ret.returnDate | appDate }}</td>
                   <td class="num small">{{ ret.currency }} {{ +ret.grossAmount | number:'1.2-2' }}</td>
                   <td>
                     <a class="btn btn-sm btn-outline-primary"

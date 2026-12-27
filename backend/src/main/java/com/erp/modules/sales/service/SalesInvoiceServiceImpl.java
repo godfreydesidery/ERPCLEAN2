@@ -1815,7 +1815,8 @@ public class SalesInvoiceServiceImpl implements SalesInvoiceService {
                             inv.getPaymentTermsId(),
                             // ADR-0085 A-4: the service charge has its own income account
                             lines.sumNetByPriceSource(inv.getCompanyId(), inv.getId(),
-                                    PriceSource.SERVICE_CHARGE)
+                                    PriceSource.SERVICE_CHARGE),
+                            inv.getInvoiceNumber()
                     );
                 });
     }

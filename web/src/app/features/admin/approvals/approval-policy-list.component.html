@@ -152,14 +152,9 @@
               @for (step of newSteps(); track step.sequence; let i = $index) {
                 <div class="d-flex gap-2 align-items-center mb-1">
                   <span class="status-tag status-tag--neutral" style="min-width:2rem;justify-content:center">{{ step.sequence }}</span>
-                  <input type="text" class="form-control form-control-sm"
-                         [attr.id]="'stepRole_' + i" required
-                         [attr.name]="'stepRole_' + i"
-                         [attr.aria-label]="'Step ' + step.sequence + ' approver role code'"
-                         placeholder="Approver role code"
-                         [ngModel]="step.approverRoleCode"
-                         (ngModelChange)="updateStepRole(i, $event)"
-                         [disabled]="saving()" autocomplete="off" />
+                  <app-approver-role-select [step]="step.sequence" [value]="step.approverRoleCode"
+                                            (valueChange)="updateStepRole(i, $event)"
+                                            [disabled]="saving()" />
                   @if (newSteps().length > 1) {
                     <button type="button" class="btn btn-sm btn-outline-danger"
                             [attr.aria-label]="'Remove step ' + step.sequence"

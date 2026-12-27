@@ -82,7 +82,7 @@
                       <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
                     </span>
                   </td>
-                  <td>{{ r.submittedAt | appDate }}</td>
+                  <td class="text-nowrap">{{ r.submittedAt | appDate }}</td>
                   <td>
                     @for (step of r.steps; track step.uid) {
                       @if (step.status === 'PENDING') {

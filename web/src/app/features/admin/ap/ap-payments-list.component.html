@@ -230,7 +230,7 @@
                 @for (row of rows(); track row.uid) {
                   <tr>
                     <td>{{ row.paymentNumber }}</td>
-                    <td>{{ row.paymentDate | appDate }}</td>
+                    <td class="text-nowrap">{{ row.paymentDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--info]="row.kind === 'SINGLE'"

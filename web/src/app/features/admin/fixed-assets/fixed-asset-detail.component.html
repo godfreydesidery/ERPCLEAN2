@@ -515,7 +515,7 @@
                         @for (line of schedule(); track line.uid) {
                           <tr>
                             <td class="text-muted small">{{ line.periodSeq }}</td>
-                            <td class="small">{{ line.periodDate | appDate }}</td>
+                            <td class="text-nowrap small">{{ line.periodDate | appDate }}</td>
                             <td class="num mono">{{ +line.plannedCharge | number:'1.2-2' }}</td>
                             <td class="num mono">{{ +line.accumulatedAfter | number:'1.2-2' }}</td>
                             <td class="num mono">{{ +line.nbvAfter | number:'1.2-2' }}</td>
@@ -567,7 +567,7 @@
                     <tbody>
                       @for (rv of revaluations(); track rv.uid) {
                         <tr>
-                          <td class="small">{{ rv.revaluationDate | appDate }}</td>
+                          <td class="text-nowrap small">{{ rv.revaluationDate | appDate }}</td>
                           <td>
                             <span class="status-tag"
                               [class.status-tag--ok]="rv.direction === 'UP'"

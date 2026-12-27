@@ -70,7 +70,7 @@
                 <tr>
                   <td><span class="mono small">{{ l.productCode }}</span><br>{{ l.productName }}</td>
                   <td class="mono">{{ l.lotNumber ?? 'No batch' }}</td>
-                  <td>{{ (l.expiryDate | appDate) || '—' }}</td>
+                  <td class="text-nowrap">{{ (l.expiryDate | appDate) || '—' }}</td>
                   <td class="num">{{ l.quantity }} {{ l.unitName }}</td>
                   @if (showValue()) {
                     <td class="num">{{ money(l.unitCost) }}</td>

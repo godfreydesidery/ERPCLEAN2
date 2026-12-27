@@ -96,7 +96,7 @@
               <tbody>
                 @for (row of filtered(); track row.uid) {
                   <tr>
-                    <td>{{ row.writeOffDate | appDate }}</td>
+                    <td class="text-nowrap">{{ row.writeOffDate | appDate }}</td>
                     <td>{{ customerLabel(row) }}</td>
                     <td class="num">{{ row.currency }} {{ fmtMoney(row.amount) }}</td>
                     <td>{{ row.reason }}</td>

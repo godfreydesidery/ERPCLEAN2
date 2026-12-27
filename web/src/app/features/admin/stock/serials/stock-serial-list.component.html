@@ -191,7 +191,7 @@
                     </td>
                     <td>{{ row.receivedDocumentUid ? 'Yes' : '—' }}</td>
                     <td>{{ row.issuedDocumentUid ? 'Yes' : '—' }}</td>
-                    <td>{{ row.createdAt ? (row.createdAt | appDate) : '—' }}</td>
+                    <td class="text-nowrap">{{ row.createdAt ? (row.createdAt | appDate) : '—' }}</td>
                   </tr>
                 }
               </tbody>

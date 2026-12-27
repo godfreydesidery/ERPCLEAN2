@@ -713,7 +713,7 @@
                                       <tbody>
                                         @for (m of movementRows(); track m.uid) {
                                           <tr>
-                                            <td class="small text-muted">{{ m.occurredAt | appDate:'datetime' }}</td>
+                                            <td class="text-nowrap small text-muted">{{ m.occurredAt | appDate:'datetime' }}</td>
                                             <td class="mono small">{{ m.movementType | enumLabel }}</td>
                                             <td>
                                               <span class="status-tag"

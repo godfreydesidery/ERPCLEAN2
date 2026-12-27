@@ -78,7 +78,7 @@
               <dt class="col-sm-3">Made at</dt>
               <dd class="col-sm-9 text-muted">{{ doc.generatedAt | appDate:'datetime' }}</dd>
 
-              @if (userNames().get(doc.generatedBy); as name) {
+              @if (doc.generatedByName; as name) {
                 <dt class="col-sm-3">Made by</dt>
                 <dd class="col-sm-9 text-muted">{{ name }}</dd>
               }

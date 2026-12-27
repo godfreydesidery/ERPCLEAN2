@@ -16,6 +16,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.Instant;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -133,6 +134,15 @@ public class GlConfigServiceImpl implements GlConfigService {
                     return toDto(c, acct);
                 })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<GlConfigKey> unsetKeys(Long companyId) {
+        scopeGuard.assertCanActIn(RequestContext.get(), companyId);
+        EnumSet<GlConfigKey> unset = EnumSet.allOf(GlConfigKey.class);
+        configs.findByCompanyId(companyId).forEach(c -> unset.remove(c.getConfigKey()));
+        return List.copyOf(unset);
     }
 
     @Override

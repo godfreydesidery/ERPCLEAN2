@@ -263,8 +263,8 @@
                       @for (inv of openItems(); track inv.uid) {
                         <tr>
                           <td class="mono fw-semibold">{{ inv.documentNo }}</td>
-                          <td>{{ inv.invoiceDate | appDate }}</td>
-                          <td>{{ (inv.dueDate | appDate) || '—' }}</td>
+                          <td class="text-nowrap">{{ inv.invoiceDate | appDate }}</td>
+                          <td class="text-nowrap">{{ (inv.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(inv.originalAmount) }}</td>
                           <td class="num fw-semibold text-danger">{{ fmtMoney(inv.outstandingAmount) }}</td>
                           <td>{{ inv.currency }}</td>
@@ -315,7 +315,7 @@
                       @for (r of recentReceipts(); track r.uid) {
                         <tr>
                           <td class="mono fw-semibold">{{ r.receiptNumber }}</td>
-                          <td>{{ r.receiptDate | appDate }}</td>
+                          <td class="text-nowrap">{{ r.receiptDate | appDate }}</td>
                           <td class="num">{{ fmtMoney(r.amount) }}</td>
                           <td class="num"
                               [class.text-warning]="+(r.unallocatedAmount) > 0">

@@ -806,7 +806,7 @@
                         <td class="num">{{ fmtMoney(pay.amount) }}</td>
                         <td class="num">{{ fmtMoney(pay.changeAmount) }}</td>
                         <td class="small text-muted">{{ pay.reference ?? '—' }}</td>
-                        <td class="small text-muted">{{ (pay.receivedAt ?? pay.createdAt) | appDate:'datetime' }}</td>
+                        <td class="text-nowrap small text-muted">{{ (pay.receivedAt ?? pay.createdAt) | appDate:'datetime' }}</td>
                         @if (isDraft() && canSettle()) {
                           <td>
                             <button type="button" class="btn btn-sm btn-outline-danger"

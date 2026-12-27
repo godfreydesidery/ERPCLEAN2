@@ -56,7 +56,7 @@ class LedgerPickerListPermTest {
     }
 
     private static String accountGate() throws Exception {
-        return gate(ChartOfAccountController.class, "list", Long.class, Pageable.class);
+        return gate(ChartOfAccountController.class, "list", Long.class, String.class, Pageable.class);
     }
 
     private static String periodGate() throws Exception {

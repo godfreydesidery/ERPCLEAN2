@@ -306,7 +306,7 @@
                   }
                   @for (row of r.detailRows; track row.movementUid) {
                     <tr>
-                      <td class="small">{{ row.occurredAt | appDate:'datetime' }}</td>
+                      <td class="text-nowrap small">{{ row.occurredAt | appDate:'datetime' }}</td>
                       <td class="mono">{{ row.productCode }}</td>
                       <td>{{ row.productName }}</td>
                       <td class="small text-muted">{{ row.unitLabel ?? '—' }}</td>

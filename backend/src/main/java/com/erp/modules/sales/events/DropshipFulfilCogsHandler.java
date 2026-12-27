@@ -108,7 +108,8 @@ public class DropshipFulfilCogsHandler implements DomainEventHandler {
 
         var draft = new JournalEntryDraft(
                 event.getCompanyId(), event.getBranchId(), postingDate,
-                "Drop-ship COGS " + payload.salesOrderLineUid(),
+                payload.salesOrderNumber() == null
+                        ? "Drop-ship COGS" : "Drop-ship COGS, SO " + payload.salesOrderNumber(),
                 JournalSourceType.COGS, payload.salesOrderLineUid(),
                 null, null,
                 List.of(

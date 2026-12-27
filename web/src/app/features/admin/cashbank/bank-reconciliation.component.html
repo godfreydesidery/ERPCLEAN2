@@ -212,7 +212,7 @@
                     }
                   </td>
                   <td class="mono">{{ txn.txnNumber }}</td>
-                  <td>{{ txn.txnDate | appDate }}</td>
+                  <td class="text-nowrap">{{ txn.txnDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"

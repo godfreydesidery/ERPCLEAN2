@@ -110,7 +110,7 @@
               @for (row of rows(); track row.uid) {
                 <tr>
                   <td class="mono">{{ transferLabel(row) }}</td>
-                  <td>{{ row.transferDate | appDate }}</td>
+                  <td class="text-nowrap">{{ row.transferDate | appDate }}</td>
                   <td>{{ row.transferMode | enumLabel }}</td>
                   <td>
                     <span class="status-tag"

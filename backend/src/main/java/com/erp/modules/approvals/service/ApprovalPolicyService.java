@@ -1,8 +1,10 @@
 package com.erp.modules.approvals.service;
 
 import com.erp.modules.approvals.domain.dto.ApprovalPolicyDto;
+import com.erp.modules.approvals.domain.dto.ApproverRoleDto;
 import com.erp.modules.approvals.domain.dto.CreateApprovalPolicyRequest;
 import com.erp.modules.approvals.domain.dto.UpdateApprovalPolicyRequest;
+import java.util.List;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -21,6 +23,12 @@ public interface ApprovalPolicyService {
     ApprovalPolicyDto deactivate(String uid);
 
     ApprovalPolicyDto getByUid(String uid);
+
+    /**
+     * The roles an approval step can name (#563 W19). Names only: a policy manager need not be able
+     * to read the role catalogue with its permissions.
+     */
+    List<ApproverRoleDto> approverRoles();
 
     Page<ApprovalPolicyDto> listByCompany(Long companyId, Pageable pageable);
 

@@ -386,7 +386,7 @@
               <tbody>
                 @for (l of pp.lines; track $index) {
                   <tr>
-                    <td>{{ l.originalDate | appDate }}</td>
+                    <td class="text-nowrap">{{ l.originalDate | appDate }}</td>
                     <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
                     <td>
                       {{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}
@@ -432,7 +432,7 @@
                 <tbody>
                   @for (l of pp.notCarried; track $index) {
                     <tr>
-                      <td>{{ l.originalDate | appDate }}</td>
+                      <td class="text-nowrap">{{ l.originalDate | appDate }}</td>
                       <td>{{ l.side === 'OUTPUT' ? 'Output' : 'Input' }}</td>
                       <td>{{ docTypeLabel(l.documentType) }} {{ l.documentNumber ?? '' }}</td>
                       <td>{{ l.partyName ?? '—' }}</td>

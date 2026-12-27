@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { BranchService } from '../branch/branch.service';
 import { documentTypeLabel, documentTypeOptions } from './document-type.util';
 import { ApprovalsService } from './approvals.service';
+import { ApproverRoleSelectComponent } from './approver-role-select.component';
 import type { ApprovalPolicyPage } from './approvals.service';
 import {
   ApprovalPolicyDto,
@@ -38,7 +39,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-policy-list',
-  imports: [RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
+  imports: [ApproverRoleSelectComponent, RequiredFieldsDirective, EmptyListComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, UidPickerComponent],
   templateUrl: './approval-policy-list.component.html',
   styleUrl: './approval-policy-list.component.scss',
 })

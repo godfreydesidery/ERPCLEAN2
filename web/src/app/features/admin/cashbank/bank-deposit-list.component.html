@@ -72,7 +72,7 @@
               @for (d of rows(); track d.uid) {
                 <tr>
                   <td class="mono"><a [routerLink]="['/admin/cash/deposits/uid', d.uid]">{{ d.depositNumber }}</a></td>
-                  <td>{{ d.depositDate | appDate }}</td>
+                  <td class="text-nowrap">{{ d.depositDate | appDate }}</td>
                   <td>{{ d.slipNumber }}</td>
                   <td>{{ d.fromAccountName || '—' }}</td>
                   <td>{{ d.bankAccountName || '—' }}</td>

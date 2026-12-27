@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged, map, merge, of, skip, Subject, switchMap } from 'rxjs';
@@ -26,7 +26,6 @@ import { UidPickerComponent, UidOption, UidSearchFn } from '../../../shared/uid-
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
-import { UserNamesService } from '../user/user-names.service';
 import { CustomerService } from '../parties/customer.service';
 import { todayLocal } from '../../../shared/date.util';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
@@ -79,7 +78,6 @@ export class DocumentListComponent {
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
   /** User id to name; the list carries the id only (W19). Empty when users cannot be read. */
-  readonly userNames = toSignal(inject(UserNamesService).byId(), { initialValue: new Map<string, string>() });
   protected readonly fileSize = fileSize;
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
