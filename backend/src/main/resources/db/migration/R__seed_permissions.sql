@@ -435,6 +435,8 @@ SELECT r.id, p.id FROM (VALUES
   ('CASHIER','FISCAL.MANAGE'),
   ('CASHIER','FISCAL.VIEW'),
   ('CASHIER','CUSTOMER.VIEW'),
+  -- The web till needs a sales agent on every sale, so the cashier must be able to pick one (view only).
+  ('CASHIER','AGENT.VIEW'),
   ('CASHIER','PRODUCT.VIEW'),
   ('CASHIER','UOM.VIEW'),
   ('CASHIER','CURRENCY.VIEW'),
