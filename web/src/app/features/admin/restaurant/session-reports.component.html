@@ -108,7 +108,7 @@
                   <td>{{ r.openedAt | appDate:'datetime' }}</td>
                   <td>{{ r.closedAt ? (r.closedAt | appDate:'datetime') : '—' }}</td>
                   <td>{{ statusLabel(r.status) }}</td>
-                  <td class="num">{{ fmtMoney(r.salesAmount) }}</td>
+                  <td class="num">{{ r.salesAmount === null ? 'Hidden' : fmtMoney(r.salesAmount) }}</td>
                   <td class="num">{{ r.salesCount }}</td>
                 </tr>
               }

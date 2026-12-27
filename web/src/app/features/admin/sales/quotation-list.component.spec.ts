@@ -125,7 +125,7 @@ describe('QuotationListComponent — init', () => {
     await vi.runAllTimersAsync();
 
     expect(svc.listQuotations).toHaveBeenCalledTimes(1);
-    expect(svc.listQuotations).toHaveBeenCalledWith('10', 0, 20);
+    expect(svc.listQuotations).toHaveBeenCalledWith('10', 0, 20, '');
     expect(comp.state()).toBe('idle');
   });
 

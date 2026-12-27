@@ -48,6 +48,8 @@ export class SessionReportComponent {
   readonly canExport = computed(() => this.session.hasPermission('REPORT.EXPORT'));
   readonly z = computed(() => this.report()?.zRead ?? null);
   readonly breakdown = computed(() => this.report()?.zRead.breakdown ?? null);
+  /** The server withheld the takings: the shift is not settled and this user counts blind. */
+  readonly takingsHidden = computed(() => this.z()?.totalSalesAmount === null);
   /** Payout types actually used in the session. */
   readonly payouts = computed(() =>
     (this.z()?.payoutSubtotals ?? []).filter((p) => Number(p.count ?? 0) > 0),

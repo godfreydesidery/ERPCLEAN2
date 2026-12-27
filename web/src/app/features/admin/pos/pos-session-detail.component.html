@@ -311,7 +311,11 @@
                         <dt class="col-sm-4 text-muted">Branch</dt>
                         <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
-                        <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @if (x.totalSalesAmount != null) {
+                          <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        } @else {
+                          <dd class="col-sm-8">Hidden. Shown to people who may reconcile the till.</dd>
+                        }
                         @for (t of tipsTaken(x); track t.label) {
                           <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
                           <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
