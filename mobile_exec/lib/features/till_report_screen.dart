@@ -305,7 +305,7 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            '${read.cashierName} · ${read.invoiceCount} sales',
+            '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 12.5, color: HqOnDark.secondary),
@@ -398,7 +398,7 @@ ExportDoc xReadDoc(TillRead read) => ExportDoc(
       title: 'X read - ${read.tillName}',
       subtitle: 'Cashier ${read.cashierName}',
       meta: [
-        'Opened ${read.openedAt}',
+        'Opened ${when(read.openedAt)}',
         'A read only - the till stays open.',
       ],
       columns: const ['Tender', 'Amount'],

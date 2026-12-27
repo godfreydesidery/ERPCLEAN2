@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../app/format.dart';
 import '../app/theme.dart';
@@ -8,18 +7,10 @@ import '../services/operations_service.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
 
+export '../app/format.dart' show when;
+
 /// Pieces shared by the till screens: when a session happened, how its
 /// over/short reads, and the Z read itself (on screen and as a document).
-
-final _stamp = DateFormat('d MMM yyyy, HH:mm');
-
-/// "12 Nov 2026, 18:40" in the phone's own time, or the raw text if the
-/// server ever sends something that is not an ISO instant.
-String when(String? iso) {
-  if (iso == null || iso.isEmpty) return '-';
-  final t = DateTime.tryParse(iso);
-  return t == null ? iso : _stamp.format(t.toLocal());
-}
 
 /// "Over TZS 2,000", "Short TZS 5,000" or "Balanced". Variance is counted
 /// minus expected, so positive is cash the drawer should not have had.
@@ -63,6 +54,7 @@ class ZReadView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: HqSurfaces.heroGradient,
@@ -96,7 +88,7 @@ class ZReadView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${read.cashierName} · ${read.invoiceCount} sales',
+                '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style:

@@ -12,6 +12,26 @@
 /// `Amount` widget so a long figure shrinks rather than wrapping or clipping.
 library;
 
+import 'package:intl/intl.dart';
+
+final _stamp = DateFormat('d MMM yyyy, HH:mm');
+final _day = DateFormat('d MMM yyyy');
+
+/// "12 Nov 2026, 18:40" in the phone's own time, or the raw text if the
+/// server ever sends something that is not a date and time. A time sent with
+/// no zone is already shop time and is only written in the same style.
+String when(String? iso) {
+  if (iso == null || iso.isEmpty) return '-';
+  final t = DateTime.tryParse(iso);
+  return t == null ? iso : _stamp.format(t.toLocal());
+}
+
+/// "12 Nov 2026" for a server date such as "2026-11-12".
+String dayOf(String iso) {
+  final t = DateTime.tryParse(iso);
+  return t == null ? iso : _day.format(t);
+}
+
 /// "TZS 1,234,567" — whole shillings, since cents do not circulate here.
 String tzs(num v, {bool sign = false}) {
   return '${_prefix(v, sign)}TZS ${groupDigits(v.abs())}';
