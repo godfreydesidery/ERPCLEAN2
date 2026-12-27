@@ -198,7 +198,7 @@ class RestaurantDepositIT extends RestaurantServiceITBase {
         assertThat(x.tips()).isEmpty();
         XReadDto blind = sessionService.xRead(sessionUid);
         assertThat(blind.expectedCashAmount()).as("a cashier still counts blind").isNull();
-        assertThat(blind.deposits().takenBy(TenderType.CASH)).isEqualByComparingTo("5000");
+        assertThat(blind.deposits().taken()).as("nor sees what the drawer is made of (#563 P7)").isEmpty();
 
         assertThatThrownBy(() -> sessionService.closeSession(sessionUid, new CloseSessionRequest(
                 new BigDecimal("5000"), null, List.of(new CloseSessionRequest.Count(TenderType.DEPOSIT,
@@ -748,7 +748,12 @@ class RestaurantDepositIT extends RestaurantServiceITBase {
             assertThat(k.data().path("deposits")).hasSize(4);
         }
 
-        var x = http(cashier, HttpMethod.GET, "/api/v1/pos/sessions/uid/" + sessionUid + "/x-read", null);
+        String xRead = "/api/v1/pos/sessions/uid/" + sessionUid + "/x-read";
+        var hidden = http(cashier, HttpMethod.GET, xRead, null);
+        assertThat(hidden.status()).as(hidden.raw()).isEqualTo(200);
+        assertThat(hidden.data().path("deposits").path("taken")).as("a cashier counts blind").isEmpty();
+        assertThat(hidden.data().path("totalSalesAmount").isNumber()).isFalse();
+        var x = http(manager, HttpMethod.GET, xRead, null);
         assertThat(x.data().path("deposits").path("taken").get(0).path("tenderType").asText()).isEqualTo("CASH");
         assertThat(x.data().path("deposits").path("taken").get(0).path("amount").decimalValue())
                 .isEqualByComparingTo("5300");

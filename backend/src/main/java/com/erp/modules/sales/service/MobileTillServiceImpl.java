@@ -280,7 +280,10 @@ public class MobileTillServiceImpl implements MobileTillService {
         PosTill till = s.till();
         PosSession open = s.openSession();
         int count = open == null ? 0 : Math.toIntExact(invoices.countByPosSession(open.getId()));
-        BigDecimal total = open == null ? BigDecimal.ZERO
+        // Whoever may not settle a till counts it blind, so the running total is withheld too.
+        boolean blind = open != null && !permissionResolver.hasPermission(caller,
+                PosSessionServiceImpl.PAYOUT_APPROVAL_PERMISSION, System.currentTimeMillis());
+        BigDecimal total = blind ? null : open == null ? BigDecimal.ZERO
                 : Optional.ofNullable(invoices.sumGrossByPosSession(open.getId()))
                         .orElse(BigDecimal.ZERO);
         return new MobileTillStatusDto(

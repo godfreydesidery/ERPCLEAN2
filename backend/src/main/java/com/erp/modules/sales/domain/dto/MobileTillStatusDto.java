@@ -34,5 +34,6 @@ public record MobileTillStatusDto(
         Instant sessionOpenedAt,
         /** Finalised sales on the open shift (an int: a long would be written as a JSON string). */
         int salesCount,
+        /** The open shift's sales; null for a seller who counts blind (#563 P7). */
         BigDecimal salesTotal) {
 }
