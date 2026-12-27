@@ -50,6 +50,8 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 
 5. When the result is green, click **Save**. To leave without changing anything, click **Cancel**.
 
+> **Just after an update?** An updated till keeps its **old** server address. If the server has moved, change the **ERP host** here on every till, one by one.
+
 ### If "Test connection" stays red
 
 | Check | What to do |
@@ -124,6 +126,11 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 | The **Session** chip shows **—**, and the menu says "Shift figures unavailable — reconnect to refresh." | Your shift was reopened without its details (no permission to view sessions, or the network was down at that moment). | You can keep selling. The figures come back once the till can read the session; ask a supervisor if your account should be allowed to view sessions. |
 | After **Close session**, you are still on the register and sales are refused | The session is CLOSED — no more sales can go on it. | If you are a supervisor, carry on with **Reconcile (Z-read)**. Otherwise **Sign out**; when you sign in again, the **Open shift** screen lets you start a new shift. |
 | **Session must be CLOSED before reconciliation.** | You tried to reconcile an open session. | Close it (count the drawer) first. |
+| **You already have a shift open on ….** when you open a shift | One person can have only one open shift. | Close the shift on the till named in the message first. |
+| **You cannot confirm your own shift. Ask a supervisor to confirm it.** | The person who worked a shift may not confirm its cash. | A supervisor confirms it in the ERP. A one-person shop can ask the office to allow it. |
+| **Give the reason for the cash difference (at least 3 letters).** | The drawer was short or over by more than your company allows without a reason. | Type what happened, then **Reconcile**. |
+| **Safe drop** and **Add float** are missing from the menu | No safe is set up for this till. | Ask your manager to set the safe on the till in the ERP. |
+| **Finish this first** | An earlier entry (a safe drop, deposit, tip, voucher or debt payment) got no answer. | Press **Send again**. It is never recorded twice. |
 | A message that the session "has been reconciled — open its Z-read for the final figures" | X-read is not available after reconciling. | Use **Z-read (reprint)** instead. |
 | **Enter the counted cash.** / **Count the drawer and enter the cash total.** | The count field was empty. | Type the counted amount. |
 | **Enter an amount.** / **Say what the cash is for (at least a few words).** | A cash payout or till expense is missing its amount or reason. | Fill in both. |
@@ -143,7 +150,7 @@ At the end of the chapter, **Quick reference — symptom to fix** lists every pr
 **How it shows.**
 
 - **Hidden actions.** An action your account may not use is simply **not shown** — for example **Reconcile (Z-read)** is missing from a cashier's Session menu, and **New till** is missing from the Open shift screen. That is by design, not a fault.
-- **Manager approval.** Some actions stay visible but ask a manager to approve at the till: a **Manager approval — …** dialog asks for the manager's username and password (X-read for a cashier who may not view sessions, printing the Z-read for someone who may not reconcile, a cashier's refund, large discounts, leaving an unfinished sale unresolved). A supervisor who holds the right for the action is not asked — they are the manager the dialog looks for.
+- **Manager approval.** Some actions stay visible but ask a manager to approve at the till: a **Manager approval — …** dialog asks for the manager's username and password (X-read for a cashier who may not view sessions, printing the Z-read for someone who may not reconcile, a cashier's refund, large discounts, cash in or out of the drawer, credit over the limit, expired stock, leaving an unfinished sale unresolved). A supervisor who holds the right for the action is not asked — they are the manager the dialog looks for.
 - **A refusal.** You click something and see **You do not have permission for this action.**
 
 | What you see | What to do |
@@ -212,6 +219,44 @@ The big green button changes to **Retry this sale**. If the server did give a re
 | A discount is larger than you may give | Press **Get manager approval for the discount** on the banner; a manager approves in the dialog and the sale retries. |
 | **No sales agent could be determined for this sale…** | See **"No sales agent could be determined"** below. |
 | The payments do not cover the total | The server's total is higher than the payments you added. Add a tender for the difference. |
+| The customer's credit limit has been reached | Take more money now, or press **Get manager approval to go over the limit**. |
+| *Batch … has expired … A manager must approve the sale.* | Look at the pack. Take one with a good date, or press **Get manager approval to sell expired stock**. |
+| *Batch … has expired … It cannot be sold.* | Take it out of the sale and tell your supervisor. |
+| *Batch … has only … in stock here.* | Choose **Automatic** or another batch, or lower the quantity. |
+| *… is sold out.* / *Only … left of ….* | The kitchen has finished it. Offer something else, or lower the quantity. |
+| A medicine needs a prescription, a reason or a second person | Press **Check the medicines** and complete the window (Chapter 4). |
+
+### Messages about payments, points, vouchers and customer accounts
+
+| What you see | What to do |
+|---|---|
+| *Sale not completed — no payment reference. Press Complete sale when you have it.* | Get the transaction number from the mobile money message, press **Complete sale** and type it. |
+| *The price changed. The new total is …. Take the payment again.* | An offer or a price changed. Tell the customer the new total and take the payment again. |
+| *The price could not be checked. Try again.* | The connection dropped for a moment. Wait and try again. |
+| *Remove the bill discount: it needs internet.* | The till is offline. Remove the discount, or wait for the connection. |
+| *Points and vouchers need internet.* | Take another payment, or wait. |
+| *Choose the customer to use points.* | Close the payment screen, choose the named customer and press **PAY** again. |
+| *Use at least … points.* / *No more than … points can be used here.* | Type a number inside the limit. |
+| *No voucher has that code. Check it and try again.* | Read the code again. If it still fails, send the customer to the office. |
+| *This voucher ended on ….* / *… was cancelled.* / *Nothing is left on this voucher.* | It cannot be used. Take another payment. |
+| *This customer has no credit account, so they pay in full.* | Take full payment. The office opens credit accounts. |
+| *This customer's account is on hold. Take full payment.* | The office stopped credit. No approval at the till can change it. |
+| *Choose a named customer to see their account.* | The sale is on the walk-in customer. Choose the person first. |
+| *Credit and debt payments need the till to be online.* | Wait for the connection. |
+
+### Messages in the restaurant and the pharmacy
+
+| What you see | What to do |
+|---|---|
+| *No internet. Use the main till.* | Only the main till works with orders now. Take the order there. |
+| *This needs the internet.* / *Not possible without internet.* | Wait for the connection. |
+| **Orders the server did not take** | An order made offline was refused. Open **Details**, read the reason and call a manager. |
+| *Give the deposit back first, then cancel.* | A booking with a deposit cannot be cancelled. Use **Give the deposit back**, then cancel it. |
+| *Only … is waiting for this waiter.* / *No tips are waiting to be paid.* | You typed more than the waiter's tips, or they have been paid already. |
+| *No rider has money to bring.* | All deliveries are paid, or they were not marked as sent out. |
+| *You cannot open prescriptions. Ask a pharmacist.* | Your login has no right to prescriptions. |
+| *The next supply is not due yet…* | It is too early for this repeat. |
+| *… is a controlled medicine. It cannot be sold without internet.* | Take it out of the sale. |
 
 **"… is not sold at this branch."** when completing a sale or adding to a restaurant order: the item is not on this branch's menu (usually a till that had not refreshed yet). Remove it from the sale. If it should be sold here, ask a manager to turn it on for your branch. Prices also follow your branch: an item can cost more or less here than at another branch.
 
@@ -288,25 +333,27 @@ The big green button changes to **Retry this sale**. If the server did give a re
 
 ## Printer and cash drawer problems
 
-Printing works on the **Windows** till only. The printer, paper width, print mode and drawer option are set in **Setup & diagnostics** on the sign-in screen (see Chapter 1). To change them mid-shift, sign out (your shift stays open), change them, **Save**, and sign in again.
+A **Windows** till prints to the printer chosen in Setup. An **Android** device prints to a printer that is paired by Bluetooth. The web version cannot print. The printer, paper width, print mode and drawer option are set in **Setup & diagnostics** on the sign-in screen (see Chapter 1). To change them mid-shift, sign out (your shift stays open), change them, **Save**, and sign in again.
 
 | What you see | Cause | What to do |
 |---|---|---|
 | **No receipt printer set — configure one in Setup.** | No printer is chosen in Setup. | Sign out → **Server setup** (tap the version text seven times) → choose the **Printer** → **Test print** → **Save** → sign in. The sale itself is complete; reprint it afterwards. |
 | **Choose a printer first.** (on **Test print**) | The **Printer** box is **— none —**. | Pick the receipt printer from the list. |
-| **No printers detected (Windows desktop only).** | No printer is installed in Windows, or you are on the web or Android version. | Install the printer in Windows (with its driver), then close and reopen **Server setup** so the list refreshes. Web and Android cannot print. |
+| **No printers detected (Windows desktop only).** | No printer is installed in Windows, or you are on the web version. | Install the printer in Windows (with its driver), then close and reopen **Server setup** so the list refreshes. On an Android device, pair the printer in Android's **Bluetooth** settings and allow **Nearby devices** (Chapter 1). |
 | **Cannot open printer "…". Is it installed and online?** | The printer was removed or renamed in Windows, or is switched off. | Switch it on and check its cable. If it was reinstalled under a new name, choose it again in Setup. |
 | **Printer "…" did not accept the job (offline or out of paper?).** | The printer is offline, out of paper, or its cover is open. | Load paper, close the cover, switch it on, then press **Print** again. |
 | **Printer "…" did not start the page.** / **Failed to send the receipt to "…".** | The printer stopped part-way. | Check the printer, clear any stuck jobs in Windows, and print again. |
 | **Could not print the receipt.** / **Could not print the report.** / **Could not print the test receipt.** | An unexpected printing problem. | Try **Test print** in Setup. If it fails too, restart the printer and the till PC. |
-| **Receipt printing is only available on the Windows desktop app.** | You are on the web or Android version. | Print from a Windows till, or reprint later from **Recent receipts** / **Today's sales** there. |
+| **Receipt printing is only available on the Windows desktop app.** | You are on the web version. | Print from a Windows till or an Android device, or reprint later from **Recent receipts** / **Today's sales** there. |
 | The receipt prints strange symbols, stray letters at the start, or a page of rubbish | **Thermal (ESC/POS + cut)** mode is sending printer commands to a printer that does not understand them (an office laser or inkjet printer, for example). | Set **Print mode** to **Plain text**. If the printer still prints nothing useful, it cannot take raw text through its driver — ask your supplier for a receipt printer, or install it with the Windows "Generic / Text Only" driver. |
 | Lines wrap, totals break onto two lines, or the receipt looks squashed into the left half | The **Paper width** setting does not match the paper. | Choose **80 mm · 48 cols** or **58 mm · 32 cols** to match the roll, then **Test print**. |
 | Accented letters or symbols print as **?** | Receipts print plain letters, digits and punctuation only. | Expected. Names with special characters print with **?** in their place. |
+| The receipt prints in the wrong language | The till's **Receipt language** is set to the other one. | **☰ → Language**, choose it and **Save**. It is set on each till. |
+| The receipt says `*** COPY ***` | It is not the first print of that sale. | Nothing is wrong. Only the first print, straight after the sale, has no mark. |
 | The paper is not cut | **Plain text** mode does not cut, or the printer has no cutter. | Use **Thermal (ESC/POS + cut)** with a thermal printer that has a cutter. |
 | The cash drawer does not open after a sale | The drawer option is off, the mode is **Plain text**, the drawer cable is not in the printer's drawer port, or you did not press **Print**. | Tick **Open cash drawer after printing** with **Thermal (ESC/POS + cut)** mode, check the cable, and **Test print**. The drawer opens only when a sale's receipt prints — use the drawer key if you are not printing. |
 | The drawer does not open on a reprint, a gift receipt, a second copy or a reversed sale | By design. The drawer opens only once per sale: on the first print of the sale's own receipt, straight after the sale. A reprint from **Today's sales** or **Recent receipts**, a gift receipt, a second copy and a reversed sale put no money in, so the drawer stays shut. Drawer reports (X-read, Z-read) never open it either. | Nothing to fix. If you genuinely need the drawer open, use the drawer key and follow your branch's cash-handling rules. |
-| There is no **Print** button on the X-read or Z-read | You are on the web or Android version. | Use a Windows till to print reports. |
+| There is no **Print** button on the X-read or Z-read | You are on the web version. | Use a Windows till or an Android device to print reports. |
 
 > A printing problem never affects the sale. The sale is already complete on the server, and the receipt is saved on this device — reprint it from **Recent receipts** or **Today's sales** once the printer is fixed.
 
@@ -341,7 +388,7 @@ A reprint prints the name of the cashier who **rang** the sale on its **CASHIER:
 
 **Why it matters.** Customers ask for a second copy; a receipt jams; you need to confirm a sale posted. Reprinting only re-shows or re-prints an existing receipt. It can **never** post a new sale or charge anyone again.
 
-> **Refunds.** OrbixPOS reverses a **whole** sale (the **Refund / reverse** button on a receipt, while the session is open; a cashier needs a manager's approval). A cashier sees the button only on sales rung on their own open shift — on a colleague's sale it is not shown, so ask a supervisor. To give back only some items, use **Return items** on the receipt (chosen items and quantities, refunded in cash, same manager approval); after an item return, **Refund / reverse** is no longer offered for that sale. There is no cash refund payout at the till; anything the till cannot reverse goes to the back office as a sales return. See Chapter 6.
+> **Refunds.** OrbixPOS reverses a **whole** sale (the **Refund / reverse** button on a receipt, while the session is open; a cashier needs a manager's approval). A cashier sees the button only on sales rung on their own open shift — on a colleague's sale it is not shown, so ask a supervisor. To give back only some items, use **Return items** on the receipt (chosen items and quantities, same manager approval; the money is cash, except what was paid by voucher or points, which goes back there); after an item return, **Refund / reverse** is no longer offered for that sale. There is no cash refund payout at the till; anything the till cannot reverse goes to the back office as a sales return. See Chapter 6.
 
 ---
 
@@ -398,6 +445,9 @@ If a message stops you, read it and match it to a table in this chapter. If it i
 | Yellow **No answer from the ERP…** banner / **Retry this sale** | Network blip mid-sale. | Press **Retry this sale** — never re-ring as a new sale. |
 | **The ERP said: …** under the yellow banner | The server gave a reason it could not be sure about. | Retry once; if the same reason returns, fix it (supervisor). |
 | Red banner **Nothing was charged. Fix it and try again.** | Server definitely refused the sale. | Fix the reason shown, press **Complete sale** again. |
+| **Finish this first** | A money entry got no answer. | **Send again** — it is never recorded twice. |
+| **You cannot confirm your own shift…** | The cashier may not confirm their own cash. | A supervisor confirms it in the ERP. |
+| A till cannot connect just after an update | It kept its old server address. | **Server setup** → correct **ERP host** → **Test connection** → **Save**. |
 | **Unfinished sale** dialog | An earlier sale was interrupted. | **Check sale**, then follow what it says. |
 | **This basket is too old to complete. Nothing was charged — ring it again.** | The sale waited too long. | Ring it again. |
 | **Select a customer before completing the sale.** | No walk-in customer found. | Pick the walk-in customer; tell your supervisor if it repeats. |

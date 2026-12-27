@@ -1152,7 +1152,12 @@ SELECT r.id, p.id FROM (VALUES
   ('PHARMACIST','PHARMACY.MEDICINE.CLASSIFY'),
   ('PHARMACIST','PHARMACY.PRESCRIPTION.OVERRIDE'),
   ('PHARMACIST','PHARMACY.CONTROLLED.VIEW'),
-  ('PHARMACIST','STOCK.WRITEOFF.CREATE')
+  ('PHARMACIST','STOCK.WRITEOFF.CREATE'),
+  -- Owner-approved 2026-12-27: a pharmacist sees batches, expiry and write-offs (no cost, no approval),
+  -- and a branch manager can trace a batch.
+  ('PHARMACIST','INVENTORY.EXPIRY.VIEW'),
+  ('PHARMACIST','INVENTORY.BATCH.VIEW'),
+  ('BRANCH_MANAGER','INVENTORY.BATCH.VIEW')
 ) AS g(role_code, perm_code)
 JOIN roles r ON r.code = g.role_code AND r.organisation_id IS NULL
 JOIN permissions p ON p.code = g.perm_code

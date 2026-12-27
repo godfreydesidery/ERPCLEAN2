@@ -1176,12 +1176,6 @@ abstract class AppLocalizations {
   /// **'Key the mobile money transaction reference.'**
   String get msgDebtKeyMobileRef;
 
-  /// where: Customer account > debt payment: problem
-  ///
-  /// In en, this message translates to:
-  /// **'Key the card approval number.'**
-  String get msgDebtKeyCardApproval;
-
   /// where: Payment sheet / customer account: offline note
   ///
   /// In en, this message translates to:
@@ -6064,16 +6058,16 @@ abstract class AppLocalizations {
   /// **'Sign out?'**
   String get sessionSignOutQuestion;
 
-  /// where: Sign out while offline dialog > body (English "The 1 offline sale stay" kept exactly as before)
+  /// where: Sign out while offline dialog > body
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stay safely on the device.} other{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The {count} offline sales stay safely on the device.}}'**
+  /// **'{count, plural, =1{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stays safely on the device.} other{The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The {count} offline sales stay safely on the device.}}'**
   String sessionSignOutOfflineBody(int count);
 
   /// where: Sign out with sales waiting to sync dialog > body
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 offline sale is still waiting to sync. They stay safely on the device and are sent after the next sign-in.} other{{count} offline sales are still waiting to sync. They stay safely on the device and are sent after the next sign-in.}}'**
+  /// **'{count, plural, =1{1 offline sale is still waiting to sync. It stays safely on the device and is sent after the next sign-in.} other{{count} offline sales are still waiting to sync. They stay safely on the device and are sent after the next sign-in.}}'**
   String sessionSignOutWaitingBody(int count);
 
   /// where: Session reports > error when the server is too old

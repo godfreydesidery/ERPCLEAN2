@@ -480,7 +480,7 @@ class _OfflinePaymentSheetState extends ConsumerState<_OfflinePaymentSheet> {
                       dense: true,
                       contentPadding: EdgeInsets.zero,
                       leading: Icon(tenderIcon(_tenders[i].type), size: 18),
-                      title: Text('${_tenders[i].type.label} ${formatAmount(_tenders[i].amount)}'),
+                      title: Text('${_tenders[i].type.labelIn(context.l10n)} ${formatAmount(_tenders[i].amount)}'),
                       subtitle: _tenders[i].reference == null
                           ? null
                           : Text(context.l10n.offPayRef(_tenders[i].reference!)),

@@ -70,6 +70,18 @@ describe('ShellComponent — sidebar navigation', () => {
     TestBed.inject(SessionStore).clear();
   });
 
+  // ── Stock write-offs — either code opens the screen, as its route and the server allow ──
+
+  for (const code of ['INVENTORY.EXPIRY.VIEW', 'STOCK.WRITEOFF.CREATE']) {
+    it(`shows Stock Write-offs to a user with only ${code}`, () => {
+      expect(renderedNavHrefs(shellWithPermissions([code]))).toContain('/admin/stock/write-offs');
+    });
+  }
+
+  it('hides Stock Write-offs from a user with neither code', () => {
+    expect(routes(shellWithPermissions(['STOCK.VIEW']))).not.toContain('/admin/stock/write-offs');
+  });
+
   // ── Stock movement report (K9) — INVENTORY.VALUATION.VIEW ──────────────────
 
   it('shows the opening/closing stock report to a user with INVENTORY.VALUATION.VIEW', () => {

@@ -701,7 +701,7 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
     } else {
       final amt = _typed > 0 ? _typed : (knownGross ? _gross : 0.0);
       if (amt <= 0) {
-        showToast(context, context.l10n.payEnterTypeAmount(_type.label));
+        showToast(context, context.l10n.payEnterTypeAmount(_type.labelIn(context.l10n)));
         return;
       }
       tenders = [PosTender(tenderType: _type, amount: amt)];
@@ -2572,9 +2572,9 @@ Future<String?> askTenderReference(
                 Text(
                     mobile
                         ? context.l10n
-                            .payMobileRefBody(type.label, formatMoneyParts(amount, currency))
+                            .payMobileRefBody(type.labelIn(context.l10n), formatMoneyParts(amount, currency))
                         : context.l10n
-                            .payCardRefBody(type.label, formatMoneyParts(amount, currency)),
+                            .payCardRefBody(type.labelIn(context.l10n), formatMoneyParts(amount, currency)),
                     style: const TextStyle(color: AppColors.ink2, fontSize: 13)),
                 const SizedBox(height: 10),
                 TextField(

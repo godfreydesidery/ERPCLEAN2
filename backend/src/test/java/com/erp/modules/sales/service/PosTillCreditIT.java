@@ -394,9 +394,16 @@ class PosTillCreditIT extends PostgresIntegrationTest {
         accountService.takeDebtPayment(sessionUid, null, new PosDebtPaymentRequest(
                 creditCustomerUid, new BigDecimal("100"), TenderType.MOBILE_MONEY, "MP12345"));
 
+        // Card: the approval number is kept when given but, as on a sale, not insisted on.
+        assertThat(accountService.takeDebtPayment(sessionUid, null, new PosDebtPaymentRequest(
+                creditCustomerUid, new BigDecimal("50"), TenderType.CARD, " ")).reference()).isNull();
+        assertThat(accountService.takeDebtPayment(sessionUid, null, new PosDebtPaymentRequest(
+                creditCustomerUid, new BigDecimal("50"), TenderType.CARD, "AP77")).reference())
+                .isEqualTo("AP77");
+
         setCtx(root);
         assertThat(sessionService.xRead(sessionUid).expectedCashAmount())
-                .as("cash taken for a debt is expected in the drawer; mobile money is not")
+                .as("cash taken for a debt is expected in the drawer; mobile money and card are not")
                 .isEqualByComparingTo("1500");
     }
 

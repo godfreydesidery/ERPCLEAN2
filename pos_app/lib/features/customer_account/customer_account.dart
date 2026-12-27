@@ -438,7 +438,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
                     decoration: InputDecoration(
                         labelText: _type == TenderType.mobileMoney
                             ? context.l10n.payTxnRefRequired
-                            : context.l10n.payCardApprovalRequired),
+                            : context.l10n.payApprovalOptional),
                     onChanged: (_) => setState(() {}),
                   ),
                 ],

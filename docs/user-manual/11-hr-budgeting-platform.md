@@ -742,6 +742,8 @@ The policy list can be narrowed with the **Document type filter** (click **Filte
 
 Policy changes only affect future submissions. In-flight PENDING requests continue under the policy that existed when they were created.
 
+**Which document types have an effect.** A policy works for **Purchase Order**, **Sales Order** (together with the threshold in Sales Settings), **Supplier Payment** (single payments and payment runs) and **Manual Journal**. After a payment or journal is approved, someone must still post it under **Approvals › Waiting to Post**; see *Waiting to Post* in the Finance chapter. Make sure at least one person other than the one who enters them holds the approver role, or nothing can be approved.
+
 **Deactivating a policy:** open the policy detail (`/admin/approvals/policies/uid/:uid`), click **Deactivate**. Status moves to INACTIVE. Inactive policies are not matched on new submissions.
 
 #### Approval Inbox (My Inbox)

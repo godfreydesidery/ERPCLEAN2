@@ -106,7 +106,7 @@ The horizontal bar across the top of every screen contains:
 
 ### Sidebar navigation
 
-A dark panel on the left (opened with the menu icon on small screens) lists everything you can open. The first entry is always **Home**. Below it, screens are grouped by business area — **Administration**, **Parties**, **Products**, **Data Tools**, **Sales**, **Inventory**, **Purchasing**, **Accounting**, **Approvals**, **Documents & PDF**, **Notifications**, **Costing**, **Finance / Fixed Assets**, **CRM**, **HR & Payroll**, **Projects**, **Budgeting**, **Manufacturing**, **FX / Currency**, **Analytics** and **Point of Sale**. Click a screen name to open it.
+A dark panel on the left (opened with the menu icon on small screens) lists everything you can open. The first entry is always **Home**. Below it, screens are grouped by business area — **Administration**, **Parties**, **Products**, **Data Tools**, **Sales**, **Inventory**, **Purchasing**, **Accounting**, **Approvals**, **Documents & PDF**, **Notifications**, **Costing**, **Finance / Fixed Assets**, **CRM**, **HR & Payroll**, **Projects**, **Budgeting**, **Manufacturing**, **FX / Currency**, **Analytics**, **Pharmacy** and **Point of Sale**. Click a screen name to open it.
 
 The sidebar is **personalised** — items you do not have permission to see are simply not shown, and a group whose every item is hidden disappears entirely. If you cannot find a screen you expect, you probably lack the required permission. Contact your system administrator.
 

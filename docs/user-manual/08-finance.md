@@ -94,7 +94,7 @@ Use the **Search** box (code or name) and **Search** to find an account; **Clear
 
 **When it is used.** Typically at month-end by an accountant or finance manager who holds the `GL.POST` permission. Common triggers include: preparing for period close, recording a provision, or correcting a misposting discovered in review.
 
-**How it works.** A manual journal posts directly (there is no draft state). You compose the lines, verify that debits equal credits, and click Post. The system validates the balance, checks that each account is active, enforces the control-account and required-dimension guards (below), and checks that the posting date falls inside an open fiscal period. If everything passes, a batch number (`JB-####`) is assigned, the entry is written to the ledger, and it is immediately immutable. Corrections are made by reversal (see below), never by editing. The journal is then visible in the journal list and feeds the trial balance.
+**How it works.** A manual journal posts directly (there is no draft state), unless your company has an approval policy for manual journals. Then the button reads **Send for approval** and the entry waits for a second person; see *Waiting to Post* below. You compose the lines, verify that debits equal credits, and click Post. The system validates the balance, checks that each account is active, enforces the control-account and required-dimension guards (below), and checks that the posting date falls inside an open fiscal period. If everything passes, a batch number (`JB-####`) is assigned, the entry is written to the ledger, and it is immediately immutable. Corrections are made by reversal (see below), never by editing. The journal is then visible in the journal list and feeds the trial balance.
 
 Whatever you do here is always recorded with source type **MANUAL**. This endpoint cannot post a system source type (SALES, AR_RECEIPT, YEAR_END_CLOSE, etc.); those are produced only by their originating modules. Because the entry is MANUAL, the control-account and per-account required-dimension guards always apply to every line:
 
@@ -150,6 +150,26 @@ Click **Search** to apply; **Clear** removes all filters.
 - Missing required dimension (`409 Conflict`) — the target account requires a cost-centre, department, or project dimension and the line did not supply it.
 - Wrong-base-currency line (BR-GL-06) — journal lines post in the company base currency only.
 - Concurrent edit (`409 Conflict`) — another change to the same data landed first; retry the action (see *Concurrency and error handling*).
+
+---
+
+### Waiting to Post — entries that need a second person
+
+**What it is.** A list of supplier payments and manual journals that were entered but are not yet in the accounts, because another person must approve them first.
+
+**When it is used.** Only when your company has an active approval policy for the document type **Supplier Payment** or **Manual Journal** that fits the amount (chapter 11, *Approval Policies*). Without a policy, payments and journals post at once, as before.
+
+**How it works**
+
+1. The person enters the payment or journal as usual and clicks **Send for approval**. Nothing is paid or posted yet.
+2. The approver opens **Approvals › My Inbox**, checks the entry and approves or rejects it.
+3. After approval, someone opens the entry under **Approvals › Waiting to Post** (`/admin/approvals/waiting`) and clicks **Post**. Only now does it reach the accounts.
+
+The list shows **Entry**, **Kind**, **Amount**, **Entered by**, **Entered at** and **Status** (*Waiting for approval*, *Approved, ready to post*, *Posted*, *Rejected*, *Cancelled*). Filter it by **Status** and **Kind**. Only the person who entered an entry can use **Cancel entry**.
+
+> **Note.** Look at this list before you close a month. An approved entry that nobody posted is missing from your figures.
+
+**Other steps that need a different person.** Whoever recorded a supplier payment or a customer receipt cannot reverse it. Whoever prepared a payroll cannot approve it or pay it out, and whoever submitted a purchase order cannot approve it. Ask a colleague.
 
 ---
 
@@ -683,6 +703,8 @@ A bill for goods received without a purchase order carries a ratification tag �
 
 **How they work.** Each payment allocates a specified amount against one or more bills, reducing each bill's outstanding balance. If the payment covers the full outstanding amount, the bill moves to PAID; otherwise it becomes PARTIALLY_PAID. The GL posts immediately in the same transaction as the sub-ledger write (DR Accounts Payable / CR the chosen cash/bank account), keeping the control account and the sub-ledger in agreement.
 
+**Payments that need approval.** If your company has an approval policy for supplier payments, the button reads **Send for approval** and the payment waits under **Approvals › Waiting to Post** (see above). This covers single payments and payment runs.
+
 **Single-bill payment:** On the **Accounting > Payments** list (`/admin/ap/payments`), click **Pay Single Bill**. Permission required: `AP.PAYMENT.RUN`.
 
 1. In **Bill**, search by bill number or supplier invoice number and pick the bill (its status, currency and outstanding amount are shown).
@@ -939,6 +961,23 @@ The entry's currency is the account's currency — there is no currency field on
 
 ---
 
+### Bank Deposits
+
+**What it is.** A record that cash from the tills was taken to the bank, with the slip number and the shifts it came from. It lets you see that every closed shift was banked.
+
+Navigate to **Accounting › Bank Deposits** (`/admin/cash/deposits`). Recording needs `CASH.DEPOSIT.RECORD` (Accountant, Branch Manager, Finance Director).
+
+1. Click **New deposit**. **Closed shifts not banked yet** lists the shifts whose cash is still waiting.
+2. Tick **Include** for each shift you are banking. The **Amount** is filled in for you; change it to the amount on the bank slip if it is different.
+3. Enter the **Date** and the **Slip number**. Choose where the **Cash** was taken from and the **Bank account**. Add a **Note** if you wish.
+4. Click **Save deposit**.
+
+The deposit gets a number such as `BDP-0001` and moves the money from the cash account to the bank account. The same slip number cannot be used twice for one bank account. Look at the list of shifts not banked every day; an old shift there is a question to ask.
+
+Cash moved from a till to the safe during a shift (a **Safe drop**, chapter 03) is also a move between two of your cash accounts, not an expense.
+
+---
+
 ### Bank Reconciliation
 
 **What it is.** Bank reconciliation is the process of comparing the company's book records for a bank account against the bank's own statement. The goal is to confirm that every transaction in the books matches a transaction on the bank statement, and that the closing balance agrees.
@@ -1064,6 +1103,9 @@ Click **Refresh** to reload.
 1. Once the count is COUNTED, click **Reconcile**.
 2. The count moves to **RECONCILED** and locks. If there is an over or short, the variance is posted to the GL and a **View GL Entry** link appears; a zero-variance count simply locks with no posting.
 
+> **Shifts first.** If closed shifts of the tills on this account are not reconciled yet, the count is refused: *… Reconcile the shifts first, then this cash count.* Reconcile them under **Point of Sale › POS Sessions**, so that the same difference is not posted twice.
+
+
 > The denomination ladder is fixed to the standard TZS notes and coins in this release — a configurable per-currency ladder is a planned follow-up.
 
 ---
@@ -1161,6 +1203,8 @@ The list shows all VAT returns for the company with **Return No.**, **Period**, 
 1. Click **New VAT Return**. The **New VAT Return — Select Period** form opens.
 2. Select the **Year** and **Month**.
 3. Submit. The system creates a DRAFT return for the period and performs an initial computation. The opening credit (if any) is carried forward from the most recent FILED prior-period return.
+
+Returns go month by month. If an earlier month after your first return has no return, you must open that one first, even if nothing was sold.
 
 **VAT return detail:** click a return row to open its detail. The detail screen shows:
 

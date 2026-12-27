@@ -668,9 +668,6 @@ class AppLocalizationsSw extends AppLocalizations {
       'Andika kumbukumbu ya muamala wa pesa kwa simu.';
 
   @override
-  String get msgDebtKeyCardApproval => 'Andika namba ya idhini ya kadi.';
-
-  @override
   String get msgCreditNeedsOnline =>
       'Mauzo ya mkopo na malipo ya deni yanahitaji kaunta iwe mtandaoni.';
 

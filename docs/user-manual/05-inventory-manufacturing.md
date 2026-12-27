@@ -12,7 +12,7 @@ Before starting, confirm that the required permission codes have been granted to
 |---|---|
 | View stock on-hand | `STOCK.VIEW` |
 | Item Inquiry | `PRODUCT.VIEW` **and** `STOCK.VIEW` (the cost column also needs `INVENTORY.VALUATION.VIEW`) |
-| Record adjustments / set reorder levels | `STOCK.ADJUST` |
+| Record adjustments / set reorder levels | `STOCK.ADJUST` (correcting a quantity also needs `STOCK.COUNT.POST`) |
 | Record opening balances | `STOCK.OPENING` (entering an opening unit cost also needs `INVENTORY.OPENING.SET`) |
 | Bulk stock import (set on hand from a spreadsheet) | `STOCK.IMPORT` |
 | View stock locations | `STOCK.LOCATION.VIEW` |
@@ -26,10 +26,12 @@ Before starting, confirm that the required permission codes have been granted to
 | Download a count sheet / count report (Excel, PDF) | `STOCK.COUNT.VIEW` + `REPORT.EXPORT` |
 | View van-stock reconciliations | `STOCK.VAN_RECON.VIEW` |
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
-| View stock batches (by-location / detail) | `STOCK.VIEW` |
+| Trace a batch | `INVENTORY.BATCH.VIEW` |
 | View stock serials (by-location / by-product / lookup / find a unit) | `STOCK.VIEW` |
 | Register IMEI / serial numbers for existing stock, or remove numbers no longer here | `STOCK.ADJUST` |
-| View expiring batches | `INVENTORY.EXPIRY.VIEW` |
+| Open Stock Batches (batches, near expiry, expired) | `INVENTORY.EXPIRY.VIEW` |
+| Record a stock write-off | `STOCK.WRITEOFF.CREATE` |
+| Approve or reject a stock write-off | `STOCK.WRITEOFF.APPROVE` |
 | View the Stock Valuation report, both Stock Reports, Product List, Stock Value and Stock Ageing | `INVENTORY.VALUATION.VIEW` |
 | Reorder Report | `STOCK.VIEW` |
 | Export or print a report or a transfer note | `REPORT.EXPORT` (in addition to the screen's own permission) |
@@ -78,7 +80,7 @@ In the By Location and By Product views a **Company** selector appears if you wo
 ### 2.2 Recording a manual adjustment
 
 **What a stock adjustment is.**
-A stock adjustment is a direct correction to the on-hand quantity of a specific product when the physical stock and the system quantity do not agree for a reason other than a formal stock count. Adjustments are used for damage, spoilage, theft, unexplained shrinkage, or errors discovered after the fact. Every adjustment is permanent, carries a mandatory reason, and is reflected in the movement ledger immediately.
+A stock adjustment is a direct correction to the on-hand quantity of a specific product when the physical stock and the system quantity do not agree for a reason other than a formal stock count. Use an adjustment to correct a mistake, such as a wrong count or a goods receipt entered wrongly. Goods that are damaged, expired, missing or used up are **not** adjusted: take them out with a **stock write-off**, which a second person approves (section 7.5). Every adjustment is permanent, carries a mandatory reason, and is reflected in the movement ledger immediately.
 
 **Why adjustments exist separately from stock counts.**
 An adjustment is a single-product, immediate correction — useful for fixing a known discrepancy right away without pausing all other operations. A stock count (section 5) is a systematic, multi-product reconciliation exercise at a location that freezes a snapshot and allows bulk entry across multiple sessions before committing. Use adjustments for one-off corrections; use stock counts for periodic reconciliation.
@@ -94,16 +96,16 @@ Use an adjustment to correct a stock quantity that is wrong for any reason other
 5. If the item is held at more than one location in the branch, choose the **Location** (each option shows the quantity there).
 6. Choose the **Reason** from the dropdown:
 
-| Reason code | When to use |
+| Reason | When to use |
 |---|---|
-| `COUNT_CORRECTION` | Correcting after an informal count |
-| `DAMAGE` | Goods physically damaged |
-| `SHRINKAGE` | Unexplained loss |
-| `EXPIRY` | Goods past their expiry date |
-| `RECEIPT_CORRECTION` | Correcting a goods-receipt error |
-| `OTHER` | Any other reason — add a note |
+| **Count correction** | Correcting after an informal count |
+| **Goods receipt correction** | Correcting a goods-receipt error |
+| **Opening stock** | Adding stock you had before you started. It can only add |
+| **Damaged goods**, **Expired goods**, **Missing goods**, **Other** | Only when adding stock back, or for an item tracked by serial number. To take other goods out, use a write-off |
 
-7. Optionally add a **Note**. For an item tracked by serial number, a decrease must also name the **IMEI / serial numbers** of the units going out, unless it only removes units that never had a number. For an increase you may leave them blank and register them later (section 8.4).
+The list shows only the reasons you may use. All of them except **Opening stock** need `STOCK.COUNT.POST`, which Branch Managers hold. A storekeeper who finds a difference makes a stock count, and a manager posts it. Under the list is a reminder: *Damaged, expired or missing goods? Use a write-off.*
+
+7. For an item tracked by batch, you may enter the **Batch number (optional)** and **Expiry date (optional)**. Optionally add a **Note**. For an item tracked by serial number, a decrease must also name the **IMEI / serial numbers** of the units going out, unless it only removes units that never had a number. For an increase you may leave them blank and register them later (section 8.4).
 8. Click **Save**.
 
 The system creates a new stock movement (`ADJUSTMENT`) valued at the item's current average cost, posts the value difference to the ledger (Stock Adjustment against Inventory), and reloads the on-hand list. Adjustments are permanent records; they cannot be deleted or edited after posting.
@@ -417,6 +419,8 @@ Posting requires the `STOCK.COUNT.POST` permission (typically held by an account
 
 A count with a difference on an item tracked by serial number is refused, because the count does not say which unit is missing or extra. Correct that item with an adjustment that names the units (section 2.2), then post the count.
 
+**Another person posts.** Whoever entered quantities in a count cannot post it (*Someone else must post this count. …*); ask another person who holds the permission. If a count finds more of a batch-tracked item than the system has, the extra stock has no batch. Give it one under **Stock Batches** (section 7.4).
+
 ### 5.4 Cancelling a count
 
 Open a Counting count and click **Cancel Count**. No stock movements or GL entries are created. A Posted count cannot be cancelled. If corrections are needed after posting, create a new count.
@@ -545,38 +549,81 @@ The list shows every reconciliation for your active branch (switch the branch se
 
 ---
 
-## 7. Batches and lot tracking
+## 7. Batches, expiry dates and write-offs
 
-Navigate to **Inventory > Stock Batches** (`/admin/stock/batches`). Requires the `STOCK.VIEW` permission.
+**What a batch is.** A batch (or lot) is a group of units that were made together and have the same batch number and expiry date. Tracking batches lets you sell the oldest stock first, see what will expire soon, and find every customer who bought from a batch that is recalled.
 
-**What a batch (lot) is.**
-A batch — also called a lot — is a group of units of the same product that were manufactured or received together and share the same identity attributes, most importantly an expiry date and a manufacture date. For example, a batch of medicines all manufactured on the same day with the same expiry date is one lot. Batch tracking allows the business to know exactly which physical batch a unit came from — critical for food, pharmaceutical, and chemical products where recall or expiry management is required.
+**Which items have batches.** Only items ticked as batch or expiry tracked on the product (chapter 02). For these, the batch number and expiry date are entered when goods are received. Voiding the receipt takes the batch out again.
 
-**Why batch tracking matters.**
-Without lot tracking, if a product recall is announced (for example, a contaminated batch of cooking oil), the business cannot identify which specific units on its shelves belong to the recalled batch. With batch tracking, the system can identify every unit of that batch, where it is held, and how much remains — enabling targeted removal without wasting uninvolved stock. Batch tracking is also necessary for FEFO (First Expired, First Out) stock rotation: the system ensures that stock with the earliest expiry date is issued first, minimising spoilage and waste.
+**How the system chooses a batch.** Sales, transfers, returns to a supplier and production all follow the same order:
 
-**How batches are created.**
-Batches are created automatically by the purchasing flow when lot-tracked products are received via a Goods Receipt — the system assigns a lot number and records the manufacture and expiry dates at that point. You cannot create batches manually on this screen.
+1. the batch a person chose, if any;
+2. the batch that expires first and has not expired;
+3. stock with no batch;
+4. expired stock, last of all.
 
-**What happens when a Goods Receipt is voided.**
-Voiding a Goods Receipt now backs out the batch quantities it created. When a receipt is voided, the system reverses the receipt movement and, for each lot-tracked line, reduces the batch's on-hand by the received quantity at the location it was received into — so a mistaken or reversed receipt no longer leaves a phantom batch on the books. The back-out is deliberately gentle: if the batch has already been partly consumed or the data cannot be matched cleanly, that line is skipped and logged rather than blocking the void. Voiding a receipt for a product with a blank lot number is still reversed (received-with-no-lot is tracked under an "untracked" lot placeholder). See chapter 4 (Purchasing) for how to void a Goods Receipt.
+Goods may be sold up to and including the expiry date. After that, the **Expired stock** setting decides: a supervisor may approve the sale, or it is never allowed (chapter 01, *Sales Settings*). Goods a customer returns go back to the batch they came from.
 
-Batches (lots) are created automatically when lot-tracked products are received, and are backed out when that receipt is voided. This screen provides a read-only view; you cannot create or edit batches directly.
+### 7.1 Viewing batches and near-expiry stock
 
-### 7.1 Viewing batches by location and product
+Navigate to **Inventory › Stock Batches** (`/admin/stock/batches`). Requires `INVENTORY.EXPIRY.VIEW` (Storekeeper, Branch Manager, Pharmacist).
 
-1. Pick a **Location** from the picker.
-2. Pick a **Product** from the picker.
-3. The table lists all batches at that location for that product, showing lot number, manufacture date, expiry date, quantity on-hand, and an expiry flag.
+Two cards at the top, **Near expiry** and **Expired**, show how many batches there are and what they are worth. Use the filters **Branch**, **Product** and **Status** to narrow the list. It shows **Product**, **Batch**, the branch and location, **Manufactured**, **Expires**, **Days left**, **In stock**, **Value** and **Status** (*OK*, *Near expiry* or *Expired*).
 
-### 7.2 Expiring batches report
+### 7.2 Near-expiry warnings
 
-Click the **Expiring Soon** tab. Set the **Expiring on or before** date (default: 30 days from today). The report lists all batches whose expiry date falls on or before the horizon and whose quantity is greater than zero.
+Stock counts as near expiry when it has 90 days or fewer left. Change this for the whole company with **Warn when stock expires within (days)** in Sales Settings, or for one product with **Warn before expiry (days)** on its full product form. The system also sends a notification when stock becomes near expiry. Look at the list every week: sell near-expiry stock first, make an offer on it, or return it to the supplier.
 
-- Batches already past their expiry date are flagged in red.
-- Batches expiring before the horizon are flagged as a warning.
+### 7.3 Tracing a batch
 
-The expiring batches tab requires the `INVENTORY.EXPIRY.VIEW` permission.
+Use this when a supplier recalls a batch, or a customer asks about one.
+
+1. Click **Trace** on a batch, or **Trace a batch**. Choose the **Product**, enter the **Batch number** and click **Trace**.
+2. The page shows how much is in stock, was received and was sold, and every movement with the customer or supplier and their phone number.
+3. Click **Print** to make a call list.
+
+Tracing needs `INVENTORY.BATCH.VIEW` (Storekeeper, Branch Manager, Pharmacist, Production Manager). If you do not see **Trace**, ask your administrator.
+
+### 7.4 Giving stock a batch
+
+Some stock has no batch: for example stock you had before the item was tracked, or extra stock found in a count.
+
+1. Click **Give a batch**. Choose the **Product** and the **Location**. The page shows how much is there without a batch.
+2. Enter the **Batch number**, **Quantity**, **Manufactured** and **Expires** dates and a **Note**.
+3. Click **Save batch**.
+
+The quantity in stock does not change. Giving a batch needs `STOCK.ADJUST`.
+
+### 7.5 Stock write-offs
+
+**What it is.** The way to take out goods that are damaged, expired, recalled, missing or used up. One person records it and **another person** approves it. Stock and the accounts change only after approval. This protects the store: nobody can hide a loss alone.
+
+Navigate to **Inventory › Stock Write-offs** (`/admin/stock/write-offs`).
+
+**To record one** (needs `STOCK.WRITEOFF.CREATE`: Storekeeper, Branch Manager, Kitchen, Pharmacist):
+
+1. Click **New write-off**.
+2. Choose the **Location** and the **Reason**: Expired, Damaged, Recalled, Missing stock, Waste, Staff meal or Other. Add a **Note**.
+3. For each item choose the **Product**, the **Batch** if it has one, and the **Quantity**. Click **Add line** for the next.
+4. Click **Save draft**. Check it, then click **Submit**.
+
+**To approve one** (needs `STOCK.WRITEOFF.APPROVE`: Branch Manager): open it, look at the goods, and click **Approve** or **Reject** with a note. The person who submitted it cannot approve it.
+
+| Status | Meaning |
+|---|---|
+| Draft | Still being written. It can be changed with **Edit** |
+| Submitted | Waiting for another person |
+| Posted | Approved; the goods have left stock and the loss is in the accounts |
+| Rejected | Refused; nothing changed |
+| Cancelled | Stopped with **Cancel write-off** |
+
+**By reason** above the list shows how much you lost to each reason.
+
+**Supplier claim.** If the supplier will pay for the goods, open the posted write-off and fill in **Supplier**, **Claim status** (*No claim*, *Open*, *Accepted*, *Refused*) and **Reference**, then click **Save claim**. This only follows the claim. Record the money itself as a supplier debit note (chapter 08).
+
+**Serial numbers.** Items tracked by serial number cannot be written off here. Use an adjustment and name the units (section 2.2).
+
+A restaurant records kitchen waste and staff meals under **Point of Sale › Waste and Staff Meals** (chapter 03). They are approved here.
 
 ---
 
@@ -1033,6 +1080,9 @@ Only at a location set to allow negative stock. Elsewhere, an adjustment, transf
 
 **What is the difference between an adjustment and a stock count?**
 An adjustment corrects a single product's quantity immediately. A stock count covers a whole location (FULL) or a chosen list of products (CYCLE), records the system quantities as a snapshot, lets you enter physical counts across multiple sessions, and only posts variances when you explicitly post the count.
+
+**How do I take out damaged or expired goods?**
+Use **Inventory › Stock Write-offs** (section 7.5). An adjustment no longer accepts them, because a loss needs a second person's approval.
 
 **How do I set many stock levels at once?**
 Use **Data Tools › Bulk Import** with the entity type **Stock on-hand levels** (`STOCK.IMPORT`): download the sheet, type the level you want on hand in **New On-Hand Qty**, and upload it. The system posts the difference from the current level as an adjustment at your active branch. See chapter 02, *Bulk Import*.

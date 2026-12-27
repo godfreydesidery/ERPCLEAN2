@@ -30,6 +30,22 @@ Before you can sell, you must be signed in and have an **open shift** (a cash se
 | **Hold** / **Recall** keys | Right, under the number pad | Put the basket aside and bring it back later. See section 6a. |
 | **PAY** button | Bottom-right, dark blue | Shows the preview total and opens payment for the basket. |
 
+### Keyboard keys
+
+On a Windows till you can work without the mouse. These keys do the same as the buttons:
+
+| Key | What it does |
+|---|---|
+| **F2** | Go to the search bar |
+| **F4** | Key a quantity for the selected line |
+| **F6** | Change the unit of the selected line |
+| **F7** | Recall a sale on hold |
+| **F8** | Void the selected line, or bring it back |
+| **F9** | Put the sale on hold |
+| **F12** | **PAY** |
+
+The keys do nothing while a window is open on top of the register. On the Pharmacy register only **F2** and **F12** work.
+
 > **Tip.** When the basket is empty the grid shows a shopping-cart icon and the words **Scan or search to add items**. That is your cue that nothing has been added yet.
 
 ---
@@ -38,8 +54,8 @@ Before you can sell, you must be signed in and have an **open shift** (a cash se
 
 There are several ways to put a product in the basket, and the search bar handles all of them. You do not pick a method — you just scan or type, and the till works out what you meant:
 
-1. If what you entered **looks like a barcode** (only digits, at least 6 of them), the till first asks the ERP for that barcode.
-2. Otherwise — or if no barcode matches — the till **searches** the product list on the ERP server. An exact product **code** match is added straight away; a single match is added straight away; several matches open a list for you to choose from.
+1. The till first looks for a **barcode** that matches what you entered, short barcodes and barcodes with letters included.
+2. If no barcode matches, the till **searches** the product list on the ERP server. An exact product **code** match is added straight away; a single match is added straight away; several matches open a list for you to choose from.
 
 Products and prices are read from the ERP. The prices in the basket are always read fresh; the prices shown in the search list are refreshed after every sale and at least every five minutes. So a price change made in the back office reaches the till within a few minutes, without restarting it.
 
@@ -108,7 +124,7 @@ When an item comes in several colours or sizes, the list shows it **once**, with
 2. Tap a value at the top, for example *Blue*, to shorten the list.
 3. Tap the one the customer wants. It goes into the basket.
 
-Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers list each colour and size separately.
+Scanning the barcode, or typing the full code, still adds that exact item without asking. This also works while the till is offline. The Pharmacy and Restaurant registers ask which one in the same way. If a choice at the top leaves nothing, you see *None like that. Change the choice above.*
 
 ### 2.5 Type an exact code
 
@@ -169,7 +185,7 @@ Each row in the grid is one **line** — one product, in one unit, with a quanti
 2. Key the quantity — on the on-screen keys, or by typing on the keyboard (the number box is ready for typing as soon as you tap the cell). Use **.** for a decimal, for example `1.250` for a weighed item.
 3. Press **Set qty** (or **Enter** on the keyboard). The line's **QTY** and **TOTAL** update, and the cursor goes back to the search bar for the next scan.
 
-> **Note.** A quantity of zero or less is not allowed — the till sets it to 1 instead. To take the item off the sale entirely, remove or void the line (section 3.7).
+> **Note.** The largest quantity on one line is 9,999; this stops a barcode scanned into the quantity box from becoming a quantity. A quantity of zero or less is not allowed — the till sets it to 1 instead. To take the item off the sale entirely, remove or void the line (section 3.7).
 
 #### Selling by money amount ("sugar for 500")
 
@@ -231,6 +247,37 @@ If you already know a discount will need approval and the manager is standing ne
 
 > **Changing the discount cancels the approval.** If you edit the discount after it was approved, the approval is dropped and must be given again for the new amount. The manager must be a different person from the cashier and must hold the discount-override right (see the *For Supervisors and Store Managers* chapter, Chapter 8).
 
+### 3.5a Offers, quantity prices and the bill discount
+
+*Offers are off until the office switches them on and sets them up. If your shop does not use them, skip this part.*
+
+**Offers.** You do nothing: scan as usual, and the till takes the offer off by itself. An offer can be a lower price, money or a percentage off, a lower price for a larger quantity, or free goods when enough are bought. The line shows the offer's name and what it saves.
+
+- One item gets **one** offer, the best one for the customer.
+- An item sold at the customer's **own** price gets no offer.
+- A free item must be in the basket. Scan it like any other item; the offer then takes its price off.
+- Offers can be only for some days, hours or branches. If an offer starts or ends while the basket is open, the total changes and the till asks you to take the payment again.
+
+**Quantity prices.** When the office has set a lower price for a larger quantity, the price on the line changes by itself as soon as the quantity is large enough.
+
+**Bill discount.** This takes money off the whole bill. You give it on the **Payment** screen, with a reason (see Chapter 5). A line discount and a bill discount come off **after** the offers.
+
+### 3.5b Batches and expiry dates
+
+For items kept in batches, the ERP takes the batch with the **earliest expiry date first**. Take the goods from the shelf in the same order.
+
+If your company lets the cashier choose the batch, a small bar under the line shows it, for example *Batch A12 · Expires 31 Mar 2027*, with a mark when it **Expires soon**, is **Expired**, or has **Not enough**.
+
+1. If the pack in your hand is from another batch, tap the bar.
+2. In the **Batch** window, tap the batch printed on the pack. **Automatic** (*Earliest expiry first*) lets the ERP choose again.
+
+A batch can be sold up to and including its expiry date. After that, your company decides:
+
+- **A manager may approve it.** The payment screen refuses the sale and shows **Get manager approval to sell expired stock**.
+- **It cannot be sold at all.** Take the item out of the sale, put the pack aside and tell your supervisor.
+
+The batch number and expiry date print on the receipt. A line sold by **= Amount** cannot have its batch chosen.
+
 ### 3.6 Clearing the number box
 
 If you mistype a number before pressing **Set qty** / **Set amount** / **Set disc**, press **Clear** to empty the number box, or use the backspace key (bottom-right of the digits, or the Backspace key on the keyboard) to delete one digit at a time.
@@ -284,6 +331,8 @@ To go back to an anonymous sale, open the picker again and choose the walk-in en
 
 > **If the chip says "Select customer".** No walk-in customer could be found for your company (or your account cannot read the customer list). When you press **PAY** the till shows *Select a customer before completing the sale.* and opens the picker for you. Choose a customer to carry on. Ask your administrator to set up a walk-in customer so this does not happen on every sale.
 
+> **What the customer owes.** For a customer with an account, the till shows **Owes**, **Overdue**, **Limit** and **Available**. **ON HOLD** means the office has stopped more credit: the customer must pay in full. To see the account or take a debt payment, use **Customer account** in the **☰** menu (Chapter 5).
+
 > **Tip.** You can set the customer before or after adding items — the items stay, and their prices are updated for the customer you choose.
 
 > **Every new sale starts on the walk-in customer.** After a sale is paid, the next basket goes back to the walk-in customer automatically, so a named customer is never carried onto the next shopper's sale.
@@ -322,7 +371,7 @@ When everything is in the basket, you take payment.
 
 1. Press the dark blue **PAY** button at the bottom-right (it shows the preview total). It is disabled while the basket is empty or every line is voided.
 2. If no customer is set, the till asks you to pick one first (section 5).
-3. The **Payment** screen opens. This is where you choose how the customer pays — **Cash**, **Mobile** (mobile money), **Cheque**, **Card**, or a split across several — and press **Complete sale**.
+3. The **Payment** screen opens. This is where you choose how the customer pays — **Cash**, **Mobile** (mobile money), **Cheque**, **Card**, on account, or a split across several — and press **Complete sale**.
 4. If the basket has any age-restricted items, the **Age-restricted items** check (section 4) appears here before the sale can complete.
 5. When the sale completes, the basket clears and the **Sale complete** receipt opens so you can print it.
 
@@ -353,6 +402,11 @@ Taking payment, change, split tenders, and what to do when the outcome of a sale
 | **PAY** is greyed out. | The basket is empty (or every line is voided). Add at least one item. |
 | *Select a customer before completing the sale.* | Choose a customer in the picker that opens (the walk-in entry is fine for a cash sale). |
 | Adding an item shows *"…: no usable unit configured."* | The product has no sellable unit set up. Ask your supervisor or administrator to fix the product's unit of measure; it cannot be sold until then. |
+| *… is sold out.* or *Only … left of ….* | The kitchen has marked it finished. Offer something else, or lower the quantity. |
+| *Batch … has expired … A manager must approve the sale.* | Check the date on the pack. Choose a good batch, or have a manager press **Get manager approval to sell expired stock**. |
+| *Batch … has expired … It cannot be sold.* | Take the item out of the sale and tell your supervisor. |
+| *Batch … has only … in stock here.* | Tap the batch bar and choose **Automatic**, or lower the quantity. |
+| An offer did not come off. | It may be for another day, hour, branch or quantity, or the customer has their own price. Ask your supervisor; do not give a discount instead without asking. |
 | The age-check box blocked the sale. | Verify the customer's age from photo ID. Press **Age verified** to continue, or **Cancel** and remove the restricted item. |
 | The payment screen refused the sale because of a discount. | Press **Get manager approval for the discount** and have a manager approve it, or reduce the discount. |
 

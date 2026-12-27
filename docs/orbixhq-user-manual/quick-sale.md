@@ -5,6 +5,10 @@ for small shops where the attendant's phone is the till: find the item, take the
 over the receipt. Everything else (prices, the cash account, the customer) comes from the
 shop's normal settings.
 
+> **Teaching an attendant?** Give them the two-page picture guide,
+> [Quick sale on your phone](../ORBIXHQ-QUICK-SALE-GUIDE.pdf)
+> ([Word version](../ORBIXHQ-QUICK-SALE-GUIDE.docx)). This page has the full detail.
+
 > **Phone receipts are not fiscal receipts.** A sale made in Quick sale is a real sale in the
 > books, but no EFD/VFD receipt is issued for it. Every phone receipt says *Not a fiscal
 > receipt*. Where a fiscal receipt is required, sell from the Windows POS.
@@ -146,6 +150,15 @@ still open. Close it first, then start selling.* with a **Close my till** button
 Quick sale is online only: the phone needs a connection for each sale. It does not do returns,
 held sales, split payments, credit sales or fiscal receipts. Use the Windows POS or the web for
 those.
+
+Three newer features work at the tills but not on the phone:
+
+- **Offers and quantity prices.** The phone always charges the item's normal price, even while an
+  offer is running at the tills. In a shop that runs offers, sell those items at a till, so that
+  every customer gets the same price.
+- **Points and gift vouchers.** The phone cannot take them as payment.
+- **Prescription medicines.** The phone cannot record a prescription. Where the shop requires one,
+  sell the medicine at the till.
 
 ## Find who bought a phone
 

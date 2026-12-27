@@ -663,9 +663,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Key the mobile money transaction reference.';
 
   @override
-  String get msgDebtKeyCardApproval => 'Key the card approval number.';
-
-  @override
   String get msgCreditNeedsOnline =>
       'Credit and debt payments need the till to be online.';
 
@@ -3632,7 +3629,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other:
           'The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The $count offline sales stay safely on the device.',
       one:
-          'The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stay safely on the device.',
+          'The till is offline. After signing out, only people who signed in on this till while it was online in the last 14 days can sign in again until the connection is back. The 1 offline sale stays safely on the device.',
     );
     return '$_temp0';
   }
@@ -3645,7 +3642,7 @@ class AppLocalizationsEn extends AppLocalizations {
       other:
           '$count offline sales are still waiting to sync. They stay safely on the device and are sent after the next sign-in.',
       one:
-          '1 offline sale is still waiting to sync. They stay safely on the device and are sent after the next sign-in.',
+          '1 offline sale is still waiting to sync. It stays safely on the device and is sent after the next sign-in.',
     );
     return '$_temp0';
   }

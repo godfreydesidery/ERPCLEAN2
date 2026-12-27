@@ -49,6 +49,9 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
     - [9. Point of Sale](#9-point-of-sale)
     - [10. Sales analysis reports](#10-sales-analysis-reports)
     - [11. Restaurant back office](#11-restaurant-back-office)
+    - [12. Offers, points and gift vouchers](#12-offers-points-and-gift-vouchers)
+    - [13. Pharmacy](#13-pharmacy)
+    - [14. Sales Settings that change selling](#14-sales-settings-that-change-selling)
 5. [Procurement (Procure-to-Pay)](#procurement-procure-to-pay)
     - [Overview](#overview-1)
     - [1. Purchase Requisitions](#1-purchase-requisitions)
@@ -68,7 +71,7 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
     - [4. Stock transfers](#4-stock-transfers)
     - [5. Stock counts](#5-stock-counts)
     - [6. Van-stock reconciliation](#6-van-stock-reconciliation)
-    - [7. Batches and lot tracking](#7-batches-and-lot-tracking)
+    - [7. Batches, expiry dates and write-offs](#7-batches-expiry-dates-and-write-offs)
     - [8. Serial number tracking](#8-serial-number-tracking)
     - [9. Inventory valuation and stock reports](#9-inventory-valuation-and-stock-reports)
     - [10. Bills of Materials](#10-bills-of-materials)
@@ -113,6 +116,7 @@ _ERPCLEAN2 — modular-monolith ERP (Spring Boot + Angular + PostgreSQL). Genera
 11. [Reporting and Business Intelligence](#reporting-and-business-intelligence)
     - [Financial Statement Reports](#financial-statement-reports)
     - [Business Intelligence Dashboard](#business-intelligence-dashboard)
+    - [Stock and Sales by Variant](#stock-and-sales-by-variant)
     - [Analytical Reports](#analytical-reports)
 12. [HR & Payroll, Budgeting, and Platform Services](#hr--payroll-budgeting-and-platform-services)
     - [Part 1 — Human Resources and Payroll](#part-1--human-resources-and-payroll)
@@ -228,7 +232,7 @@ The horizontal bar across the top of every screen contains:
 
 ### Sidebar navigation
 
-A dark panel on the left (opened with the menu icon on small screens) lists everything you can open. The first entry is always **Home**. Below it, screens are grouped by business area — **Administration**, **Parties**, **Products**, **Data Tools**, **Sales**, **Inventory**, **Purchasing**, **Accounting**, **Approvals**, **Documents & PDF**, **Notifications**, **Costing**, **Finance / Fixed Assets**, **CRM**, **HR & Payroll**, **Projects**, **Budgeting**, **Manufacturing**, **FX / Currency**, **Analytics** and **Point of Sale**. Click a screen name to open it.
+A dark panel on the left (opened with the menu icon on small screens) lists everything you can open. The first entry is always **Home**. Below it, screens are grouped by business area — **Administration**, **Parties**, **Products**, **Data Tools**, **Sales**, **Inventory**, **Purchasing**, **Accounting**, **Approvals**, **Documents & PDF**, **Notifications**, **Costing**, **Finance / Fixed Assets**, **CRM**, **HR & Payroll**, **Projects**, **Budgeting**, **Manufacturing**, **FX / Currency**, **Analytics**, **Pharmacy** and **Point of Sale**. Click a screen name to open it.
 
 The sidebar is **personalised** — items you do not have permission to see are simply not shown, and a group whose every item is hidden disappears entirely. If you cannot find a screen you expect, you probably lack the required permission. Contact your system administrator.
 
@@ -457,6 +461,17 @@ Navigate to **Administration › Companies** (`/admin/companies`).
 
 Above the list, the line **Organisation:** shows your organisation's name. The list has the columns **Code**, **Name**, **Status** (`ACTIVE` or `ARCHIVED`) and **Branches** (a **Manage branches** link), plus a last column with **Edit** and **Provision defaults** for holders of `COMPANY.MANAGE`. A root administrator sees every company in the organisation; everyone else sees only the companies they belong to — through company membership, a branch, or a role.
 
+### Companies not registered for VAT
+
+Every company starts as **Registered for VAT**. If yours is not, click **Edit** on the Companies list and clear the tick **Registered for VAT**. From then on:
+
+- New sales carry no VAT. The customer pays the listed price as it is.
+- Invoices are titled *INVOICE* instead of *TAX INVOICE*.
+- A supplier bill or cash payment cannot claim VAT. Enter the full amount you paid, VAT included, as the cost and leave VAT at 0.
+- The **Tax Rates** screen shows 0% for every band and cannot be edited. The saved rates are kept and return if you tick the box again.
+
+> **Before you change this tick,** finalise or cancel open draft invoices, orders and quotations. Lines already on them keep the VAT they were given. Finalised invoices never change. Ask your accountant which date the change takes effect.
+
 ### Creating a company
 
 **What a company record is.** A company record represents one legal entity — a separately registered business with its own identity, tax registration, and (optionally) its own functional currency. Creating a company establishes the container under which that entity's branches, users, and transactions will live.
@@ -483,7 +498,7 @@ The new company appears in the list with status **ACTIVE** and the confirmation 
 **Required permission:** `COMPANY.MANAGE`
 
 1. On the Companies list, click **Edit** on the company's row. A details panel opens beneath the row.
-2. Change any of: **Name** (required), **Legal name**, **Tax ID (TIN)**, **VRN**, **Contact phone**, **Contact email**, **Time zone**, **Address line 1**, **Address line 2**, **City**, **Region**, **Country**. The note on the panel reads *VRN, address and contact details appear on POS receipts and printed reports.*
+2. Change any of: **Name** (required), **Legal name**, **Tax ID (TIN)**, **VRN**, **Contact phone**, **Contact email**, **Time zone**, **Address line 1**, **Address line 2**, **City**, **Region**, **Country**, and the tick **Registered for VAT**. The note on the panel reads *VRN, address and contact details appear on POS receipts and printed reports.*
 3. Click **Save** to keep the changes (the confirmation reads *Company updated*), or **Cancel** to discard them.
 
 The **Code** never changes. There is no Archive control on the Companies list.
@@ -724,19 +739,21 @@ The list has the columns **Code**, **Name** (with a grey *system* tag on built-i
 | Code | Name | What it can do |
 |------|------|----------------|
 | `SALESPERSON` | Salesperson | Quotes, orders, invoices, deliveries and returns; take payments on invoices; issue fiscal receipts; onboard customers. No overrides, voids, or settings. |
-| `CASHIER` | Cashier | POS till: open and close a shift, sell, reverse a sale while the shift is open, record till expenses; restaurant orders; customer receipting, end-of-day cash count and petty cash. Does **not** reconcile a till — a manager does that. |
+| `CASHIER` | Cashier | POS till: open and close a shift, sell, reverse a sale while the shift is open, record till expenses, move cash to the safe, sell gift vouchers; restaurant orders; customer receipting, end-of-day cash count and petty cash. Does **not** reconcile a till — a manager does that. |
 | `FIELD_SALES_AGENT` | Field Sales Agent | Route/van selling: capture orders, invoice and deliver on a route, collect cash receipts, reconcile van stock. |
-| `STOREKEEPER` | Storekeeper | Stock control: view, adjust, count, transfer and receive transfers, manage locations, opening stock and the stock bulk sheet; receive goods against a PO or without one; supplier returns; batch/serial/expiry views. Posting a count is for a manager. |
+| `STOREKEEPER` | Storekeeper | Stock control: view, adjust, count, transfer and receive transfers, manage locations, opening stock and the stock bulk sheet; receive goods against a PO or without one; supplier returns; batch/serial/expiry views; recording stock write-offs. Correcting a quantity, posting a count and approving a write-off are for a manager. |
 | `ACCOUNTANT` | Accountant | GL journals (not close), AR and AP sub-ledgers, cash & bank, VAT preparation (not filing), WHT, cost tagging and financial reports. |
 | `SALES_MANAGER` | Sales Manager | Full sales including overrides, voids, credit override and settings; price lists, mass price change and pricing rules; CRM, agents and routes; sales approvals; restaurant orders and voids; offline-sales review. |
-| `BRANCH_MANAGER` | Branch Manager | Broad branch oversight: cross-module views, approvals and sign-offs (POS reconcile, cash count, stock post, PO/requisition approve), tills and offline-sales review, restaurant set-up, kitchen display and voids. Usually granted for one branch. |
+| `BRANCH_MANAGER` | Branch Manager | Broad branch oversight: cross-module views, approvals and sign-offs (POS reconcile, cash count, stock post, write-off approval, PO/requisition approve), bank deposits, offers and gift vouchers, tills and offline-sales review, restaurant set-up, kitchen display and voids. Usually granted for one branch. |
 | `PROCUREMENT_OFFICER` | Procurement Officer | Requisition, RFQ, purchase order, receive and returns; landed cost; suppliers; product and unit master data. No approve, void, or settings. |
 | `PROCUREMENT_MANAGER` | Procurement Manager | Everything the officer has, plus PO/requisition approval, PO/goods-receipt void, and purchase settings. |
 | `HR_PAYROLL_MANAGER` | HR and Payroll Manager | Employees, leave and loans; pay components; the full payroll run/approve/post/disburse/reverse cycle; statutory deductions. |
 | `FINANCE_DIRECTOR` | Finance Director | Everything the Accountant has, plus GL configuration, period/year close, VAT filing, currencies and FX revaluation, fixed assets, budgeting and approvals policy. Not user or company administration. |
 | `PRODUCTION_MANAGER` | Production Manager | Work-order lifecycle, BOMs, material movements and WIP/costing views. |
 | `WAITER` | Waiter | Takes restaurant orders, sends them to the kitchen and bar, and prints bills. Takes no payment. Can sign in on the till with a PIN. |
-| `KITCHEN` | Kitchen | The Kitchen Display: sees what to make and marks it ready. |
+| `KITCHEN` | Kitchen | The Kitchen Display: sees what to make and marks it ready. Also marks dishes sold out and records kitchen batches, waste and staff meals. |
+| `DISPENSER` | Dispenser | Sells at the pharmacy till and records prescriptions and patients. Can sign as the second person for controlled medicines. |
+| `PHARMACIST` | Pharmacist | A dispenser who also sets the class of medicines, keeps the controlled register, allows exceptions and records write-offs. |
 
 > **Note.** The `SALESPERSON`/`SALES_MANAGER`, `PROCUREMENT_OFFICER`/`PROCUREMENT_MANAGER`, and `ACCOUNTANT`/`FINANCE_DIRECTOR` pairs are split on purpose: the manager/director role adds the approve, void, close and settings capabilities that the day-to-day role deliberately lacks. Give the day-to-day role to front-line staff and the manager role to whoever signs off their work.
 
@@ -843,6 +860,8 @@ Click **Remove** on the company's row.
 
 The confirmation reads *Role granted*. The grant appears in the card's table with the columns **Role**, **Company**, **Branch** (*All branches* for a company-wide grant) and **Granted at**.
 
+> **Note — one branch or the whole company.** The **Branch** you choose here decides what the person can see. Someone whose role is granted for **one branch** sees that branch's sales and stock on the dashboard, but not profit, cash or other company-wide figures. To give them the company-wide figures, grant the role again with **Branch** left on **— All branches (company-wide) —**.
+
 ### Revoking a role grant
 
 In the **Role Assignments** card, click **Revoke** on the grant's row. The confirmation reads *Role revoked*; the user loses those permissions on their next action.
@@ -929,15 +948,20 @@ Amina Juma joins Example Trading Co. as an accountant at the Main Branch. The ad
 - whether sales that would take **stock negative** are blocked;
 - what happens when an item is sold **at or below cost**;
 - the largest **discount** a salesperson may give, and what happens above it;
-- how long a **till shift** may stay open.
+- how long a **till shift** may stay open;
+- for how many days a till may take **items back** after the sale;
+- whether **expired stock** may be sold, who chooses the batch, and when to warn about expiry;
+- how **cash is counted** and confirmed at the end of a shift;
+- whether **offers** and quantity prices are used;
+- how **prescription and controlled medicines** are sold.
 
 **Why it exists.** These are business decisions, not technical ones, and they differ between companies. Setting them once here means every invoice, sales order and till sale follows the same rules automatically — nobody has to remember them at the counter.
 
-**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit).
+**When to configure it.** During initial set-up for each company, and whenever a policy changes. Every new company already has a settings record with safe defaults (approval off, overselling blocked, no below-cost check, no discount limit, the server's shift limit, no returns after the shift, expired stock only with approval, offers off, no pharmacy check).
 
 **Required permission:** `SALES.SETTINGS.MANAGE` (the same permission opens the screen and saves it). Without it the menu item is hidden and the screen shows *"You don't have permission to view sales settings."*
 
-Navigate to **Sales › Sales Settings** (`/admin/sales-settings`). Choose the **Company** at the top; every control below belongs to that company. All the controls sit in one card headed **SO Approval**; change what you need and click **Save Settings** at the bottom (*Sales settings saved*).
+Navigate to **Sales › Sales Settings** (`/admin/sales-settings`). Choose the **Company** at the top; every control below belongs to that company. Change what you need and click **Save Settings** at the bottom (*Sales settings saved*).
 
 ### Sales-order approval threshold
 
@@ -1005,6 +1029,57 @@ With **Needs supervisor approval**, the salesperson sees **Ask a supervisor** be
 - **No limit** — a shift can stay open for days. Its cash count and Z-report then cover every day it was open, so differences are harder to trace. Choose this only if the business deliberately does not close shifts daily.
 
 Click **Save Settings**. The new limit applies to the next sale on every till of that company — no till update or restart is needed.
+
+### Days a till may take items back after the sale
+
+**What this control does.** Normally items can be returned at the till only on the shift that sold them. With a number here, a **later** shift can take them back too, for that many days after the sale.
+
+- **0** (the default) — off. Only the shift that made the sale can return its items.
+- **1 to 365** — with `7`, a sale made on Monday can be returned until the end of the next Monday.
+
+**What stays the same.** Only the branch that made the sale can take the items back, and a supervisor must always approve. The refund is cash, but money that was paid with points or a gift voucher goes back to points or a voucher. A cash refund comes out of the drawer of the till that takes the goods and counts on **today's** shift, reports and VAT. The shift that made the sale does not change.
+
+**Before you switch it on:**
+
+- Ask your accountant how a return of an earlier day's sale must be reported to the tax authority. The refund slip is not a fiscal receipt.
+- Give tills enough opening float. Refunds can be more than the morning's cash sales.
+- Create a stock location of type **Quarantine** at each branch (*Inventory › Stock Locations*), so goods that come back damaged have somewhere to go. Without one, the till refuses damaged goods.
+
+### Expired stock and batches
+
+These settings matter only for items that are tracked by batch or expiry date.
+
+- **Expired stock** — *Sell only with approval* (the default) means a supervisor signs before an expired batch is sold. *Not allowed* means nobody can sell it. Goods may be sold up to and including the expiry date. A shop that sells food or medicine should think carefully before allowing expired stock at all.
+- **Let cashiers choose the batch** — off by default. *When off, the batch that expires first is used.*
+- **Warn when stock expires within (days)** — from 1 to 730, normally 90. A product can have its own number.
+
+### Counting and confirming shift cash
+
+- **Count notes and coins when closing a shift** — when on, the cashier must enter how many they have of each note and coin. When off, they may type one total.
+- **Cash difference allowed without a reason** — normally 1,000. When the counted cash is over or short by more than this, the person who reconciles must write the reason. Enter 0 to always ask for one.
+- **Let cashiers confirm their own shift** — off by default, so another person must reconcile. *Turn it on only if one person runs the shop.*
+
+### Offers
+
+**Use offers at the till and on invoices** is off by default. *Off: offers, quantity prices and offer prices are not applied anywhere.*
+
+When you turn it on, the screen lists what will start to apply when you save: the quantity prices already in **Pricing Rules**, and your offers. Check the list, because old quantity prices may be out of date. Special prices for one customer apply whether this is on or off. Ask your accountant about VAT before you start, and update every till.
+
+How to make offers, and how to use points and gift vouchers, is in the Sales chapter, *Offers, points and gift vouchers*.
+
+### Pharmacy
+
+**Prescription medicines** decides what the till does with a medicine that needs a prescription:
+
+| Option | What happens |
+|---|---|
+| **No check** (default) | Medicines sell like any other item |
+| **Allow, and list for the pharmacist** | The sale goes through and is listed under **Pharmacy › Sales to Check**. Use this until every till is updated |
+| **Require a prescription** | The sale needs a prescription, or the pharmacist's permission with a reason. A controlled medicine always needs a prescription. A till that has not been updated cannot sell these medicines |
+
+**Two people for every controlled medicine sale** — when on, a second person signs on the till for each sale. It works even with **No check**.
+
+The pharmacist in charge must confirm what the law asks for. The system does not know the law.
 
 ---
 
@@ -1079,6 +1154,16 @@ The list has the columns **When**, **Actor** (the username, or *system*), **Acti
 2. Click **Filter** to apply, or **Clear filters** to reset.
 
 If nothing matches you see *No audit entries match the current filters.*
+
+### Conflicting Duties
+
+**What it is.** A list of people who can do two things that should be done by two different people, for example add a supplier and also pay that supplier. Navigate to **Administration › Conflicting Duties** (`/admin/reports/duty-conflicts`, needs `AUDIT.VIEW`).
+
+Choose the **Company**. The list shows the **Person**, **What they can do** and the **Roles that allow it**. Use **Find a person or role** to search, or **Download CSV**.
+
+Examples of what it finds: *Can enter a supplier bill and pay it*, *Can run a till and check its cash*, *Can count stock and post the count*, *Can run payroll and pay it out*.
+
+The list only informs you. It blocks nothing. In a small shop one person must often do both; then the owner should check that person's work more often. Otherwise, take one of the roles away. Look at the list whenever you change roles.
 
 ---
 
@@ -1173,11 +1258,13 @@ On the **Parties › Customers** (`/admin/customers`) list:
 3. The detail page carries the **full** set of customer fields — far more than the create form. In addition to Display name, Legal name, **Party type** (Individual / Business buttons), **Customer kind**, TIN, VAT registered and VRN, and Business reg. no., you can set:
    - **Contact:** Phone, Mobile money no., Email.
    - **Address:** Physical address, Postal address, Region, District.
-4. If Customer kind is **Credit Account**, three more fields appear: **Credit limit amount**, **Currency**, and **Payment terms (days)**. If it is **Cash / Walk-in**, these are hidden — switch to Credit Account to reveal them.
-5. The credit-limit **Currency** is chosen with the **Currency Picker** (a dropdown of the company's enabled currencies, defaulting to the company default) rather than free-typed — see **Getting Started › Common UI Patterns**.
+4. If Customer kind is **Credit Account**, two more fields appear: **Credit limit** (shown only) and **Payment terms (days)**. If it is **Cash / Walk-in**, these are hidden — switch to Credit Account to reveal them.
+5. To change the credit limit, click **Credit** at the top of the page. Only people allowed to manage credit see it (`CUSTOMER.CREDIT.MANAGE`: Sales Manager, Branch Manager, Finance Director). Enter the **Credit limit** (*Leave empty for no limit.*), or tick **On hold: stop new credit sales** and write the **Reason**, then click **Save credit**. The **Currency** is chosen with the **Currency Picker** (a dropdown of the company's enabled currencies, defaulting to the company default) rather than free-typed — see **Getting Started › Common UI Patterns**.
 6. Click **Save changes** to apply.
 
 The header status badge, the Kind tag, and the **Archive** / **Restore** controls sit above the form.
+
+**Exempt from VAT.** For a customer with a VAT exemption certificate, tick **Exempt from VAT** and enter the **Exemption certificate no.** From the next sale on, prices for this customer are shown and charged without VAT, on invoices, orders, quotations and at the till. Until the certificate number is entered, VAT is still charged. A customer file import can set the tick but not the certificate number, so open each imported customer and add it.
 
 **Account Balance.** Users who can view receivables (`AR.VIEW`) also see an **Account Balance** card on the detail page:
 
@@ -1424,6 +1511,8 @@ Fill in the fields you want and click **Save weighing profile**. All three numer
 
 **How rounding shows on the sale.** When a scale step is set, entering a weight that is not an exact multiple rounds it to the nearest division — 0.813 kg at a 0.005 kg step bills as 0.815 kg. So the customer can see the adjustment was deliberate, the sale line records both figures and displays *"entered 0.813 → billed 0.815"* (see **Sales and Point of Sale** for the seller's view). A weight so small it would round down to zero is rejected with *"that weight is too small to sell. The smallest amount is 0.005 Kilogram."* (the unit shown in these messages is the product's unit **name** — `Kilogram` for the seeded `KG` unit — not its short code).
 
+**Selling by money amount ("sugar for 500").** On the OrbixPOS supermarket till a cashier can key the money a customer wants to spend instead of the weight; the system works out the quantity from the price. It needs no extra setup beyond a selling price and a unit that is sold in fractions (kilogram, gram, litre). The scale step is **not** applied to such a line, so the customer pays the amount asked for, but the max sale weight still is. See *Sales & Point of Sale*, section 9.
+
 **Example — set up loose rice sold by the kilogram.** A shop sells rice scooped from a sack, priced at TZS 2,000/kg, on a scale that reads to 5 g. Create the product `Loose Rice`, Type `Goods`, Base unit `KG — Kilogram`, Sellable + Stockable, and set a `RETAIL` price of 2,000. Open its detail page, and in the **Weighed Goods** card turn on **Sold by weight**, set Scale step `0.005`, Max sale weight `50`, and (if the scoop tub weighs 10 g) Tare weight `0.010`. Click **Save weighing profile**. From now on a sales line for this product must use kg, its weight rounds to the nearest 5 g, and any line above 50 kg is refused.
 
 ### How to create a product
@@ -1454,7 +1543,8 @@ The quick form has no age restriction, department, prices or branch settings —
 3. On the **General** tab, enter the identity fields: optionally a **Code** (blank assigns `PROD-####`; not editable once created), the required **Name**, **Type** (Goods or Service — Service forces **Stockable** off), **VAT Status**, **Age restriction** (None / 18+ (ask for ID) / 21+ (ask for ID)), **Description**, **Department / Category**, **Brand / Trade name**, **Manufacturer**, **HS Code**, **Image URL**, the **Sellable** / **Stockable** / **Purchasable** flags, the **Tracking (stockable only)** flags **Lot tracked** / **Serial tracked** / **Expiry tracked** (disabled when **Type** is Service), and **Internal Notes**.
    - **Department / Category** groups items for reports and, in a restaurant, decides where orders print. Choose an existing department from the suggestions or type a new one (*Pick an existing department or type a new one.*; up to 60 characters). It is not linked to HR departments.
    - **Prints at (this branch)** appears only when your active branch has kitchen or bar stations (see *Restaurant Setup* in the Sales chapter). It shows where orders for the item's department print at this branch. For a department that is new to this branch you must choose a station (*A new department: choose where its orders print.*); the setting applies to the whole department, so choosing a different station moves every item in it. Moving a department that already has a station needs `RESTAURANT.SETUP.MANAGE`; otherwise the hint reads *Set for the whole department. A manager can change it in Restaurant Setup.*
-   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Tracking cannot be switched on for an item that already has untracked stock.
+   - An item can be lot/batch tracked or serial tracked, not both. Expiry tracking needs lot tracking. Lot tracking cannot be switched on for an item that already has untracked stock. Serial tracking can: afterwards, give the units on the shelf their numbers on **Register IMEI / Serial Numbers** (chapter 05, section 8.4), because a unit without a number cannot be sold.
+   - **Warranty (months)** appears when **Serial tracked** is ticked (1 to 120; blank means no warranty). It is saved on each sale and printed on the receipt. A change applies to later sales only.
 4. On the **Pricing** tab, enter the **Cost (buying) price** — an **Amount** and a **Currency** (the **Currency Picker**) — then click **Add price list** for each **Selling price** row and set its **Price list**, **Amount**, **Currency**, and **Effective from** date (today by default). A first selling-price row is pre-added automatically, pre-selected to the company's default price list. Selling prices entered here are prices per base unit. Only active price lists are offered; a row left without an amount or list is ignored.
 5. On the **Supplier & UoM** tab (headed *Supplier & Unit of Measure*):
    - select the required **Base unit of measure**;
@@ -1484,6 +1574,51 @@ The quick form has no age restriction, department, prices or branch settings —
 > **Note.** Barcodes are saved before pack units. If you add a barcode for a pack unit in the same save, the **Barcodes** section may fail; click **Retry** on it once **Pack units** shows a tick.
 
 **Editing.** The product list's **Edit** action opens the product detail page described in the sections below (Barcodes, Bulk packs, Prices, Recipe / Components, Branch Associations), not the Product Master screen.
+
+### Copy a product
+
+**What it is.** A quick way to create an item that is almost the same as one you already have — another size or colour, for example. It opens a new **Product Master** form already filled in from the first item. Requires `PRODUCT.MANAGE`.
+
+1. Open the item from the product list and click **Copy product** at the top.
+2. The **Copy Product** form opens. The name is the old name followed by *(copy)*.
+3. Change the name, check the price and cost, and change anything else that differs.
+4. Click **Create product**. Nothing is saved before this.
+
+**What is copied:** description, type, category, brand, VAT status, base unit, cost, reorder levels, weighing settings, pack units, prices, and the branches that sell it with their branch prices. **What is not copied:** the code (leave it blank to get the next `PROD-####`), barcodes, stock and the recipe. The company cannot be changed on a copy.
+
+### Items in several colours or sizes (variants)
+
+**What it is.** A way to set up one item that comes in several colours, sizes or storage sizes. Each one (a **variant**) is an ordinary product with its own code, price, barcode and stock. The **variant group** keeps them together, so the till can show one line and ask which one the customer wants. Viewing requires `PRODUCT.VIEW`; every change requires `PRODUCT.MANAGE`.
+
+**Step 1: say what your items vary by.** Do this once for the whole company.
+
+1. Go to **Products > Product Attributes** and click **New attribute**.
+2. Type the name, for example *Colour*, and the values separated by commas, for example *Black, Blue, Red*.
+3. Click **Add attribute**. Use **Edit** later to add a value, rename one, or archive one you no longer use.
+
+**Step 2: create the group.**
+
+1. Go to **Products > Variants** and click **New variant group**.
+2. Type the name all variants share, for example *Phone X*.
+3. Tick what it varies by, in the order you want it in the product name. The form shows an example name. You can tick up to four, and you cannot change them later.
+4. Click **Create group**.
+
+**Step 3: add the variants.**
+
+1. On the group's page click **Add variants** and tick the values you sell. The form lists every combination that is not in the group yet.
+2. Choose a product to copy the settings from, or choose a unit to start fresh. Unit, cost, VAT, category, tracking, packs and the branches that sell it are copied. Prices, barcodes and stock are not.
+3. Check the names. Type a price for each one, or type **One price for all** and click **Apply to all**. Scan the barcodes if you have them.
+4. Click **Create product(s)**. If one of them cannot be created, none are, and the message says why.
+
+> **Note.** Every variant counts as one product towards your plan's product limit.
+
+**If you already have the products.** Click **Add an existing product**, find it, and choose its values. Its name, price, stock and history stay as they are. **Take out** ends the grouping and leaves the product on sale.
+
+**Changing prices and barcodes together.** On the group's page choose the price list, type the new prices, and click **Save prices and barcodes**. A variant without a barcode can be given one here: scan it, or tick **Make one**. To replace a barcode, open the product itself.
+
+**Renaming.** Renaming a group or a value does not rename products that already exist.
+
+**Loading many at once.** The Products import can create groups and variants from a spreadsheet. See *Notes on each import type* under bulk import.
 
 ### How to set a custom code
 
@@ -1539,11 +1674,59 @@ In the **Barcodes** panel on the product detail page:
 
 The table shows **Barcode**, **Rings up as** and a **Primary** or **Secondary** tag. A barcode can only ring up as the base unit or a pack unit already set up on the product; add the pack under *Bulk packs* first.
 
+#### In-house barcodes (for items that have none)
+
+An item with no barcode of its own can be given one from the **Print Labels** screen (next section). The system makes a standard 13-digit EAN barcode starting with **29**, saves it as the item's primary barcode, and the till scans it like any other. An item that already has a barcode keeps it. The number is for use inside your business only; it is not a registered product number.
+
+If the company has a scale label rule for barcodes starting with the same digits, the system refuses, because the till would read the label as a weight or a price. Change that rule first.
+
 #### Scale labels (weight and price barcodes)
 
-Supermarket scales print their own labels for loose goods sold by weight — for example, a label on a tray of meat that carries the item plus the weighed amount or the calculated price inside the barcode itself. The system can read these labels: when such a label is scanned in the product barcode lookup or at the till, it identifies the product and reads the embedded weight or price out of the barcode automatically, so the cashier does not have to key in the amount.
+Some scales print their own label for goods sold by weight, for example a tray of meat. The barcode on it carries the item code and the weight. When it is scanned at the till, or in the product barcode lookup, the system finds the item and reads the weight, so the cashier does not type it.
 
-How a particular store's labels are laid out is set up once by an administrator as a set of **barcode symbology rules** for the company (this requires the `PRODUCT.SYMBOLOGY.MANAGE` permission). These rules are configured in the back office rather than on a screen in the main application; once they are in place, the product **Barcode** lookup and the till accept scale labels with no further setup. If your business does not sell weighed goods, you can ignore this — ordinary EAN-13 and UPC barcodes work without any rules.
+The till must first be told where these are on your labels. Do this once for each kind of label on **Products › Scale Labels** (`/admin/products/scale-labels`). Seeing the screen requires `PRODUCT.VIEW`; adding, changing and archiving require `PRODUCT.SYMBOLOGY.MANAGE`. If your scale does not print barcodes, you do not need this screen.
+
+**Add a scale label**
+
+1. Click **New Scale Label**. The form opens with the usual 13-digit weight label already filled in: 2 first digits, a 5-digit item code, a 5-digit weight in grams, and a check digit.
+2. In **Label starts with**, enter the first digits set in your scale, for example `21`.
+3. If your label is different, change where the item code and the weight start and how many digits each has. Count from 1, from the left. **Decimal places** is 3 when the scale prints grams (`01500` is 1.500 kg).
+4. Under **Try a label**, scan or type a real label from your scale. The screen shows the item code and the weight it reads. Nothing is sold or saved.
+5. When both are right, click **Save**.
+
+With the usual label, `2101234015009` reads as item code `01234` and weight `1.500` kg.
+
+**Prepare the item.** Add the item code from the label (here `01234`, with its zeros) as a barcode of the product, or use it as the product's own code. Its base unit must be the kilogram, and it should be set up as *Weighed goods*.
+
+**Price labels.** Choose **Price** under **The label carries**. At the till the customer pays exactly the price on the label, and stock goes down by the weight that price buys at today's price. If you change the price after the labels are printed, the old labels still charge what they say, so weigh and label again. The tills need the version released with this screen, or a newer one.
+
+**Two labels with the same first digits.** Only one of them reads a label: the one with the lower **Order**. The screen warns you.
+
+**Archive.** Click **Archive** on the row and confirm. The till stops reading those labels. To use them again, add the scale label again.
+
+### Print shelf and barcode labels
+
+Navigate to **Products › Print Labels** (`/admin/products/labels`). Requires `PRODUCT.VIEW`; giving items a barcode also requires `PRODUCT.MANAGE`.
+
+**What it is.** It makes a PDF of labels for A4 sticker sheets: **24 labels a page**, 3 across and 8 down, each **70 × 36 mm**.
+
+1. Add items: type a name or code under **Product name or code** and click **Add matching**, or choose a **Category** and click **Add category**. Up to 200 items are added at a time; the screen says if there were more. To label a delivery, open the goods receipt and click **Print labels** instead (see *Procurement*, section 4.7).
+2. Check the list. Each row shows the code, product, unit, price and barcode. Set the **Copies**, or remove a row with its ✕.
+3. Under **Label**, choose **Shelf label (big price)** or **Barcode label (big barcode)**.
+4. If some items have no barcode, click **Give N item(s) a barcode** (see *In-house barcodes* above). A shelf label can be printed without a barcode; a barcode label cannot.
+5. Click **Print N label(s)**. A file named `labels.pdf` downloads. Open it and print at **100% size** ("Actual size"), not "Fit to page", or the labels will not line up with the stickers.
+
+**The price on the label** is the price a walk-in customer pays for one base unit at the branch you are working in, **VAT included**. If branches have their own prices, switch to the right branch first. An item with no price prints *No price set*. Labels do not change by themselves: print new ones after a price change.
+
+**After a price change.** Pick the date under **Price changed since** and click **Add changed prices**. The list gets the items whose price at your branch changed on or after that day: single price changes, imports, mass price changes, and this branch's own prices. A change that does not alter what a walk-in customer pays at your branch, such as a wholesale price, is not listed. Neither are items not sold at your branch. If there are more than fit in the list, print, click **Clear list**, then click **Add next changed prices**.
+
+> **Note.** The date does not find a changed VAT rate, or changes made on the form of the price list itself, such as *VAT included*. After one of those, add the items by category and print them all.
+
+**The barcode on the label** is one that rings the base unit; a barcode set to ring a pack is not used.
+
+**Limits.** At most 500 different items and 1,200 labels at a time, and 1,000 copies of one item.
+
+> **Tip.** Print one page and scan a few labels before you print a large batch.
 
 ### Bulk packs
 
@@ -1584,7 +1767,7 @@ Each price list holds **one price per unit** for the product: setting a price fo
 
 ### Product components (recipe)
 
-A **product component** (also called a recipe or bill of materials) records the constituent parts of a composed product — for example, the raw materials needed to assemble a finished good, or the individual items bundled together in a gift set. In the current version, the recipe records the structure only: it does not automatically trigger stock movements or cost calculations. That behaviour is reserved for the manufacturing module.
+A **product component** (also called a recipe or bill of materials) records the constituent parts of a composed product — for example, the raw materials needed to assemble a finished good, or the individual items bundled together in a gift set. When a product with components is sold, such as a dish or a gift set, its components leave stock and make up its cost. An item made in batches is different: its ingredients leave stock when the batch is made.
 
 Components define the ingredients or sub-products that make up this product — used in manufacturing or bundled sales.
 
@@ -1593,6 +1776,10 @@ Components define the ingredients or sub-products that make up this product — 
 3. Enter the **Quantity** (must be greater than zero).
 4. Click **Add Component**.
 5. To remove a component, click **Remove** on the row.
+
+**For a kitchen.** **Usable part (%)** is what is left after peeling, cleaning and cooking: if 1 kg gives 800 g, enter 80. The **Recipe card** shows the cost of each ingredient, the **Cost** of the dish, what is **Left after cost** and the **Food cost** percent. Tick **Made in batches** on an item you cook ahead, such as a sauce, so it can be made under **Point of Sale › Kitchen Batches** (chapter 03).
+
+**For a pharmacy.** The **Medicine** card holds the generic name, strength, form and class of a medicine; see *Pharmacy* in chapter 03.
 
 ---
 
@@ -1719,7 +1906,7 @@ Click the **Edit** (pencil) icon on a row to change the name and the **Incl. VAT
 
 The standard price list gives every buyer one price per product. **Pricing Rules** lets you record two kinds of exception: a lower unit price for bigger orders (price tiers), and a particular customer's own negotiated price (customer prices). Both live on a single screen with two tabs — **Price Tiers** and **Customer Prices**.
 
-> **Note — price tiers are not used by sales yet.** The **Price Tiers** tab shows the banner *Not applied to sales yet. Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not use them yet. Customer prices (next tab) and each customer's default price list are applied.* You can record tiers now, but a sale is not priced from them.
+> **Note — price tiers need offers to be switched on.** Sales use price tiers only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings** (chapter 01). While it is off you can record tiers, but no sale is priced from them. The **Price Tiers** tab may still show the older message *Not applied to sales yet*.
 
 **Why it exists.** Wholesale and distribution businesses rarely charge one flat price. A buyer who takes ten cartons expects a better rate than one who buys a single unit, and a key account may have a contract price agreed for the year. Capturing these rules as data — rather than relying on staff to remember and key them in by hand — keeps pricing consistent and auditable.
 
@@ -1735,7 +1922,7 @@ To add a tier (you need the manage permission):
 
 1. Click **Add Price Tier**. A **New Price Tier** form appears.
 2. Choose the **Product** and **Price List** from their pickers.
-3. Enter the **Min Quantity** (the order size at which this price starts to apply) and the **Unit Price**.
+3. Enter the **Min Quantity** (the quantity at which this price starts to apply, in base units), an optional **Max Quantity** (*Empty = no upper limit.*) and the **Unit Price**.
 4. The **Currency** is chosen with the **Currency Picker** (the company's enabled currencies, defaulting to the company default).
 5. Click **Save Tier**.
 
@@ -1963,7 +2150,7 @@ When you have many products, customers, suppliers, prices, stock levels or branc
 | **Branch menu & prices** | Which branches sell each item, and each branch's own price | `PRODUCT.BRANCH.ASSIGN` |
 | **Customers** | Customer master — name, TIN, VAT registration, contacts, kind, credit limit, payment terms, segment, country, default currency, tax exempt | `CUSTOMER.IMPORT` |
 | **Product prices & cost** | The selling price on a chosen price list (base unit or a pack) **and** the unit cost, in one sheet | `PRICE.MASS_UPDATE` |
-| **Products** | The product catalogue — code, name, type, sellable/stockable, base unit, cost, VAT status, reorder level and quantity, lead time, purchasable, barcode, department, brand, age restriction, Sold At | `PRODUCT.IMPORT` |
+| **Products** | The product catalogue — code, name, type, sellable/stockable, base unit, cost, VAT status, reorder level and quantity, lead time, purchasable, barcode, department, brand, age restriction, Sold At, variant group and attributes | `PRODUCT.IMPORT` |
 | **Stock on-hand levels** | The quantity on hand at your active branch | `STOCK.IMPORT` |
 | **Suppliers** | Supplier master — name, TIN, contacts, kind, payment terms, country, default currency, lead time, minimum order value | `SUPPLIER.IMPORT` |
 
@@ -2006,12 +2193,27 @@ If you hold none of these, the screen reads *You don't have permission to import
 
 The optional **Sold At** column applies to **new items only**: enter the branch code(s) that sell the item, separated by commas (for example `BR-02, BR-03`). The new item is then sold only at those branches. Leave it blank to sell the item at every branch, including branches opened later. An unknown branch code rejects the row (*'Sold At': '…' is not an active branch code of this company.*). On an existing item the column is ignored, and the row message tells you to use the **Branch menu & prices** import instead.
 
+**Variants in the Products import.** Two optional columns load items that come in several colours or sizes. Fill one row per item:
+
+| Name | Variant Group | Variant Attributes |
+|---|---|---|
+| Phone X 64GB Black | Phone X | Storage=64GB; Colour=Black |
+| Phone X 128GB Black | Phone X | Storage=128GB; Colour=Black |
+
+- Write each attribute as *name=value* and separate them with semicolons. You can use up to four.
+- A group, attribute or value that does not exist yet is created. Capitals and outer spaces do not matter when matching names.
+- Every item of a group must use the same attributes. A new group takes them in the order you write them, and new values are listed in the order they appear in the file.
+- Fill both columns or neither. Blank columns leave the item's group as it is. The import never moves an item to another group or changes its values: take it out on the **Variants** screen first.
+- Uploading the same file again changes nothing in the groups.
+- These columns also need `PRODUCT.MANAGE`. Without it, rows that fill them are refused and the other rows are imported.
+- *Export current data* leaves these two columns blank.
+
 **Product prices & cost.** Choose the **Price List** for each row (a drop-down). The **Unit** column is blank for the base-unit price, or a unit code to set that pack's own price (the pack must already exist on the product). A blank **Selling Price** leaves the price unchanged. Changing the **Cost Amount** also needs product-management permission (`PRODUCT.MANAGE` or `PRODUCT.IMPORT`); the cost is only applied when it actually differs from the current value, so a price-only user can safely re-upload a pre-filled sheet.
 
 **Stock on-hand levels.** As the note on screen says, *Stock is updated at your currently active branch. Enter the level you want on hand in New On-Hand Qty; the system posts the difference from the current level as an adjustment. Switch branch in the top bar first if you need a different one.*
 
 - **Current On-Hand** is a blue reference column. A blank **New On-Hand Qty** leaves the item unchanged; a level that is already right is skipped.
-- **Reason** (default `COUNT_CORRECTION`; also `DAMAGE`, `SHRINKAGE`, `EXPIRY`, `RECEIPT_CORRECTION`, `OPENING_STOCK`, `OTHER`) and **Note** are recorded on the adjustment.
+- **Reason** (default `COUNT_CORRECTION`; also `DAMAGE`, `SHRINKAGE`, `EXPIRY`, `RECEIPT_CORRECTION`, `OPENING_STOCK`, `OTHER`) and **Note** are recorded on the adjustment. The same rules apply as on the Adjust Stock form: `DAMAGE`, `EXPIRY`, `SHRINKAGE` and `OTHER` cannot lower a quantity (use a stock write-off, chapter 05), and every reason except `OPENING_STOCK` needs `STOCK.COUNT.POST`.
 - **Unit Cost** values an item that has never been valued (its opening cost). It needs `INVENTORY.OPENING.SET`; otherwise clear the column.
 - An item stocked at several locations in the branch is skipped — set it from **Adjust Stock**, choosing the location.
 - The export lists every active stockable product.
@@ -2074,7 +2276,7 @@ The optional **Sold At** column applies to **new items only**: enter the branch 
 
 # Sales and Point of Sale
 
-This chapter covers everything from quoting a customer through to collecting payment, including recurring and blanket agreements, advanced pricing, and the Point of Sale cashier workflow.
+This chapter covers everything from quoting a customer through to collecting payment, including recurring and blanket agreements, advanced pricing, the Point of Sale cashier workflow, the restaurant back office, offers, points and gift vouchers, and the pharmacy screens.
 
 ---
 
@@ -2102,15 +2304,18 @@ Walk-in cash sales skip the first three steps and begin directly with a Sales In
 | Blanket Orders | `SALES.BLANKET.VIEW`, `SALES.BLANKET.CREATE`, `SALES.BLANKET.MANAGE` (draw releases, cancel) |
 | Standing Orders | `SALES.STANDING.VIEW`, `SALES.STANDING.CREATE`, `SALES.STANDING.MANAGE` (pause, resume, trigger, cancel) |
 | Pricing Rules | `SALES.PRICING.RULE.VIEW`, `SALES.PRICING.RULE.MANAGE` |
-| Overrides | `SALES.INVOICE.OVERRIDE` (change a line's price), `SALES.DISCOUNT.OVERRIDE` (approve a discount above the limit), `SALES.CREDIT.OVERRIDE` (exceed a credit limit), `SALES.BELOW_COST.OVERRIDE` (approve a below-cost sale) |
+| Offers | `SALES.PRICING.RULE.VIEW`, `SALES.PRICING.RULE.MANAGE` |
+| Points and gift vouchers | `CUSTOMER.POINTS.MANAGE` (settings, correcting points), `SALES.VOUCHER.MANAGE` (list, cancel), `POS.VOUCHER.SELL` (sell at the till) |
+| Overrides | `SALES.INVOICE.OVERRIDE` (change a line's price), `SALES.DISCOUNT.OVERRIDE` (approve a discount above the limit), `SALES.CREDIT.OVERRIDE` (exceed a credit limit), `SALES.BELOW_COST.OVERRIDE` (approve a below-cost sale), `SALES.EXPIRED.OVERRIDE` (approve selling expired stock) |
 | Printing documents (proforma, invoice, delivery note) | `DOCUMENT.RENDER` |
-| Sales Settings (approval, stock, below-cost, discount and till-shift policies) | `SALES.SETTINGS.MANAGE` |
+| Sales Settings (approval, stock, below-cost, discount, expired stock, cash count, offers and pharmacy policies) | `SALES.SETTINGS.MANAGE` |
 | Fiscal (EFD) receipts | `FISCAL.VIEW`, `FISCAL.MANAGE` |
 | POS (tills, offline selling) | `POS.TILL.VIEW`, `POS.TILL.MANAGE`, `POS.OFFLINE.REVIEW`, `POS.OFFLINE.SWITCH` |
 | POS (cashier) | `POS.SESSION.OPEN`, `POS.SALE.CREATE`, `POS.SESSION.VIEW`, `POS.EXPENSE.RECORD` |
 | POS (reverse / age override) | `POS.SALE.VOID`, `POS.SALE.AGE_OVERRIDE` |
 | POS (close/reconcile, cash-up report) | `POS.SESSION.CLOSE`, `POS.SESSION.RECONCILE`, `POS.CASHUP.VIEW` |
 | Restaurant | `RESTAURANT.ORDER.MANAGE`, `RESTAURANT.ORDER.VOID`, `RESTAURANT.SETUP.MANAGE`, `RESTAURANT.KITCHEN.MANAGE` |
+| Pharmacy | `PHARMACY.PRESCRIPTION.VIEW`, `PHARMACY.PRESCRIPTION.RECORD`, `PHARMACY.PRESCRIPTION.OVERRIDE`, `PHARMACY.MEDICINE.CLASSIFY`, `PHARMACY.CONTROLLED.VIEW`, `PHARMACY.CONTROLLED.WITNESS` |
 
 Contact your administrator if an expected menu item is missing.
 
@@ -2343,6 +2548,7 @@ Deliveries are always created from a Sales Order. The **Deliveries** list (`/adm
 1. Open a **CONFIRMED** (or **PARTIALLY_FULFILLED**) Sales Order and click its **Create Delivery** action (needs `SALES.DELIVERY.CREATE`). This opens the delivery form for that order.
 2. The form's **Lines to Deliver** table lists all open (undelivered) lines with the remaining **Open Qty (in unit)** pre-filled in **Deliver Qty (in unit)**. For a pack line the form shows how many base units one pack holds.
 3. Untick a line's **Include** checkbox to leave it out, or lower its **Deliver Qty** if you are making a **partial delivery** (backorder). The quantity cannot exceed the open balance.
+   - For an item tracked by serial number, type or scan the **IMEI / serial numbers** of the units going out, one per line. The invoice raised from the delivery does not ask for them again.
 4. Set **Delivery Date** (required) and optionally enter **Notes**.
 5. Click **Create Delivery**. The new delivery opens.
 
@@ -2440,6 +2646,8 @@ The override is applied to that line only, and the line's net, VAT, and gross re
 - **The price must be greater than zero.** A zero or negative override is refused with *"Enter a valid unit price greater than zero."* — you cannot give the goods away or drive the line total negative through this field. (The server enforces the same rule with its own message, *"The override price must be greater than zero."*, for direct API callers.)
 - **A wildly-off price asks for confirmation (soft guard).** If the price you enter is more than about **10×** or less than about **0.1×** the line's list price, a confirmation pops up — *"This is about 12× the list price (2,000). Apply anyway?"* — before it is applied. This is a fat-finger guard, **not** a hard block: any positive price is allowed once you confirm. Confirm to apply, or cancel to keep editing. When the list price is unknown or the entered price is within the normal range, no confirmation appears.
 
+**IMEI / serial numbers.** A line for an item tracked by serial number shows an **IMEI / serial numbers (0 of 2)** button while the invoice is a draft. Click it, type or scan one number per line and click **Save numbers**. The invoice cannot be finalised until every unit has a number that is in stock at the branch. A number saved on a draft is held for that invoice: nobody else can sell that unit until the line or the invoice is removed. After finalising, each number is shown with its **warranty until** date.
+
 ### 4.3 Record a payment
 
 Payments can be recorded on a draft invoice before it is finalised.
@@ -2474,6 +2682,32 @@ After finalisation:
 **Not enough stock (negative-stock block).** When your company blocks sales that would take stock negative (the default — see *Sales Settings* in chapter 01), finalising a walk-in **DIRECT** or **POS** invoice is refused when a line would take that product's available stock below zero. The message names the product, for example *"Not enough stock of Sugar 1kg to complete this sale — 3 available, 5 requested. Ask a supervisor to enable backorder if this should be allowed."* (quantities are in base units). Nothing is posted; the invoice stays in DRAFT. To clear it you can lower the quantity, receive or transfer more stock in first, or — if selling ahead of stock is deliberate — have a user with `SALES.SETTINGS.MANAGE` turn the setting off, which lets the sale go through and stock go negative (backorder). Invoices raised from a delivery are not checked here (their stock was checked at the delivery), and **the same block applies when you create a Delivery** (section 3.1).
 
 **Selling at or below cost.** If Sales Settings has a below-cost policy of **Needs supervisor approval** or **Never allow**, finalising a walk-in invoice that contains an item priced at or below its cost is refused (*… priced at or below cost, so this sale cannot be completed. Raise the price, or ask a supervisor to review the pricing policy.*). Supervisor approval for a below-cost sale is given on the till; on this screen, raise the price.
+
+**Customer on hold.** An invoice that is not fully paid is also refused when the customer's credit is **on hold**, unless you hold `SALES.CREDIT.OVERRIDE`. See *Customers* in chapter 02.
+
+**Expired stock.** If an item can only be filled from an expired batch, finalising is refused or needs a supervisor, depending on **Expired stock** in Sales Settings. When approval is allowed, a **Supervisor approval for expired stock** window opens; a supervisor with `SALES.EXPIRED.OVERRIDE` signs in, and the invoice is finalised.
+
+**Choosing the batch.** The system uses the batch that expires first. If **Let cashiers choose the batch** is on in Sales Settings, you can pick batches on a draft line yourself: click **Use these batches** to save your choice, or **Choose automatically** to go back.
+
+**Offers on an invoice.** When offers are switched on (section 12), a draft invoice shows the offer under the line and *Saved with offers (incl. VAT)* in the totals. Offers can start or end while a draft is waiting. If the total would change, the invoice is not finalised: click **Update offer prices**, check the new total, then finalise.
+
+#### Selling without VAT
+
+**Exempt customer.** When the customer has a VAT exemption certificate on file (see *Customers* in the master data chapter), every price on the invoice, order, quotation or till sale is shown and charged without VAT. There is nothing to tick on the sale. The invoice shows *No VAT: Exempt customer, certificate …*, and the VAT return counts it with exempt sales.
+
+**Export.** For goods leaving the country:
+
+1. Create the invoice and add its lines as usual, but do not finalise it.
+2. Click **Export sale** (needs `SALES.INVOICE.OVERRIDE`).
+3. Enter the **Export document no.** and click **Take VAT off**.
+
+VAT comes off every line, lines added later are priced the same way, and the VAT return counts the sale as zero-rated. To undo it, cancel the draft and start again. A till sale cannot be marked as an export.
+
+**Buyer details.** When you finalise an invoice, the customer's name, TIN, VRN and address are copied onto it and printed. Enter them on the customer first: changing the customer later does not change a finalised invoice.
+
+> **Offline tills.** A till without a connection charges VAT to everyone, including exempt customers, and that sale keeps its VAT. Serve exempt customers when the till is online.
+
+**A company outside VAT.** If your company is not registered for VAT, the administrator switches **VAT registered** off for the company (chapter 01, *Companies not registered for VAT*). No sale then carries VAT.
 
 #### Cancelling a draft invoice
 
@@ -2571,7 +2805,7 @@ The **Sales Returns** list (`/admin/sales-returns`) is view-only — it has no "
 - Go directly to `/admin/sales-returns/create`, select the **Delivery** from the picker, then click **Load** to pull in its lines.
 
 1. With the delivery loaded, the form shows the delivered lines with **Delivered (base units)**, **Already Returned (base units)** and **Returnable (base units)**.
-2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*.
+2. Enter the **Return Qty (base units)** for each line being returned. Quantities are entered in base units even for pack lines — for a carton of 12, returning one carton means entering `12`. The quantity cannot exceed the returnable balance. Lines already fully returned read *Fully returned*. For an item delivered with IMEI / serial numbers, tick the units that came back instead; the quantity follows the ticks.
 3. Check the **Return Date** (today by default) and optionally enter a **Reason**.
 4. Click **Confirm Return**. The new return opens.
 
@@ -2722,7 +2956,7 @@ Navigate to **Sales › Pricing Rules** (`/admin/pricing-rules`).
 
 **Why pricing rules exist.** Manual price overrides by sales staff are error-prone and hard to trace. A salesperson might give a loyal customer a special price one day and forget it the next. Customer prices record the business's agreements in the system so that the correct price is applied automatically and consistently every time.
 
-> **Note — price tiers are recorded but not yet applied.** The **Price Tiers** tab reads: *Not applied to sales yet. Quantity-break tiers are saved here, but invoices, orders, quotations and the till do not use them yet. Customer prices (next tab) and each customer's default price list are applied.* Until this changes, give volume discounts with a line discount or a customer price.
+> **Note — price tiers need offers to be switched on.** Price tiers (quantity prices) apply to sales only when **Use offers at the till and on invoices** is on in **Sales › Sales Settings**. While it is off, they are saved but not used. The **Price Tiers** tab may still say *Not applied to sales yet*; go by the setting, not by that message. Customer prices always apply.
 
 **How a line is priced.** When a product line is added to any sales document (quotation, order, invoice, or POS sale), the system uses the first price it finds in this order:
 
@@ -2737,14 +2971,14 @@ If no price is found, the line is refused unless you type a **Price Override** y
 
 ### 8.1 Price tiers (quantity breaks)
 
-**What a price tier is.** A price tier records a volume-break price: a lower unit price for orders of at least a minimum quantity of a product on a given price list — for example TZS 14,500 per bag of cement for 100 bags or more, against a standard TZS 15,200. Tiers are saved for reference; as the note above explains, sales are not yet priced from them.
+**What a price tier is.** A price tier records a volume-break price: a lower unit price for orders of at least a minimum quantity of a product on a given price list — for example TZS 14,500 per bag of cement for 100 bags or more, against a standard TZS 15,200. It applies when offers are switched on, as the note above explains.
 
 **To create a tier:**
 
 1. Open **Sales › Pricing Rules** (`/admin/pricing-rules`) and go to the **Price Tiers** tab.
 2. Click **Add Price Tier**.
 3. Pick the **Product** and **Price List** by name.
-4. Enter **Min Quantity** and **Unit Price**, and choose the **Currency** from the Currency Picker (see *Common UI Patterns* in chapter 00 — enabled currencies only, defaulting to the company default).
+4. Enter **Min Quantity**, an optional **Max Quantity** (*Empty = no upper limit.*) and **Unit Price**. Quantities count in the base unit: a carton of 12 counts as 12. Then choose the **Currency** from the Currency Picker (see *Common UI Patterns* in chapter 00 — enabled currencies only, defaulting to the company default).
 5. Click **Save Tier**.
 
 The tier status is **ACTIVE**. To deactivate a tier, click the deactivate button on the row (there is no confirmation). You cannot have two active tiers for the same product, price list and minimum quantity; a deactivated tier's quantity can be used again.
@@ -2778,7 +3012,7 @@ When a sale line is priced the system uses the first price it finds:
 4. The company's Default price list
 5. No price found — the line needs a typed price, or is refused
 
-Price tiers are not part of this order yet.
+When offers are switched on, a price tier competes with the offers on the item: the customer gets the one that costs them least, never both. A customer with a customer price or their own price list gets no tier and no offer. Orders and quotations use price tiers but not offers. See section 12.
 
 ---
 
@@ -2790,15 +3024,15 @@ Under the **Customer Prices** tab the manager creates: Customer **Karibu Superma
 
 ## 9. Point of Sale
 
-Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale** (the web checkout), **POS Sessions**, **POS Tills**, **Offline Sales Review**, and the restaurant screens (**Restaurant Orders**, **Kitchen Display**, **Restaurant Setup**, **Restaurant Dashboard**, **Restaurant Reports**).
+Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale** (the web checkout), **POS Sessions**, **POS Tills**, **Till Health**, **Offline Sales Review**, **Session Reports**, and the restaurant screens (**Restaurant Orders**, **Kitchen Display**, **Sold Out Today**, **Table Bookings**, **Deliveries**, **Kitchen Batches**, **Waste and Staff Meals**, **Restaurant Setup**, **Restaurant Dashboard**, **Restaurant Reports**, **Tips, Food Cost and Bookings**, **Kitchen Speed**). You see only the screens your role and your plan include.
 
 **What the Point of Sale module is.** Point of Sale (POS) is the in-store, face-to-face selling workflow. Most counters use the **OrbixPOS** till app, which has its own user manual; the web screens described here set up tills, run a simple checkout, and let managers control shifts, cash and offline selling. Everything sold through POS is ultimately a sales invoice — POS wraps the invoice with till management and shift-level cash accountability.
 
 **Why POS exists as a distinct module.** A back-office sales invoice is fine for credit-account customers who receive goods on account and pay later. Counter retail is different: a cashier is processing many small transactions rapidly, cash is flowing in and out of a physical drawer, and at end of day the business needs to check that the cash in the drawer matches what the system says was collected. The till and session layer provides that accountability.
 
-**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the money it takes is booked to the company's default cash account. Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
+**What a till is.** A till is a cash-register position at a branch (for example, "Counter 1" or "Counter 2"). In the system a till is a named record tied to a branch; the cash it takes is booked to the company's Cash account, and card, mobile money and cheque payments go to the accounts you choose for them (see *Where card and mobile money go* in 9.2). Several tills can work at the same branch at once. A till must be `ACTIVE` before a session can be opened on it.
 
-**What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then a manager reconciles it, posting any difference to the accounts.
+**What a session is.** A session (a *shift*) is the till's working period — typically one business day or one shift. Before a cashier can ring sales, they open a session by declaring the opening float (the cash placed in the drawer to make change). During the session every sale, refund and payout is tracked against it. At the end the cashier closes the session by counting the cash in the drawer, and then another person, usually a manager, reconciles it, posting any difference to the accounts.
 
 **What a POS sale is.** A POS sale is a counter transaction. It produces a finalised sales invoice stamped with its session, records the payment, posts revenue and issues stock at once. The invoice number (`INV-####`) is assigned on the spot. No quotation, sales order, or delivery step is involved.
 
@@ -2808,31 +3042,39 @@ Navigate to the **Point of Sale** group in the sidebar. It holds **Point of Sale
 
 | Role | POS permissions it carries |
 |---|---|
-| **Cashier** | Open and close a shift, ring sales, reverse a sale while the shift is open, record till expenses and payouts, view sessions, take restaurant orders. Cannot reconcile. |
+| **Cashier** | Open and close a shift, ring sales, reverse a sale while the shift is open, record till expenses and payouts, move cash to the safe, sell gift vouchers, view sessions, take restaurant orders. Cannot reconcile. |
 | **Branch Manager** | Create and (de)activate tills and switch offline selling, close and **reconcile** sessions, reverse sales and override age checks, view the cash-up report, review offline sales, run the restaurant set-up and kitchen display. Does not open a shift or ring sales itself unless also given the Cashier role. |
 | **Sales Manager** | View sessions, the cash-up report and till expenses; review offline sales and switch a till offline. |
 | **Waiter** | Take restaurant orders and print bills on the till. Takes no payment. |
+| **Dispenser** | Sell at the pharmacy till, open and close a shift, reverse a sale, record prescriptions and patients, sign as the second person for controlled medicines. Cannot reconcile. |
+| **Pharmacist** | Everything a Dispenser does, and also set a medicine's class, see the controlled register, and allow a prescription medicine to be sold without a prescription. Cannot reconcile. |
 
-Reconciling is deliberately kept away from the person who counted the drawer (segregation of duties). Your administrator assigns roles; contact them if POS is not visible in your menu.
+Reconciling is deliberately kept away from the person who counted the drawer. Even someone who may reconcile cannot reconcile **their own** shift, unless **Let cashiers confirm their own shift** is on in Sales Settings. Your administrator assigns roles; contact them if POS is not visible in your menu.
 
 ### 9.2 Set up a till
 
 This is a one-time setup task done by a manager with `POS.TILL.MANAGE`.
 
 1. Navigate to **Point of Sale › POS Tills** (`/admin/pos/tills`) — *Manage point-of-sale tills per branch.*
-2. Choose the **Branch** whose tills you want to see (and the **Company**, if you belong to more than one). Choose a specific branch; the list is shown one branch at a time.
-3. Click **New Till**. In the **New POS Till** card, enter a **Till Name** (e.g. "Counter 1") and pick the **Branch**.
-4. Click **Create Till**.
+2. Choose the **Branch** whose tills you want to see, or **All branches** (and the **Company**, if you belong to more than one).
+3. Click **New Till**. In the **New POS till** window, enter a **Till Name** (e.g. "Counter 1") and pick the **Branch**.
+4. Choose the **Safe**: the cash account this till's cash is moved to during a shift. Without a safe (*No safe*), cashiers cannot do a safe drop or add float.
+5. Click **Create till**.
+
+To change the name or the safe later, click **Edit** on the row, then **Save till**.
 
 The till is created as **ACTIVE** (*Till created*). The company must have a cash account set up first; otherwise creation is refused with *No cash/bank account is configured for this company. Please create a cash account before setting up a POS till.* Your subscription plan may limit the number of active tills.
 
-The till list shows **Name**, **Branch**, **Status**, **Offline selling**, and the actions:
+The till list shows **Name**, **Branch**, **Status**, **Safe**, **Offline selling**, **Main till without internet** and **Actions**:
 
 - **Deactivate** — takes an active till out of use (*Till deactivated*). No session can be opened on it, and a shift that is already open on it takes no new sales (*This till has been switched off, so it cannot take new sales.*). That shift can still be closed and reconciled, and its sales returned or reversed.
 - **Activate** — shown on a deactivated till; puts it back into use (*Till activated*). Re-activating counts towards your plan's till limit.
 - **Offline selling** — an On/Off switch; see *Offline selling* below. Users without `POS.TILL.MANAGE` see the setting as text.
+- **Main till without internet** — for a restaurant: the one till in a branch that keeps taking orders and payments while the internet is down. The other devices wait. The till must also be allowed to sell offline. Phone tills cannot be the main till.
 
 Neither Deactivate nor Activate asks for confirmation.
+
+**Where card and mobile money go.** The **Card and mobile money takings** box at the top of the screen shows the account each payment type goes to. If it warns that no account is set, card and mobile money payments are being booked as Cash. Selling carries on as normal. Someone with `CASH.ACCOUNT.MANAGE` (usually the accountant) sets the accounts, for the whole company, a branch or one till. Nothing changes on the till itself. See *Card and mobile money takings* in the Finance chapter.
 
 **Phone tills.** With the **Mobile POS** add-on, attendants sell from the OrbixHQ app (*Quick sale*). The server creates each attendant's phone till by itself the first time they start selling, named **Mobile — \<name\>**; you do not create it here. Phone tills carry a **Phone** tag in the list, count towards the plan's till limit, and have no offline switch (they sell online only). Deactivate one to stop that attendant selling from the phone at once, even mid-shift; then close their open shift under **POS Sessions** so it can be reconciled. The freed slot can go to another attendant (their own phone till is created when they start selling) or to a new counter till. A phone till cannot be handed to another person. A phone till's session is opened and closed only by its own user from the app, so it is not offered under **Open Session**; you reconcile it like any other session. Phone receipts are not fiscal receipts.
 
@@ -2849,6 +3091,8 @@ Navigate to **Point of Sale › POS Sessions** (`/admin/pos/sessions`) — *Open
 5. Click **Open Session**.
 
 A new session is created as **OPEN** (*Session opened*). A till that already has an open session is refused with *This till already has an OPEN session.*; an inactive till with *This till is INACTIVE and cannot open a session. Activate the till first.*
+
+One person can have only one open shift. If you already have a shift open on another till, you see *You already have a shift open on Counter 1. Close it before you open another.*
 
 ### 9.4 Ring a sale (web checkout)
 
@@ -2870,6 +3114,10 @@ A new session is created as **OPEN** (*Session opened*). A till that already has
 
 A **Sale Recorded** card shows the **Invoice** number and **Total**. Click **View Invoice** to open the invoice, or **New Sale** for the next customer. The web checkout does not print a receipt — print the invoice from the invoice page if needed.
 
+**When offers are on** (section 12), the checkout shows *Checking offers…* while you add items, then *Offer: …* on the line and *You saved with offers (incl. VAT)* in the totals. If you see *Offers could not be checked. This sale will use normal prices.*, you can still complete the sale.
+
+**A discount on the whole bill.** In the **Discount on the whole bill** card, choose the **Type** (**Percent** or **Amount (VAT included)**), enter the **Discount** and choose **Why**: *Damaged goods*, *Loyal customer*, *Buying a lot*, *Matching another price*, *Rounding off* or *Other*. It is taken after the offers and line discounts. Above the company's limit, click **Ask a supervisor for the bill discount**.
+
 **Fiscal (EFD) receipt for a counter sale.** A completed POS sale produces a normal FINALISED invoice, so the fiscal receipt is issued from that invoice. Click **View Invoice** (or open it later from **Sales › Invoices**) and use the **Fiscal Receipt** panel — see section 4.6.
 
 **Notes:**
@@ -2890,9 +3138,25 @@ A POS sale can be split across **several tenders** — for example part **cash**
 
 If any product on the sale is **age-restricted** (18+ or 21+ — see *Products › Age restriction* in chapter 02), the sale is **blocked** until age has been dealt with. On the till the cashier confirms that the customer's age was checked. The web checkout has no age prompt, so there an age-restricted item can be sold only by a user holding `POS.SALE.AGE_OVERRIDE`; others are refused.
 
+#### Selling by money amount ("sugar for 500")
+
+On the OrbixPOS **supermarket** till a cashier can enter the money the customer wants to spend, and the system works out the quantity. For sugar at TZS 3,000 per kilogram (VAT included), an amount of 500 sells 0.166667 kg for TZS 500. It works the same way for anything sold by weight, volume or length: beans or flour by the kilogram, cooking oil by the litre, rope or cloth by the metre. Items sold by the piece or sheet are not split. Any cashier who can sell may use it. It also works when the till is offline.
+
+Its limits:
+
+- It is on the supermarket till only — not on the till's Pharmacy screen, the web checkout or sales invoices.
+- Only units sold in fractions (kilogram, gram, litre) can be sold this way, not pieces.
+- The line cannot also have a discount.
+- On a price list **without** VAT, some totals cannot be reached exactly because net and VAT are each rounded: the total may differ by one shilling. The till shows the real total before payment.
+- The scale step is not applied; the product's max sale weight still is.
+
+Stock goes down by the quantity worked out, and the amount is recorded in the audit trail.
+
+> **Update the server first.** Update OrbixERP before the tills. An older server does not know about amounts, so tills must not use this until the server is updated.
+
 #### Scale labels (embedded weight or price barcodes)
 
-Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When such a label is scanned on the till, the system identifies the product and works out the quantity (or price) automatically. On the web checkout you type the quantity yourself.
+Deli, butchery and produce items are often weighed on a scale that prints a **scale label** — a barcode carrying the item plus its weight or price. When a weight label is scanned on the till, the system identifies the product and fills in the weight automatically. When a price label is scanned, the line totals exactly the price on the label. The labels are set up once under **Products › Scale Labels** (see *Master Data*, *Scale labels*). On the web checkout you type the quantity yourself.
 
 #### Reversing a sale, and returning some items
 
@@ -2901,28 +3165,40 @@ Both are done on the till (OrbixPOS), not on the web:
 - **Reverse** undoes a whole sale rung in error: it reverses revenue and VAT, refunds the cash from the drawer, and returns the goods to stock.
 - **Return items** refunds only the chosen items and quantities from a receipt, in cash from the drawer, and returns those goods to stock. The original invoice is not changed; the return is recorded separately and shows in the reports (see section 10).
 
-Both are allowed only while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+Both are allowed while the sale's **till session is still OPEN**, so the cash comes out of the same drawer that took it. For **Return items** a company can also allow a **later** shift to take the goods back for a number of days (*Sales Settings › Days a till may take items back after the sale*); the cash then comes from, and counts on, the shift that takes the goods. They need `POS.SALE.VOID` (or `SALES.INVOICE.VOID`); a cashier without it needs a supervisor to approve on the till. Once any item of a sale has been returned, the whole sale can no longer be reversed. After the session is closed, a mis-rung sale is corrected through a back-office invoice void (section 4.5).
+
+Two more choices on **Return items**:
+
+- **Damaged** — the goods go to the branch's quarantine location instead of back on sale. They still count as stock until you write them off with a stock write-off (chapter 05).
+- **Exchange** — the customer takes other goods instead of money. The return and the new sale are saved together, and only the difference is paid. The reports show a return and a sale.
+
+**How the money goes back.** The customer gets back what they really paid, after offers and discounts. Money that was paid with **points** or a **gift voucher** goes back to points or a voucher, never as cash. A sale paid with points or a voucher cannot be exchanged; return the items and ring a new sale.
 
 ### 9.5 Record a payout
 
 **What a payout is.** Cash that leaves the drawer during the session other than change given to a customer. Recording it keeps the end-of-day count accurate.
 
-| Type | Use it for | Effect in the accounts |
-|---|---|---|
-| **PAID_OUT** | Cash taken out of the drawer and spent — for example a small purchase paid from the till. | Booked as a till expense (the *Till Expenses* account, 5175 by default). |
-| **REFUND** | Cash handed back to a customer. Needs `SALES.INVOICE.VOID`. | Cash only — it does not reverse the sale, its VAT or its stock. To refund a sale properly, reverse it or return its items on the till. |
-| **EXPENSE** | A categorised till expense recorded from the till app. | Booked as a till expense. |
-
 1. Open the session (**POS Sessions** → **View** on the open session).
 2. Click **Record Payout**.
-3. Choose the **Type** (`PAID_OUT` or `REFUND`), enter the **Amount** and a **Reason** (a few words at least).
+3. Enter the **Amount** and a **Reason** (a few words at least).
 4. Click **Record** (*Payout recorded*).
 
-All payout types reduce the expected closing cash. Recording a payout needs `POS.SESSION.OPEN`.
+The form reads *Cash taken out of the drawer. To give a customer their money back, use a sales return.* A payout is booked as a till expense (the *Till Expenses* account, 5175 by default) and reduces the expected closing cash. Categorised expenses recorded from the till app are booked the same way. Recording a payout needs `POS.SESSION.OPEN`.
 
-> **Note.** A PAID_OUT is booked as an expense. Do not use it for moving cash from the drawer to the safe.
+> **Note.** Do not use a payout to move cash to the safe or to refund a customer. For the safe, use **Safe drop** below. For a refund, reverse the sale or return its items on the till. Refunds are no longer accepted as payouts.
 
 > **Note.** If the till-expense account has not been set up, a payout is refused with *No account has been set up for till expenses, so this cash cannot be recorded and none was taken out. …* Ask your accountant to set it under **Accounting › Posting Accounts**.
+
+#### Safe drop and added float
+
+**What they are.** A **safe drop** moves cash from the drawer to the safe in the middle of a shift, so there is less money at the counter. **Add float** brings cash from the safe to the drawer, for example when change runs out. Neither is a sale or an expense: the money only moves between two of your cash accounts. The till must have a **Safe** (section 9.2).
+
+On an open session, in the **Safe** card:
+
+1. Click **Safe drop**, enter the **Amount** and an optional **Note**, and click **Move to safe**; or
+2. Click **Add float**, enter the amount, and ask a supervisor to approve it.
+
+The table **Float added to this shift** shows each amount, when and by whom it was added, and who approved it. Both are counted in the expected cash.
 
 ### 9.6 X-Read (live totals during the shift)
 
@@ -2934,11 +3210,15 @@ The **X-Read (Mid-Shift Snapshot)** card on the session page (marked *Live*) rea
 |---|---|
 | Cashier, Till, Branch | Who and where. |
 | Sales Total | All sales in the session, whatever the payment type (cash, card, mobile money), less any item returns. |
-| Payouts | All payouts — PAID_OUT, REFUND (including item-return refunds) and EXPENSE. |
-| Expected Cash | Opening float + cash taken (after change) − payouts. Shown only to users who can reconcile, so a cashier counts the drawer without knowing the expected figure. |
+| Payouts | All cash paid out of the drawer: payouts, till expenses, tips paid out and refunds for returned items. |
+| Float added | Cash brought from the safe during the shift. |
+| Moved to the safe | Safe drops during the shift. |
+| Expected Cash | Opening float + float added + cash taken (after change) − payouts − cash moved to the safe. Shown only to users who can reconcile, so a cashier counts the drawer without knowing the expected figure. |
 | Invoice Count | Number of sales in the session. |
 
-Click **Refresh X-read** (the refresh icon) to reload it. The X-read stays visible after the session is closed until it is reconciled.
+Click **Refresh X-read** (the refresh icon) to reload it. After the session is closed the X-read is no longer shown, because it is a mid-shift snapshot.
+
+In a restaurant, a **Tips not paid out yet** card shows the tips still owed to waiters. Tips are taken and paid out on the till.
 
 ### Offline selling (tills that keep selling without the server)
 
@@ -2955,6 +3235,7 @@ A till can be allowed to keep selling cash, mobile money and card sales while it
   - **Sold below cost** (when the below-cost policy is on);
   - **Closed accounting period** — dated in a period that is already closed;
   - **Held — not posted** — the system held the sale without recording it; **View sale as rung** shows it exactly as the till sent it.
+- **A held sale of an item tracked by serial number** cannot be posted until you enter the **IMEI / serial numbers** of the units that were sold, in the box on its row. Then click **Post sale**.
 - **Acknowledge** an item once you have looked at it: add an optional **Note** and click **Confirm acknowledge** (*Review item acknowledged*). Acknowledged items show who acknowledged them and when. Nothing on the list blocks the books.
 - **Offline periods** lists every time a till went offline: **Till**, **Reason** (*No connection* or *Switched by a manager*), **Switched by**, **Started**, **Ended** (*Still offline* while it lasts) and **Sales**.
 
@@ -2966,10 +3247,11 @@ The cashier's side is described in the OrbixPOS user manual, chapter *Selling Of
 
 1. Open the session.
 2. Click **Close Session** (needs `POS.SESSION.CLOSE` — Cashiers and Branch Managers).
-3. Enter the **Counted Cash** — the amount physically in the drawer — and optional **Notes**.
-4. Click **Close Session** (*Session closed*).
+3. Enter the cash in the drawer. Either type the total in **Counted Cash**, or tick **Count by note and coin** and enter how many you have of each note and coin; the system adds them up. If **Count notes and coins when closing a shift** is on in Sales Settings, you must count this way.
+4. Enter what you counted for mobile money, card and cheque in their boxes. Leave a box empty if you did not count it.
+5. Add optional **Notes** and click **Close Session** (*Session closed*).
 
-The session becomes **CLOSED** and the **Session Overview** shows **Counted Cash**, **Expected Cash** and the **Variance**, coloured green when zero, blue when over and red when short:
+The session becomes **CLOSED** and shows *Closed, not yet confirmed*. The cashier does not see the expected cash or the difference. A person who may reconcile sees **Counted Cash**, **Expected Cash** and the **Variance**, coloured green when zero, blue when over and red when short:
 
 ```
 Variance = Counted Cash − Expected Cash
@@ -2979,6 +3261,8 @@ Variance = Counted Cash − Expected Cash
 - **Negative variance** (short): less cash than expected.
 - **Zero variance**: the drawer balances exactly.
 
+The **Counted at close** table compares what was counted with the system for each **Payment type** (**Counted**, **System**, **Difference**). Only the cash difference is posted to the accounts. Follow up a difference in card or mobile money with the provider's statement.
+
 ### 9.8 Reconcile a session (Z-Read)
 
 **What reconciliation is.** The final accounting step for a session. A manager reviews the closed session and posts the cash variance, if any, to the accounts. After reconciliation the session is locked. The result is the **Z-Read**.
@@ -2987,8 +3271,11 @@ Variance = Counted Cash − Expected Cash
 
 1. Open a **CLOSED** session.
 2. Click **Reconcile** (needs `POS.SESSION.RECONCILE` — Branch Managers).
-3. Optionally add **Notes** in the **Reconcile Session** card.
-4. Click **Reconcile** (*Session reconciled*).
+3. If the cash difference is more than your company allows (**Cash difference allowed without a reason** in Sales Settings), write the **Reason for the cash difference**. Without it you see *The counted cash does not match. Write the reason for the difference, then reconcile again.*
+4. Optionally add **Notes**.
+5. Click **Reconcile** (*Session reconciled*).
+
+**Not your own shift.** The person who ran the shift cannot reconcile it: *You cannot reconcile your own shift. Ask another person who may reconcile tills to do it.* A shop run by one person can turn on **Let cashiers confirm their own shift** in Sales Settings. The session keeps the name of the person who confirmed it under **Reconciled by**.
 
 The session becomes **RECONCILED**. The **Z-Read (Final Shift Report)** card, marked *Final*, shows **Cashier**, **Till**, **Branch**, **Opening Float**, **Sales Total**, **Payouts**, **Expected Cash**, **Counted Cash**, **Variance** and **Invoice Count**. The journal itself can be found under **Accounting › Journal Entries**. The till app's printed Z-report also lists sales by category, by kitchen/bar station and by team member. For the full picture of the shift — items sold, waiters, open bills — click **Session report** on the session (section 10.7).
 
@@ -2999,11 +3286,12 @@ If the variance cannot be posted (for example the accounting period is closed), 
 **What cash variance is.** The difference between the cash that should be in the drawer (expected cash, calculated by the system) and the cash that is actually there (counted by the cashier). Small differences occur in practice through counting or change errors.
 
 ```
-Expected Cash = Opening Float + cash received (after change) − all payouts
+Expected Cash = Opening Float + float added + cash received (after change)
+                − all payouts − cash moved to the safe
 Variance      = Counted Cash − Expected Cash
 ```
 
-Card and mobile-money takings are not in the drawer, so they are not part of expected cash. Both surpluses and shortages are posted at reconciliation, so the books always reflect the cash actually held.
+Card and mobile-money takings are not in the drawer, so they are not part of expected cash. Cash received includes cash sales, cash from customers paying their debts, booking deposits, cash tips and gift vouchers sold for cash. Both surpluses and shortages are posted at reconciliation, so the books always reflect the cash actually held.
 
 ### 9.10 Session lifecycle
 
@@ -3019,11 +3307,20 @@ Transitions are one-way: OPEN → CLOSED → RECONCILED. A session cannot be re-
 
 1. **Open** a session on your till with the day's opening float.
 2. **Ring sales** as customers arrive.
-3. **Record payouts** for any cash spent from the drawer.
+3. **Record payouts** for any cash spent from the drawer, and do a **Safe drop** when there is too much cash in it.
 4. Check the **X-Read** for running totals.
 5. At the end of the shift, **count** the cash in the drawer.
 6. **Close** the session by entering the counted amount.
-7. A manager **reconciles** the closed session; the system posts any variance.
+7. Another person, usually a manager, **reconciles** the closed session; the system posts any variance.
+8. Take the cash to the bank and record it under **Accounting › Bank Deposits** (chapter 08).
+
+### 9.12 Till Health
+
+**What it is.** One list of every till, so you can see which tills are working and which have gone quiet. Navigate to **Point of Sale › Till Health** (`/admin/pos/till-health`, needs `POS.TILL.VIEW`).
+
+Choose the **Branch** and click **Refresh**. For each **Till** you see its **Branch**, its **Shift**, the **Last contact**, the **Last sale**, the **Last offline upload** and how many offline sales are **Waiting review**. A till marked *On shift but quiet — offline or idle?* has an open shift but has not been heard from for a while. Call the shop and check.
+
+> **Note.** The list cannot show sales that are still waiting inside a till that has no internet. It knows only what each till has already sent.
 
 ---
 
@@ -3037,9 +3334,9 @@ During the morning Jane serves three customers at **Point of Sale › Point of S
 2. **Wheat Flour 2kg** × 3 at TZS 3,200 = TZS 9,600. Tendered TZS 10,000, change TZS 400. Invoice INV-0212.
 3. **Salt 500g** × 5 at TZS 500 = TZS 2,500, tendered exact. Invoice INV-0213.
 
-At midday Jane buys cleaning supplies for TZS 5,000 from the drawer: she opens the session, clicks **Record Payout**, Type **PAID_OUT**, Amount **TZS 5,000**, Reason "Cleaning supplies". Expected cash is now TZS 100,000 + TZS 25,100 − TZS 5,000 = **TZS 120,100**. (Jane's X-Read shows Sales Total TZS 25,100, Payouts TZS 5,000 and Invoice Count 3; as a cashier she does not see Expected Cash.)
+At midday Jane buys cleaning supplies for TZS 5,000 from the drawer: she opens the session, clicks **Record Payout**, Amount **TZS 5,000**, Reason "Cleaning supplies". Expected cash is now TZS 100,000 + TZS 25,100 − TZS 5,000 = **TZS 120,100**. (Jane's X-Read shows Sales Total TZS 25,100, Payouts TZS 5,000 and Invoice Count 3; as a cashier she does not see Expected Cash.)
 
-At the end of her shift Jane counts TZS 120,200. She clicks **Close Session** and enters Counted Cash **TZS 120,200** — Variance **+TZS 100** (over).
+At the end of her shift Jane counts TZS 120,200. She clicks **Close Session** and enters Counted Cash **TZS 120,200**. The system works out a Variance of **+TZS 100** (over), which Jane does not see.
 
 Manager Rehema opens the session and clicks **Reconcile**. Status → RECONCILED. The Z-Read shows the +TZS 100 variance, and a journal posting DR Cash 100 / CR Cash Over (Till Surplus) 100 appears under **Accounting › Journal Entries**.
 
@@ -3182,23 +3479,79 @@ How to read it:
 - Until the session is reconciled the report is marked **Provisional**: sales can still change and the cash shows *Not counted yet*.
 - The PDF/Excel download has the company letterhead, the session's details and every section above. In Excel the amounts are numbers.
 
+### 10.8 Cashier Exceptions
+
+**What it is.** The things a manager should look at for each cashier: voided sales, returns, discounts and cash differences. Navigate to **Sales › Cashier Exceptions** (`/admin/reports/cashier-exceptions`). Requires `POS.CASHUP.VIEW` (Accountant, Sales Manager, Branch Manager, Finance Director).
+
+1. Set **From** and **To**. Choose a **Branch** and a **Cashier** if you want only one.
+2. Click **Run report**.
+
+**By cashier** has one row for each cashier: **Voided sales**, **Returns**, **Discounts**, **Complimentary**, **Paid out**, **Till over**, **Till short** and **Kitchen voids**. **Events** lists each case. Download with **Summary PDF**, **Summary Excel** or **Events Excel**.
+
+- Offers are not counted as discounts, because the cashier did not choose them.
+- An item removed from the basket before payment is not recorded, so it is not in the report.
+- A high number is a question, not proof. Ask the cashier first.
+
+### 10.9 Leakage Feed
+
+**What it is.** One list, newest first, of the events where a shop can lose money. It has everything in Cashier Exceptions, and also price changes, cost changes and stock written off. Navigate to **Sales › Leakage Feed** (`/admin/reports/leakage`). Requires `POS.CASHUP.VIEW`.
+
+Set **From**, **To** and **Branch**. Under **Show**, leave *Every type* or choose one type; tapping a type in the summary does the same. Download it as PDF or Excel. Price and cost changes for the whole company are shown only to people who can see every branch.
+
+### 10.10 Offers Report
+
+**What it is.** What your offers gave away and what they sold. Navigate to **Accounting › Offers Report** (`/admin/reports/offers`). Requires `SALES.INVOICE.VIEW`.
+
+Choose the branch, **From** and **To**, then click **Show**. Each row is one offer: **Offer**, **Times used**, **Quantity**, **Saving given** and **Sales**. People who may see costs also see **Cost** and **Margin**. Returned items are taken off. The saving includes VAT; sales and margin are without VAT.
+
+### 10.11 Tips, Food Cost and Bookings
+
+Navigate to **Point of Sale › Tips, Food Cost and Bookings** (`/admin/restaurant/service-reports`). Choose a tab, set **From date**, **To date** and **Branch (optional)**, then click **Run report**. You can print it or download PDF, Excel or CSV.
+
+| Tab | What it shows |
+|---|---|
+| **Tips** | For each **Waiter**: tips by **Cash**, **Mobile money** and **Card**, **Total tips**, **Paid out**, **Not paid yet**, and the **Service charge** on their bills |
+| **Deliveries** | Orders, delivered, came back, delivery fees and the average minutes |
+| **Bookings** | Booked, seated, did not come, cancelled, guests, and deposits taken, used on bills, given back and kept |
+| **Ingredient use** | What was really used against what the recipes say should have been used |
+| **Food cost** | What the food cost against what it sold for, **By category** and **By dish** |
+
+The last two tabs show only to people who may see costs.
+
+**Reading Ingredient use.** Really used = opening stock + received ± transfers − closing stock. Should have used = what the recipes say for the dishes you sold. Waste and staff meals are taken off separately. A **Difference** above zero means stock is missing: check portion sizes, recipes that are wrong, waste nobody recorded, and theft. The report is only as good as your counts, so count the kitchen at the start and at the end of the period.
+
+**Bar stock.** Choose the drinks category to check the bar. When you count, enter an open bottle as part of a bottle, for example `0.4`.
+
+### 10.12 Kitchen Speed
+
+**What it is.** How long the kitchen and bar take. Navigate to **Point of Sale › Kitchen Speed** (`/admin/restaurant/kitchen-speed`). Set **From**, **To** and **Branch**, then click **Run report**.
+
+**By station** and **By day** show **Items sent**, **Marked ready**, **Not marked**, and the **Average**, **Median** and **Slowest** time in minutes. The median is the middle time; one very slow order does not change it much.
+
+> **Note.** Time is measured from sending an item to marking it ready on the **Kitchen Display**. If the kitchen does not tap items when they are ready, there is nothing to measure.
+
 ---
 
 ## 11. Restaurant back office
 
-Restaurants take orders, send them to the kitchen and bar, print bills and take payment on the **OrbixPOS** till (see its user manual). The web screens set the restaurant up, show the orders on the floor and run the kitchen display. All three screens work on one branch at a time: if you are assigned to more than one branch, a **Branch** picker at the top chooses it.
+Restaurants take orders, send them to the kitchen and bar, print bills and take payment on the **OrbixPOS** till (see its user manual). The web screens set the restaurant up, show the orders on the floor and run the kitchen display. These screens work on one branch at a time: if you are assigned to more than one branch, a **Branch** picker at the top chooses it.
 
 | Screen | What it is for | Permission |
 |---|---|---|
 | **Restaurant Setup** | Kitchen and bar stations, what prints where, item departments, choices and add-ons, tables | `RESTAURANT.SETUP.MANAGE` (Branch Manager) |
 | **Restaurant Orders** | The orders open on the floor now | `RESTAURANT.ORDER.MANAGE` |
 | **Kitchen Display** | A screen at a station showing what to make | `RESTAURANT.KITCHEN.MANAGE` (Kitchen role, Branch Manager) |
+| **Sold Out Today** | Dishes that are finished, or nearly finished, today | `RESTAURANT.KITCHEN.MANAGE`, `RESTAURANT.SETUP.MANAGE` or `RESTAURANT.ORDER.MANAGE` |
+| **Table Bookings** | Bookings, deposits and guests who did not come | `RESTAURANT.ORDER.MANAGE` |
+| **Deliveries** | Food sent out with riders | `RESTAURANT.ORDER.MANAGE` |
+| **Kitchen Batches** | Food cooked ahead, such as sauces and dough | `STOCK.WRITEOFF.CREATE` (Kitchen role, Branch Manager) |
+| **Waste and Staff Meals** | Food thrown away or eaten by staff | `STOCK.WRITEOFF.CREATE` |
 
 Waiters sign in on the till with the **Waiter** role and a POS PIN (Administration chapter). Discounts on restaurant bills follow the **Discounts above a limit** setting in Sales Settings; a complimentary bill needs a manager (`SALES.DISCOUNT.OVERRIDE`) and is booked as an expense, not as cash.
 
 ### 11.1 Restaurant Setup
 
-Navigate to **Point of Sale › Restaurant Setup** (`/admin/restaurant/setup`) — *Tables, kitchen and bar printers, and which items print where.* The page has four cards. Stations, routing and tables belong to the chosen branch; departments and choices & add-ons are shared by the whole company.
+Navigate to **Point of Sale › Restaurant Setup** (`/admin/restaurant/setup`) — *Tables, kitchen and bar printers, and which items print where.* The page has a card for each part of the set-up. Stations, routing and tables belong to the chosen branch; departments and choices & add-ons are shared by the whole company.
 
 #### Kitchen & bar printers (stations)
 
@@ -3258,6 +3611,25 @@ To add many tables at once, use **Add several tables**: enter **Name starts with
 
 The table list shows **Table**, **Area**, **Seats**, **Now** (*Free*, *Occupied* or *Bill printed*), **Status** and **Edit**. Tables are never deleted — untick **In use** to hide one from the till. A table can hold several open orders (separate parties). Takeaway orders need no table.
 
+#### Service charge & delivery fee
+
+**What it is.** An extra percentage added to bills for service, and the usual fee for a delivery. Both are off until you set them.
+
+Before you start, make two **service** items on the Products screen (not stock items), for example *Service charge* and *Delivery fee*. The VAT on each charge follows the VAT status of its item, so ask your accountant which status to use.
+
+1. In **Service charge & delivery fee**, enter **Service charge (%)**, from 0 to 30, and choose the **Service charge item**.
+2. Under **Added to**, tick **Table orders**, **Takeaway orders** or both.
+3. Enter the **Usual delivery fee** and choose the **Delivery fee item**.
+4. Click **Save charges**.
+
+The service charge is worked out on the food after discounts and shows as its own line on the bill. `0` switches it off. A delivery order never carries a service charge. Taking the charge off one bill needs a manager's approval on the till.
+
+A service charge is money of the business. A **tip** is not: it is given to the waiter and paid out later on the till.
+
+#### Riders
+
+Add the people who carry your deliveries: enter the **Name** and **Phone** and click **Add rider**. To stop using a rider, click **Edit** and untick **Still working here**.
+
 ### 11.2 Restaurant Orders (the floor right now)
 
 Navigate to **Point of Sale › Restaurant Orders** (`/admin/restaurant/orders`) — *Orders on the floor now. They are taken, sent and paid on the till.* The screen lists the branch's open and billed orders, oldest first; click **Refresh** to update it (it does not refresh by itself). *No open orders. Every table is free.* means nothing is waiting.
@@ -3273,7 +3645,7 @@ Navigate to **Point of Sale › Restaurant Orders** (`/admin/restaurant/orders`)
 
 Each item shows its quantity, course, note and state: *not sent*, *held*, *sent to \<station\>* (with *· ready* once the kitchen marks it), or *voided* with the reason.
 
-**Cancelling an order.** Click **Cancel**, enter a **Reason** and click **Cancel order** (**Keep it** to go back). An order with items already sent to the kitchen or bar needs a reason, and the person cancelling must hold `RESTAURANT.ORDER.VOID` (Sales and Branch Managers) — the web has no manager-approval step. Everything else — opening tables, adding items, sending, moving, splitting, merging, discounts, billing and payment — is done on the till.
+**Cancelling an order.** Click **Cancel**, enter a **Reason** and click **Cancel order** (**Keep it** to go back). An order with items already sent to the kitchen or bar needs a reason, and the person cancelling must hold `RESTAURANT.ORDER.VOID` (Sales and Branch Managers) — the web has no manager-approval step. If cooked food is cancelled on the till, the till asks whether the food was already made. If it was, it is counted as waste. Everything else — opening tables, adding items, sending, moving, splitting, merging, discounts, billing and payment — is done on the till.
 
 > **Note.** When an order is cancelled from this screen, the cancellation appears on the Kitchen Display and on a kitchen PC that prints all slips, but a network kitchen printer receives no cancellation slip. Tell the kitchen.
 
@@ -3287,6 +3659,251 @@ Navigate to **Point of Sale › Kitchen Display** (`/admin/restaurant/kitchen`) 
 - When everything is made the screen reads *All caught up — nothing to make.* If the branch has no stations: *No kitchen or bar stations are set up for this branch (Restaurant Setup).*
 
 "Ready" shows on the till and on **Restaurant Orders**, so waiters know what to collect.
+
+### 11.4 Sold Out Today
+
+**What it is.** A list of dishes and drinks that are finished today, so waiters stop selling them. Navigate to **Point of Sale › Sold Out Today** (`/admin/restaurant/sold-out`).
+
+1. Choose the **Item**.
+2. Under **What is left?** choose *Nothing, sold out*, or *Only a few* and enter **How many left**.
+3. Click **Save**.
+
+The till then refuses the item, or stops when the last one is sold. The list shows **Item**, **Left** and **Marked by**. Click **Available again** when you have more. The list starts empty again the next day. An order that already has the dish can still be paid.
+
+### 11.5 Table Bookings
+
+**What it is.** The bookings of a day, by time or by table. Navigate to **Point of Sale › Table Bookings** (`/admin/restaurant/bookings`). Choose the day with **Today** or the arrows, and switch between **By time** and **By table**.
+
+**To take a booking:** click **New booking**, enter the **Guest name**, **Phone**, **People**, **Date**, **From**, **Until**, the **Tables** and a **Note**, then click **Save booking**. The same table cannot be booked twice for the same time.
+
+**When the guests arrive:** click **Seat**, check the **Table**, choose the **Waiter** and click **Open the order**. The order appears on the till.
+
+**When plans change:** use **Edit** or **Cancel**. If the guests never came, click **Did not come**.
+
+**Deposits.** A deposit is taken and given back at the **till**, never on this screen.
+
+- When the guests pay, the deposit is used on the bill.
+- A booking cannot be cancelled while you still hold its deposit. Give it back at the till first; it is given back in cash.
+- If the guests did not come, a manager may click **Keep deposit**. The money then becomes the business's income. Tell guests your rule before you take a deposit.
+
+> **Note.** A booking does not lock the table. The till warns a waiter that the table is booked, but the waiter can still use it.
+
+### 11.6 Deliveries
+
+**What it is.** Follow food from the kitchen to the customer, and see how much money each rider is holding. The order itself is made on the till, with the customer's phone and address. Navigate to **Point of Sale › Deliveries** (`/admin/restaurant/deliveries`).
+
+1. Set **From**, **To**, **Status** and **Rider**, then click **Show**.
+2. When the food leaves, click **Send out** and choose the rider.
+3. When the customer has it, click **Delivered**.
+4. If the food comes back, click **Came back** and write the reason. Then cancel the order in **Restaurant Orders**.
+
+**Money riders owe** shows, for each **Rider**, the **Unpaid orders** and the **Amount**. The rider brings the money and the cashier takes payment for each order at the **till**. Check this table before a rider goes home.
+
+### 11.7 Kitchen Batches
+
+**What it is.** A record of food cooked ahead in one go, such as sauce, dough or stock. The ingredients leave stock when the batch is made, and the finished food goes into stock with its own batch number and use-before date. Navigate to **Point of Sale › Kitchen Batches** (`/admin/restaurant/batches`).
+
+The item must be ticked **Made in batches** on its product page and must have a recipe.
+
+1. Click **Make a batch** and choose the **Item**.
+2. Enter **How many made** and click **Show ingredients**.
+3. Change the used quantities if you used more or less than the recipe.
+4. Check the **Batch number** (*Given by the system* if you leave it empty) and **Use before**, add a **Note**, and click **Save batch**.
+
+The batch is refused if there is not enough of an ingredient. To correct a mistake, click **Open**, then **Undo batch**. This needs a person who may approve, and works only while none of the batch has been used.
+
+### 11.8 Waste and Staff Meals
+
+**What it is.** Record food that was thrown away or eaten by staff, so that the food cost is right. Navigate to **Point of Sale › Waste and Staff Meals** (`/admin/restaurant/waste`).
+
+1. Choose the **Reason**: **Waste** or **Staff meal**.
+2. Add each item and its quantity. For a dish, the system takes out its ingredients.
+3. Click **Send for approval**.
+
+**My recent entries** shows what you sent and what happened to it. Stock goes down only after another person approves the entry under **Inventory › Stock Write-offs** (chapter 05).
+
+---
+
+## 12. Offers, points and gift vouchers
+
+Offers, points and gift vouchers are all **off** until you switch them on.
+
+> **Ask your accountant first.** Offers, points and vouchers change how much VAT you owe and when. Ask your accountant how VAT applies to them in your business before you switch them on.
+
+### 12.1 Offers
+
+**What an offer is.** A price reduction the system gives by itself, for example *10% off all drinks from 16:00 to 18:00*, or *buy 2, get 1 free*. The cashier does nothing.
+
+**Rules to know**
+
+- **One offer per item.** Offers never add up. If two offers fit an item, the customer gets the one that is cheapest for them.
+- A quantity price (section 8.1) competes with the offers in the same way.
+- A customer with a **customer price** or **their own price list** gets no offer.
+- An item whose price was changed by hand, a service charge and a delivery fee get no offer.
+- A line discount or a bill discount comes after the offers. The discount limit looks only at what the cashier gave.
+- Offers work on the till, the web checkout and invoices. Orders and quotations use only quantity prices.
+- A till without internet applies only simple offers on one item. A till that has not been updated charges normal prices.
+- A returned item gives back what the customer paid, not the normal price.
+
+**To switch offers on:** open **Sales › Sales Settings**, turn on **Use offers at the till and on invoices** and click **Save Settings**. The screen first lists what will start to apply. Read the list: old quantity prices start to apply too.
+
+**To make an offer:**
+
+1. Navigate to **Sales › Offers** (`/admin/offers`) and click **New offer**.
+2. Under **What kind of offer?** choose one:
+
+| Kind | Example | What you enter |
+|---|---|---|
+| **Percent off** | 10% off drinks | **Percent off** |
+| **Money off each** | 500 off each bottle | **Money off each** |
+| **Special price** | Bread at 1,500 this week | **Offer price each** |
+| **Buy some, get some free or cheaper** | Buy 2, get 1 free | **Buy this many**, **Get this many**, **Percent off the ones they get** (100 = free). The cheapest ones are given |
+| **Several for one price** | 3 soaps for 5,000 | **How many**, **Price for all of them** |
+| **Spend an amount, get percent off** | Spend 50,000, get 5% off | **Spend at least**, **Percent off** |
+
+3. Enter the **Name of the offer**. It is printed on the receipt, so keep it short and clear.
+4. Under **Which items** choose one item, a list of items, a category or every item. Choose the **Unit** if the offer is only for one pack size.
+5. Set the **First day** and **Last day**. For a happy hour, set **From time** and **Until time** and tick the **Days of the week**. Empty times mean all day.
+6. Choose the **Branch**, and under **Who gets it** choose every customer, one kind of customer or one customer.
+7. If you wish, enter **Stop after this many uses**. **Priority** matters only when two offers save the customer the same amount.
+8. Read the sentence after **This offer says:** and check that it is what you mean. Click **Save offer**.
+
+**Below cost.** If the offer would sell an item for less than it cost, a notice says so. Choose **Allow below cost** or **Leave as it is**. If you do not see the choice, ask a manager.
+
+**The list** shows **Offer**, **What it does**, **Status** (*Running*, *Not started*, *Ended*, *Stopped*) and **Times used**. Click **Change** to edit an offer or **Stop** to end it. A stopped offer cannot be started again; make a new one.
+
+In a restaurant, a happy hour goes by the time the item was **ordered**, not the time the bill was paid.
+
+See what your offers cost you in the **Offers Report** (section 10.10).
+
+### 12.2 Customer points
+
+**What points are.** A named customer earns points when they pay, and later uses the points to pay for goods.
+
+**To switch them on:** navigate to **Sales › Points and Vouchers** (`/admin/customer-rewards`), tick **Customers earn and use points**, and set:
+
+| Setting | Meaning |
+|---|---|
+| **Money spent for 1 point** | How much a customer pays to earn one point (1,000 to start with) |
+| **What 1 point is worth** | What one point pays for (10 to start with) |
+| **Fewest points that can be used** | A smaller number of points cannot be used |
+| **Months without buying before points lapse** | After this long without buying, the points are lost (12 to start with) |
+
+Click **Save settings**. Choose the worth of a point with care: it cannot be changed while customers are holding points.
+
+**How points work**
+
+- Only a named customer earns points. The walk-in customer does not.
+- Points are earned on money really paid: not on the part paid with points or a voucher, not on a service charge, and not on the part left unpaid.
+- Points are used at the till, and only when the till is online.
+- Points never become cash.
+
+**To correct points:** open the customer and find the **Points** card. Enter how many to add, or a number with a minus to take away, write **Why**, and click **Correct points**. This needs `CUSTOMER.POINTS.MANAGE`.
+
+### 12.3 Gift vouchers
+
+**What a gift voucher is.** A customer pays now and gets a code. Whoever holds the code can spend the money in your shop later. Selling a voucher is not a sale yet; the sale is counted when the voucher is spent.
+
+**To switch them on:** in **Sales › Points and Vouchers**, tick **Sell and accept gift vouchers** and set **Months a voucher stays valid**. Tick **A refund may be given as a voucher** if you want that choice at the till. Click **Save settings**.
+
+- Vouchers are sold and used at the **till**. The code is shown only once, so give the customer the printed slip.
+- A voucher can be spent in parts. What is left stays on it.
+- Voucher money never comes back as cash. A returned item that was paid with a voucher goes back to a voucher.
+
+**To find a voucher:** navigate to **Sales › Gift Vouchers** (`/admin/vouchers`). Enter the **Last 4 characters or customer**, choose a **Status** (*Can be used*, *Used up*, *Expired*, *Cancelled*) and click **Show**. *Only the last 4 characters of a voucher code are kept*, so nobody can read a full code here, and a lost code cannot be shown again.
+
+**To cancel one:** click **Cancel**, write **Why** and click **Cancel voucher**. The buyer can get the money back only if the voucher is unused and the shift that sold it is still open. After that, cancelling only stops the voucher.
+
+---
+
+## 13. Pharmacy
+
+The **Pharmacy** group in the sidebar helps a pharmacy record prescriptions, control who gets which medicine, and keep a register of controlled medicines. Selling itself is done on the till's Pharmacy screen (see the OrbixPOS user manual).
+
+> **The pharmacist must confirm the legal rules.** The system records what you tell it. It does not know the law on medicines. The pharmacist in charge must check with the authority which medicines need a prescription, which are controlled, how long a prescription is valid, and which records and printed registers are accepted.
+
+**To begin**
+
+1. The administrator gives staff the **Dispenser** or **Pharmacist** role (chapter 01).
+2. The pharmacist sets the class of each medicine (13.1).
+3. Update every till to the newest version.
+4. In **Sales › Sales Settings**, choose what **Prescription medicines** does (section 14). It starts at *No check*: medicines sell like any other item.
+
+### 13.1 Set a medicine's class
+
+Open the product. In the **Medicine** card enter the **Generic name**, **Strength** and **Form**, choose the **Class** and click **Save medicine details**. Only the Pharmacist can change the class.
+
+| Class | Meaning |
+|---|---|
+| **No prescription needed** | Sold to anyone |
+| **Prescription only** | Follows the rule in Sales Settings |
+| **Controlled medicine** | Always needs a prescription once checking is on, and is written in the controlled register |
+
+A controlled medicine must be tracked by batch, and its batch number must be entered when goods are received. The card also lists **Same medicine, other items**: other brands with the same generic name.
+
+### 13.2 Prescriptions
+
+Navigate to **Pharmacy › Prescriptions** (`/admin/pharmacy/prescriptions`).
+
+1. Click **New prescription**. Choose the **Patient**, or click **New patient**.
+2. Enter the **Prescriber's name**, their registration number, the **Hospital or clinic**, the **Number on the paper**, **Written on** and **Valid until**.
+3. If the paper allows repeats, enter **Repeats** (from 0 to 24) and **Days between repeats**.
+4. For each medicine choose the **Item**, enter the **Quantity for one time** (in the smallest unit, for example tablets) and **How to take it**. Tick **Another brand of the same medicine may be given** if the prescriber allows it. Click **Add a medicine** for the next one.
+5. Click **Save prescription**.
+
+The cashier or dispenser finds the prescription on the till and sells from it. The page shows, for each medicine, how much is given **Each time**, **Allowed**, **Given**, **Left** and **May be given today**. The status is *Open*, *All given*, *Expired* or *Cancelled*.
+
+**Change** works only until the first medicine is given. After that, use **Cancel prescription** with a reason and record it again.
+
+### 13.3 Patients
+
+Navigate to **Pharmacy › Patients** (`/admin/pharmacy/patients`). Click **New patient** and enter the **Full name**, **Phone** and **Date of birth**. Open a patient to see their prescriptions and the medicines they were given.
+
+Health information is private. *Opening a patient's history is recorded with your name.* Open it only when you need it for your work.
+
+### 13.4 Sales to Check
+
+**What it is.** Medicine sales the pharmacist should look at. Navigate to **Pharmacy › Sales to Check** (`/admin/pharmacy/sales-to-check`). It opens on the last 7 days of your branch.
+
+Under **Show** choose *Sold without a prescription* or *All supplies*. The list shows **When**, **Sale**, **Medicine**, **Quantity**, **Patient**, **Prescription** and **Sold by**. Look at it every day, above all while the setting is *Allow, and list for the pharmacist*.
+
+### 13.5 Controlled Register
+
+**What it is.** The running record of each controlled medicine: what came in, what went out, to whom, and what should be on the shelf. Navigate to **Pharmacy › Controlled Register** (`/admin/pharmacy/controlled-register`). Choose the **Medicine**, **From** and **To**, and click **Show**. There is one table for each batch. Use **Print** for one batch or **Print all**.
+
+**To count the shelf** (two people are needed):
+
+1. Click **Count the shelf**.
+2. Choose the **Place and batch** and enter the **Quantity counted** and a **Note**.
+3. Click **Ask the second person to sign**. That person enters their own username and password and clicks **Sign**.
+
+The **Shelf counts** table shows **Register says**, **Counted**, **Difference** and **Signed by**. *A count changes no stock. Correct a difference with a stock count or a write-off.*
+
+**Rules for controlled medicines**
+
+- They cannot be sold while the till is offline.
+- With checking on, even the pharmacist cannot allow a sale without a prescription.
+- With **Two people for every controlled medicine sale** on, a second person signs on the till for each sale.
+
+> **Note.** Health insurance claims are not part of the system.
+
+---
+
+## 14. Sales Settings that change selling
+
+These are set per company under **Sales › Sales Settings** (`/admin/sales-settings`, needs `SALES.SETTINGS.MANAGE`). Chapter 01 explains each one in full.
+
+| Setting | Starts as | What it does |
+|---|---|---|
+| **Expired stock** | *Sell only with approval* | Whether a supervisor may allow the sale of an expired batch |
+| **Let cashiers choose the batch** | Off | Off: the batch that expires first is used |
+| **Warn when stock expires within (days)** | 90 | When stock starts to show as near expiry |
+| **Count notes and coins when closing a shift** | Off | On: the cashier must count each note and coin |
+| **Cash difference allowed without a reason** | 1,000 | Above this, whoever reconciles must write a reason |
+| **Let cashiers confirm their own shift** | Off | Turn it on only if one person runs the shop |
+| **Use offers at the till and on invoices** | Off | Switches on offers and quantity prices |
+| **Prescription medicines** | *No check* | Whether prescription medicines need a prescription |
+| **Two people for every controlled medicine sale** | Off | On: a second person signs each sale |
 
 ---
 
@@ -3640,7 +4257,7 @@ The storekeeper picks the PO and the system shows all outstanding (unreceived) l
 2. In **Purchase Order**, type the PO number or supplier name and pick the order (only placed orders that still have something to receive are offered). The order's number, supplier, currency and status are shown.
 3. Under **Lines to Receive**, the form lists every line with an **Include** tick box (ticked by default), **Product**, **Unit**, **Ordered**, **Previously Received**, **Outstanding**, and the **Receive Qty** pre-filled with the outstanding amount. Quantities are in the line's own unit (for example cartons, not bottles); for a pack line the form shows the equivalent in base units beneath the field (`= 240 base units`). If every line is already fully received, the form says there is nothing to receive.
 4. Adjust individual quantities if you are receiving a **partial shipment**, and untick any lines not in this delivery. By default the quantity cannot exceed the outstanding balance on each line — unless your company has set an **over-receipt tolerance** (see below), in which case each line may go up to that percent over, and the field shows a **max** hint of the amount allowed.
-5. For any line — typically a lot-tracked or serialised product — click **Batch** to expand its batch/serial details (the button changes to **Hide**), and optionally enter the **Lot / Batch number**, **Manufacture date**, **Expiry date**, and **Serial / IMEI numbers** (one per line). The **Batch** toggle appears on every receipt line regardless of the product's tracking settings; all of these fields are optional at receipt time.
+5. For any line — typically a lot-tracked or serialised product — click **Batch** to expand its batch/serial details (the button changes to **Hide**), and optionally enter the **Lot / Batch number**, **Manufacture date**, **Expiry date**, and **Serial / IMEI numbers** (one per line). The **Batch** toggle appears on every receipt line regardless of the product's tracking settings. These fields are optional, except that an item marked **Serial tracked** needs one number for each base unit received. For a phone with two IMEIs, enter IMEI 1. A number that is already in stock is refused.
 6. Optionally add **Notes**.
 7. Click **Record Receipt**.
 
@@ -3682,7 +4299,7 @@ A void is refused — with a message saying why — in three situations, because
 - **General ledger** — the goods-received accounting entry is reversed.
 - **Batch (lot) and serial/IMEI tracking** — any lot/batch quantities and serial or IMEI numbers that were captured on the original receipt (see section 4.1, step 5) are backed out too: batch balances are decremented and the serials recorded by that receipt are removed from stock. This keeps the Stock Batches and Stock Serials screens (Inventory & Manufacturing chapter, sections 7–8) consistent with the reversal.
 
-A serial that has already moved on (for example, one that has since been issued) is left untouched; the rest of the reversal still completes.
+A receipt cannot be voided once a unit of a **Serial tracked** item on it has been sold or has moved to another branch; the message names the number.
 
 ### 4.4 Goods receipt status reference
 
@@ -3715,6 +4332,10 @@ On a RECEIVED or VOID receipt, click **Print PDF** (requires `DOCUMENT.RENDER`).
 How VAT is shown on the printed note depends on the **When receiving goods, the cost I enter is…** setting in Purchase Settings (section 8.3). It changes the printed note only, never the accounts.
 
 The receipt detail page also shows the header (purchase order link, supplier, received at, notes, void reason) and a **Receipt Lines** table — **Product**, **Unit**, **Received Qty**, **Unit Cost**, **Line Cost**, **Currency**, and **Batch / Tracking** (lot, expiry, manufacture date and serial numbers captured) — with the **Total Received Value** at the foot.
+
+### 4.7 Print labels for the goods received
+
+On a receipt that is not void, click **Print labels** (requires `PRODUCT.VIEW`). The **Print Labels** screen opens with every item on the receipt, set to **Barcode label**, with one copy per base unit received (2 cartons of 24 gives 48 labels; a part unit is rounded up). Change the copies or remove items before printing. See *Master Data*, *Print shelf and barcode labels*.
 
 ---
 
@@ -4148,7 +4769,7 @@ Before starting, confirm that the required permission codes have been granted to
 |---|---|
 | View stock on-hand | `STOCK.VIEW` |
 | Item Inquiry | `PRODUCT.VIEW` **and** `STOCK.VIEW` (the cost column also needs `INVENTORY.VALUATION.VIEW`) |
-| Record adjustments / set reorder levels | `STOCK.ADJUST` |
+| Record adjustments / set reorder levels | `STOCK.ADJUST` (correcting a quantity also needs `STOCK.COUNT.POST`) |
 | Record opening balances | `STOCK.OPENING` (entering an opening unit cost also needs `INVENTORY.OPENING.SET`) |
 | Bulk stock import (set on hand from a spreadsheet) | `STOCK.IMPORT` |
 | View stock locations | `STOCK.LOCATION.VIEW` |
@@ -4162,9 +4783,12 @@ Before starting, confirm that the required permission codes have been granted to
 | Download a count sheet / count report (Excel, PDF) | `STOCK.COUNT.VIEW` + `REPORT.EXPORT` |
 | View van-stock reconciliations | `STOCK.VAN_RECON.VIEW` |
 | Create / enter / reconcile / cancel a van reconciliation | `STOCK.VAN_RECON.MANAGE` |
-| View stock batches (by-location / detail) | `STOCK.VIEW` |
-| View stock serials (by-location / by-product / lookup) | `STOCK.VIEW` |
-| View expiring batches | `INVENTORY.EXPIRY.VIEW` |
+| Trace a batch | `INVENTORY.BATCH.VIEW` |
+| View stock serials (by-location / by-product / lookup / find a unit) | `STOCK.VIEW` |
+| Register IMEI / serial numbers for existing stock, or remove numbers no longer here | `STOCK.ADJUST` |
+| Open Stock Batches (batches, near expiry, expired) | `INVENTORY.EXPIRY.VIEW` |
+| Record a stock write-off | `STOCK.WRITEOFF.CREATE` |
+| Approve or reject a stock write-off | `STOCK.WRITEOFF.APPROVE` |
 | View the Stock Valuation report, both Stock Reports, Product List, Stock Value and Stock Ageing | `INVENTORY.VALUATION.VIEW` |
 | Reorder Report | `STOCK.VIEW` |
 | Export or print a report or a transfer note | `REPORT.EXPORT` (in addition to the screen's own permission) |
@@ -4211,7 +4835,7 @@ In the By Location and By Product views a **Company** selector appears if you wo
 ### 2.2 Recording a manual adjustment
 
 **What a stock adjustment is.**
-A stock adjustment is a direct correction to the on-hand quantity of a specific product when the physical stock and the system quantity do not agree for a reason other than a formal stock count. Adjustments are used for damage, spoilage, theft, unexplained shrinkage, or errors discovered after the fact. Every adjustment is permanent, carries a mandatory reason, and is reflected in the movement ledger immediately.
+A stock adjustment is a direct correction to the on-hand quantity of a specific product when the physical stock and the system quantity do not agree for a reason other than a formal stock count. Use an adjustment to correct a mistake, such as a wrong count or a goods receipt entered wrongly. Goods that are damaged, expired, missing or used up are **not** adjusted: take them out with a **stock write-off**, which a second person approves (section 7.5). Every adjustment is permanent, carries a mandatory reason, and is reflected in the movement ledger immediately.
 
 **Why adjustments exist separately from stock counts.**
 An adjustment is a single-product, immediate correction — useful for fixing a known discrepancy right away without pausing all other operations. A stock count (section 5) is a systematic, multi-product reconciliation exercise at a location that freezes a snapshot and allows bulk entry across multiple sessions before committing. Use adjustments for one-off corrections; use stock counts for periodic reconciliation.
@@ -4227,16 +4851,16 @@ Use an adjustment to correct a stock quantity that is wrong for any reason other
 5. If the item is held at more than one location in the branch, choose the **Location** (each option shows the quantity there).
 6. Choose the **Reason** from the dropdown:
 
-| Reason code | When to use |
+| Reason | When to use |
 |---|---|
-| `COUNT_CORRECTION` | Correcting after an informal count |
-| `DAMAGE` | Goods physically damaged |
-| `SHRINKAGE` | Unexplained loss |
-| `EXPIRY` | Goods past their expiry date |
-| `RECEIPT_CORRECTION` | Correcting a goods-receipt error |
-| `OTHER` | Any other reason — add a note |
+| **Count correction** | Correcting after an informal count |
+| **Goods receipt correction** | Correcting a goods-receipt error |
+| **Opening stock** | Adding stock you had before you started. It can only add |
+| **Damaged goods**, **Expired goods**, **Missing goods**, **Other** | Only when adding stock back, or for an item tracked by serial number. To take other goods out, use a write-off |
 
-7. Optionally add a **Note**.
+The list shows only the reasons you may use. All of them except **Opening stock** need `STOCK.COUNT.POST`, which Branch Managers hold. A storekeeper who finds a difference makes a stock count, and a manager posts it. Under the list is a reminder: *Damaged, expired or missing goods? Use a write-off.*
+
+7. For an item tracked by batch, you may enter the **Batch number (optional)** and **Expiry date (optional)**. Optionally add a **Note**. For an item tracked by serial number, a decrease must also name the **IMEI / serial numbers** of the units going out, unless it only removes units that never had a number. For an increase you may leave them blank and register them later (section 8.4).
 8. Click **Save**.
 
 The system creates a new stock movement (`ADJUSTMENT`) valued at the item's current average cost, posts the value difference to the ledger (Stock Adjustment against Inventory), and reloads the on-hand list. Adjustments are permanent records; they cannot be deleted or edited after posting.
@@ -4361,6 +4985,8 @@ Locations are never hard-deleted. The list always shows every location, both Act
 
 Every branch has one system location whose code starts with `TRANSIT-` (for example `TRANSIT-DSM`), marked **In transit (system)** in the list. It holds goods that have been dispatched to this branch on an in-transit transfer but not yet received (section 4). You may rename it, but you cannot change its type, make it the default, deactivate it, or pick it as the source or destination of a transfer. Stock sitting in it is not sellable.
 
+If the in-transit location is ever inactive, a warning appears at the top of the list — *The in-transit location … is inactive, so stock transfers into this branch cannot be sent. Reactivate it.* Reactivate it before sending stock to the branch.
+
 ---
 
 ## 4. Stock transfers
@@ -4416,6 +5042,8 @@ The Dispatch button is only available when the transfer is in Draft status, the 
 
 **Insufficient source stock.** If the source location does not allow negative stock, dispatch is rejected (409 Conflict) when the available quantity at the source is less than the quantity being transferred — the message reports the available and requested quantities and states that the source location does not allow negative stock (it does not name the product, so check the transfer's lines to see which one is short). The transfer stays in Draft so you can correct the lines or top up the source. (A source location whose `allowNegative` flag is set will let the dispatch proceed and the source on-hand can go negative.)
 
+**Items tracked by serial number.** Before you dispatch (or complete an instant transfer), enter the **IMEI / serial numbers** of the units leaving, one per line, on the transfer's line. While they travel they cannot be sold. Once received, they are in stock at the destination.
+
 ### 4.3 Receiving an in-transit transfer
 
 On a Dispatched transfer, the destination operator — switched into the destination branch — clicks **Receive**. The status changes to **Received**, and the goods leave the in-transit location and land in the destination location.
@@ -4439,7 +5067,7 @@ The list shows **Transfer #**, **Date**, **Mode**, **Status** and **Route** (sou
 - **From** / **To** — transfer date range.
 - **Transfer #** — search by number. **Clear** resets the filters.
 
-To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no cost on record show a dash and are left out of the total, and the screen says how many.
+To open the detail view, click the **View** action (eye icon) in the row's Actions column — there is no row-click. The detail shows the route, mode, date, dispatched/received times and notes, and the **Line Items**: **Code**, **Product**, **Unit**, **Qty**, and the value of each line at the **Price** the system holds (its average cost) with the line **Value** and **Currency**. When unit costs were typed on the transfer, the table shows both **System price / System value** and **Entered price / Entered value** — the entered figures are for reference only; stock is valued at the system price. Lines with no stock cost at the sending branch yet (nothing was received there with a cost) show a dash and are left out of the total, and the screen says how many.
 
 ### 4.7 Printing a transfer note
 
@@ -4537,6 +5165,10 @@ Posting creates stock adjustment movements for every line with a variance and ge
 4. Click **Confirm Post**.
 
 Posting requires the `STOCK.COUNT.POST` permission (typically held by an accountant or supervisor). After posting, the document is read-only: the table gains **Variance Qty** (`Counted − System`; positive means more was found than expected), **Unit Cost** and **Variance Value** columns, the header shows **Posted At**, and a **View Variance Journal** link opens the GL entry. The variance is posted to the ledger once.
+
+A count with a difference on an item tracked by serial number is refused, because the count does not say which unit is missing or extra. Correct that item with an adjustment that names the units (section 2.2), then post the count.
+
+**Another person posts.** Whoever entered quantities in a count cannot post it (*Someone else must post this count. …*); ask another person who holds the permission. If a count finds more of a batch-tracked item than the system has, the extra stock has no batch. Give it one under **Stock Batches** (section 7.4).
 
 ### 5.4 Cancelling a count
 
@@ -4664,38 +5296,81 @@ The list shows every reconciliation for your active branch (switch the branch se
 
 ---
 
-## 7. Batches and lot tracking
+## 7. Batches, expiry dates and write-offs
 
-Navigate to **Inventory > Stock Batches** (`/admin/stock/batches`). Requires the `STOCK.VIEW` permission.
+**What a batch is.** A batch (or lot) is a group of units that were made together and have the same batch number and expiry date. Tracking batches lets you sell the oldest stock first, see what will expire soon, and find every customer who bought from a batch that is recalled.
 
-**What a batch (lot) is.**
-A batch — also called a lot — is a group of units of the same product that were manufactured or received together and share the same identity attributes, most importantly an expiry date and a manufacture date. For example, a batch of medicines all manufactured on the same day with the same expiry date is one lot. Batch tracking allows the business to know exactly which physical batch a unit came from — critical for food, pharmaceutical, and chemical products where recall or expiry management is required.
+**Which items have batches.** Only items ticked as batch or expiry tracked on the product (chapter 02). For these, the batch number and expiry date are entered when goods are received. Voiding the receipt takes the batch out again.
 
-**Why batch tracking matters.**
-Without lot tracking, if a product recall is announced (for example, a contaminated batch of cooking oil), the business cannot identify which specific units on its shelves belong to the recalled batch. With batch tracking, the system can identify every unit of that batch, where it is held, and how much remains — enabling targeted removal without wasting uninvolved stock. Batch tracking is also necessary for FEFO (First Expired, First Out) stock rotation: the system ensures that stock with the earliest expiry date is issued first, minimising spoilage and waste.
+**How the system chooses a batch.** Sales, transfers, returns to a supplier and production all follow the same order:
 
-**How batches are created.**
-Batches are created automatically by the purchasing flow when lot-tracked products are received via a Goods Receipt — the system assigns a lot number and records the manufacture and expiry dates at that point. You cannot create batches manually on this screen.
+1. the batch a person chose, if any;
+2. the batch that expires first and has not expired;
+3. stock with no batch;
+4. expired stock, last of all.
 
-**What happens when a Goods Receipt is voided.**
-Voiding a Goods Receipt now backs out the batch quantities it created. When a receipt is voided, the system reverses the receipt movement and, for each lot-tracked line, reduces the batch's on-hand by the received quantity at the location it was received into — so a mistaken or reversed receipt no longer leaves a phantom batch on the books. The back-out is deliberately gentle: if the batch has already been partly consumed or the data cannot be matched cleanly, that line is skipped and logged rather than blocking the void. Voiding a receipt for a product with a blank lot number is still reversed (received-with-no-lot is tracked under an "untracked" lot placeholder). See chapter 4 (Purchasing) for how to void a Goods Receipt.
+Goods may be sold up to and including the expiry date. After that, the **Expired stock** setting decides: a supervisor may approve the sale, or it is never allowed (chapter 01, *Sales Settings*). Goods a customer returns go back to the batch they came from.
 
-Batches (lots) are created automatically when lot-tracked products are received, and are backed out when that receipt is voided. This screen provides a read-only view; you cannot create or edit batches directly.
+### 7.1 Viewing batches and near-expiry stock
 
-### 7.1 Viewing batches by location and product
+Navigate to **Inventory › Stock Batches** (`/admin/stock/batches`). Requires `INVENTORY.EXPIRY.VIEW` (Storekeeper, Branch Manager, Pharmacist).
 
-1. Pick a **Location** from the picker.
-2. Pick a **Product** from the picker.
-3. The table lists all batches at that location for that product, showing lot number, manufacture date, expiry date, quantity on-hand, and an expiry flag.
+Two cards at the top, **Near expiry** and **Expired**, show how many batches there are and what they are worth. Use the filters **Branch**, **Product** and **Status** to narrow the list. It shows **Product**, **Batch**, the branch and location, **Manufactured**, **Expires**, **Days left**, **In stock**, **Value** and **Status** (*OK*, *Near expiry* or *Expired*).
 
-### 7.2 Expiring batches report
+### 7.2 Near-expiry warnings
 
-Click the **Expiring Soon** tab. Set the **Expiring on or before** date (default: 30 days from today). The report lists all batches whose expiry date falls on or before the horizon and whose quantity is greater than zero.
+Stock counts as near expiry when it has 90 days or fewer left. Change this for the whole company with **Warn when stock expires within (days)** in Sales Settings, or for one product with **Warn before expiry (days)** on its full product form. The system also sends a notification when stock becomes near expiry. Look at the list every week: sell near-expiry stock first, make an offer on it, or return it to the supplier.
 
-- Batches already past their expiry date are flagged in red.
-- Batches expiring before the horizon are flagged as a warning.
+### 7.3 Tracing a batch
 
-The expiring batches tab requires the `INVENTORY.EXPIRY.VIEW` permission.
+Use this when a supplier recalls a batch, or a customer asks about one.
+
+1. Click **Trace** on a batch, or **Trace a batch**. Choose the **Product**, enter the **Batch number** and click **Trace**.
+2. The page shows how much is in stock, was received and was sold, and every movement with the customer or supplier and their phone number.
+3. Click **Print** to make a call list.
+
+Tracing needs `INVENTORY.BATCH.VIEW` (Storekeeper, Branch Manager, Pharmacist, Production Manager). If you do not see **Trace**, ask your administrator.
+
+### 7.4 Giving stock a batch
+
+Some stock has no batch: for example stock you had before the item was tracked, or extra stock found in a count.
+
+1. Click **Give a batch**. Choose the **Product** and the **Location**. The page shows how much is there without a batch.
+2. Enter the **Batch number**, **Quantity**, **Manufactured** and **Expires** dates and a **Note**.
+3. Click **Save batch**.
+
+The quantity in stock does not change. Giving a batch needs `STOCK.ADJUST`.
+
+### 7.5 Stock write-offs
+
+**What it is.** The way to take out goods that are damaged, expired, recalled, missing or used up. One person records it and **another person** approves it. Stock and the accounts change only after approval. This protects the store: nobody can hide a loss alone.
+
+Navigate to **Inventory › Stock Write-offs** (`/admin/stock/write-offs`).
+
+**To record one** (needs `STOCK.WRITEOFF.CREATE`: Storekeeper, Branch Manager, Kitchen, Pharmacist):
+
+1. Click **New write-off**.
+2. Choose the **Location** and the **Reason**: Expired, Damaged, Recalled, Missing stock, Waste, Staff meal or Other. Add a **Note**.
+3. For each item choose the **Product**, the **Batch** if it has one, and the **Quantity**. Click **Add line** for the next.
+4. Click **Save draft**. Check it, then click **Submit**.
+
+**To approve one** (needs `STOCK.WRITEOFF.APPROVE`: Branch Manager): open it, look at the goods, and click **Approve** or **Reject** with a note. The person who submitted it cannot approve it.
+
+| Status | Meaning |
+|---|---|
+| Draft | Still being written. It can be changed with **Edit** |
+| Submitted | Waiting for another person |
+| Posted | Approved; the goods have left stock and the loss is in the accounts |
+| Rejected | Refused; nothing changed |
+| Cancelled | Stopped with **Cancel write-off** |
+
+**By reason** above the list shows how much you lost to each reason.
+
+**Supplier claim.** If the supplier will pay for the goods, open the posted write-off and fill in **Supplier**, **Claim status** (*No claim*, *Open*, *Accepted*, *Refused*) and **Reference**, then click **Save claim**. This only follows the claim. Record the money itself as a supplier debit note (chapter 08).
+
+**Serial numbers.** Items tracked by serial number cannot be written off here. Use an adjustment and name the units (section 2.2).
+
+A restaurant records kitchen waste and staff meals under **Point of Sale › Waste and Staff Meals** (chapter 03). They are approved here.
 
 ---
 
@@ -4710,14 +5385,14 @@ Serial number tracking assigns a unique identifier to each individual unit of a 
 Serial tracking is valuable for high-value items, warranty management, and theft prevention. When a laptop is sold, the system records which serial number left the warehouse and to which customer. If a customer returns a laptop claiming it is faulty, the system confirms whether that serial was genuinely sold to them. Serial numbers also help with insurance claims (proving what was held) and regulatory compliance.
 
 **How serials are managed.**
-Serial numbers are created and updated automatically by the purchasing (goods receipt), sales (delivery), and transfer flows. This screen is a read-only view and lookup tool; you cannot create or modify serials directly here.
+Each unit of a **Serial tracked** item gets its number when it is received. After that the number must be given every time the unit moves: on a sale, delivery, transfer, return or adjustment. A unit without a number, or whose number is not in stock at the branch, cannot be sold. It cannot be sold offline either.
+
+These are refused for a tracked item: a purchase return to the supplier, an issue to a project or work order, use inside a kit or recipe, and a restaurant order. To send a unit back to a supplier, record a stock adjustment that names it.
 
 **What happens when a Goods Receipt is voided.**
-Voiding a Goods Receipt now removes the serial numbers it brought into stock. For each serialised line on the voided receipt, the system deletes the serial records it created — but only while they are still **In-Stock**. A serial that has since been **Issued** (sold/delivered) or **Returned** is left untouched, so voiding a receipt can never wipe out the history of a unit that has already moved on. As with batches, any serial that cannot be cleanly matched is skipped and logged rather than blocking the void.
+Voiding a Goods Receipt removes the serial numbers it brought into stock. If a tracked unit on the receipt has since been sold or moved, the void is refused and the message names it, so the history of a sold unit is never lost.
 
-Serial numbers are assigned to individual units of serialised products. This screen is read-only; serials are created and updated by the purchasing, sales, and transfer flows, and In-Stock serials are removed when their originating receipt is voided.
-
-The screen has two view-mode tabs: **By Location** and **Product History**.
+The screen starts with **Find a unit** (section 8.3) and then has two view-mode tabs: **By Location** and **Product History**.
 
 ### 8.1 Viewing serials by location
 
@@ -4730,9 +5405,37 @@ The screen has two view-mode tabs: **By Location** and **Product History**.
 
 Switch to the **Product History** tab. Pick a product to see all of its serials across all statuses and locations.
 
-### 8.3 Looking up a serial number
+### 8.3 Finding a unit and checking its warranty
 
-There is no separate lookup tab. In the **By Location** tab, once a product is selected, a **Lookup by serial #** panel appears above the table. Type the serial number and click **Lookup**. The system returns the current status and related documents, or shows a "Serial number not found for this product" message if the serial does not exist for that product.
+In **Find a unit**, type or scan the **IMEI / serial number** and click **Search**. You do not need to know the product. The result shows the item, whether it is in stock or sold, where it is, the goods receipt it came on, and each sale of it with the customer, the date and the warranty (**Until** or **Ended** with the date, or **None**). The supplier and cost are shown only to users who may view goods receipts.
+
+If a draft invoice holds the unit, the result shows **On a draft invoice** with a link to the draft. Finish the draft, or take the number off it, before selling the unit elsewhere. **Not in stock** means the unit left without a sale on file, for example through an adjustment.
+
+You can also look inside one product. In the **By Location** tab, once a product is selected, a **Lookup by serial #** panel appears above the table. Type the serial number and click **Lookup**. The system returns the current status and related documents, or shows a "Serial number not found for this product" message if the serial does not exist for that product.
+
+### 8.4 Registering numbers for stock you already have
+
+Use this after switching serial tracking on for an item that has stock. Needs `STOCK.ADJUST`.
+
+1. On **Serial Numbers**, click **Register existing stock**.
+2. If your branch has more than one stock location, choose the **Location** where the units are.
+3. Choose the **Product**. Only items tracked by serial number are listed. The screen shows how many units are in stock there, with and without a number.
+4. Type or scan one number per line and click **Register**.
+
+You cannot register more numbers than there are units without one. Stock quantities and values do not change.
+
+A number that is still on file at another branch is refused, unless that branch has more numbers than units in stock. In that case the number moves to your branch, because its unit has left the other one.
+
+### 8.5 Removing numbers of units no longer here
+
+An item can have **more numbers than units in stock**. This happens when units were sold or moved before their numbers were asked for, or while serial tracking was switched off. The **Register IMEI / Serial Numbers** page then shows a warning, for example **2 more numbers than units in stock here**. Until it is put right, you may not be able to register or sell other units of that item.
+
+1. Switch to the branch, open **Register existing stock** and choose the product.
+2. Check the units on the shelf against the numbers listed in **By Location** (section 8.1).
+3. Under **Remove numbers no longer here**, type or scan the numbers that are not on the shelf.
+4. Enter the **Reason** and click **Remove numbers**.
+
+The stock quantity and value do not change, and the reason is kept in the audit log. A number on a sale or a draft invoice, or on a transfer that has not been received, cannot be removed. If the unit is damaged or lost but still counted in stock, use a stock adjustment instead (section 2.2). If a customer sells the phone back to you later, receive it as usual with the same number.
 
 ---
 
@@ -5118,6 +5821,9 @@ Only at a location set to allow negative stock. Elsewhere, an adjustment, transf
 
 **What is the difference between an adjustment and a stock count?**
 An adjustment corrects a single product's quantity immediately. A stock count covers a whole location (FULL) or a chosen list of products (CYCLE), records the system quantities as a snapshot, lets you enter physical counts across multiple sessions, and only posts variances when you explicitly post the count.
+
+**How do I take out damaged or expired goods?**
+Use **Inventory › Stock Write-offs** (section 7.5). An adjustment no longer accepts them, because a loss needs a second person's approval.
 
 **How do I set many stock levels at once?**
 Use **Data Tools › Bulk Import** with the entity type **Stock on-hand levels** (`STOCK.IMPORT`): download the sheet, type the level you want on hand in **New On-Hand Qty**, and upload it. The system posts the difference from the current level as an adjustment at your active branch. See chapter 02, *Bulk Import*.
@@ -5908,7 +6614,7 @@ Use the **Search** box (code or name) and **Search** to find an account; **Clear
 
 **When it is used.** Typically at month-end by an accountant or finance manager who holds the `GL.POST` permission. Common triggers include: preparing for period close, recording a provision, or correcting a misposting discovered in review.
 
-**How it works.** A manual journal posts directly (there is no draft state). You compose the lines, verify that debits equal credits, and click Post. The system validates the balance, checks that each account is active, enforces the control-account and required-dimension guards (below), and checks that the posting date falls inside an open fiscal period. If everything passes, a batch number (`JB-####`) is assigned, the entry is written to the ledger, and it is immediately immutable. Corrections are made by reversal (see below), never by editing. The journal is then visible in the journal list and feeds the trial balance.
+**How it works.** A manual journal posts directly (there is no draft state), unless your company has an approval policy for manual journals. Then the button reads **Send for approval** and the entry waits for a second person; see *Waiting to Post* below. You compose the lines, verify that debits equal credits, and click Post. The system validates the balance, checks that each account is active, enforces the control-account and required-dimension guards (below), and checks that the posting date falls inside an open fiscal period. If everything passes, a batch number (`JB-####`) is assigned, the entry is written to the ledger, and it is immediately immutable. Corrections are made by reversal (see below), never by editing. The journal is then visible in the journal list and feeds the trial balance.
 
 Whatever you do here is always recorded with source type **MANUAL**. This endpoint cannot post a system source type (SALES, AR_RECEIPT, YEAR_END_CLOSE, etc.); those are produced only by their originating modules. Because the entry is MANUAL, the control-account and per-account required-dimension guards always apply to every line:
 
@@ -5962,6 +6668,26 @@ Click **Search** to apply; **Clear** removes all filters.
 - Missing required dimension (`409 Conflict`) — the target account requires a cost-centre, department, or project dimension and the line did not supply it.
 - Wrong-base-currency line (BR-GL-06) — journal lines post in the company base currency only.
 - Concurrent edit (`409 Conflict`) — another change to the same data landed first; retry the action (see *Concurrency and error handling*).
+
+---
+
+### Waiting to Post — entries that need a second person
+
+**What it is.** A list of supplier payments and manual journals that were entered but are not yet in the accounts, because another person must approve them first.
+
+**When it is used.** Only when your company has an active approval policy for the document type **Supplier Payment** or **Manual Journal** that fits the amount (chapter 11, *Approval Policies*). Without a policy, payments and journals post at once, as before.
+
+**How it works**
+
+1. The person enters the payment or journal as usual and clicks **Send for approval**. Nothing is paid or posted yet.
+2. The approver opens **Approvals › My Inbox**, checks the entry and approves or rejects it.
+3. After approval, someone opens the entry under **Approvals › Waiting to Post** (`/admin/approvals/waiting`) and clicks **Post**. Only now does it reach the accounts.
+
+The list shows **Entry**, **Kind**, **Amount**, **Entered by**, **Entered at** and **Status** (*Waiting for approval*, *Approved, ready to post*, *Posted*, *Rejected*, *Cancelled*). Filter it by **Status** and **Kind**. Only the person who entered an entry can use **Cancel entry**.
+
+> **Note.** Look at this list before you close a month. An approved entry that nobody posted is missing from your figures.
+
+**Other steps that need a different person.** Whoever recorded a supplier payment or a customer receipt cannot reverse it. Whoever prepared a payroll cannot approve it or pay it out, and whoever submitted a purchase order cannot approve it. Ask a colleague.
 
 ---
 
@@ -6487,6 +7213,8 @@ A bill for goods received without a purchase order carries a ratification tag �
 
 **How they work.** Each payment allocates a specified amount against one or more bills, reducing each bill's outstanding balance. If the payment covers the full outstanding amount, the bill moves to PAID; otherwise it becomes PARTIALLY_PAID. The GL posts immediately in the same transaction as the sub-ledger write (DR Accounts Payable / CR the chosen cash/bank account), keeping the control account and the sub-ledger in agreement.
 
+**Payments that need approval.** If your company has an approval policy for supplier payments, the button reads **Send for approval** and the payment waits under **Approvals › Waiting to Post** (see above). This covers single payments and payment runs.
+
 **Single-bill payment:** On the **Accounting > Payments** list (`/admin/ap/payments`), click **Pay Single Bill**. Permission required: `AP.PAYMENT.RUN`.
 
 1. In **Bill**, search by bill number or supplier invoice number and pick the bill (its status, currency and outstanding amount are shown).
@@ -6666,6 +7394,31 @@ The list shows all cash and bank accounts for the company: **Code**, **Name**, *
 
 **To set the default account:** click **Set default** on any non-default row.
 
+#### Card and mobile money takings
+
+Card, mobile money and cheque payments taken at a till do not go into the drawer. The **Card and mobile money takings** box, on this screen and on **Point of Sale › POS Tills**, says which account each of them goes to. Until you set an account, these payments are booked as **Cash**, so the Cash balance shows more than the drawer holds. A yellow note reminds you while card or mobile money has no company-wide account. Sales are never stopped because of it.
+
+**To set an account (requires `CASH.ACCOUNT.MANAGE`):**
+
+1. Create the account first if you do not have it, with **New Account**: for example a **BANK** account called *M-Pesa till*, linked to its own GL asset account.
+2. Click **Set account**.
+3. Choose the **Payment type** (Card, Mobile money or Cheque) and the **Account**.
+4. Leave **Branch** on **Whole company**, or pick a branch, and then a till, that uses a different account.
+5. Click **Save**.
+
+The narrowest setting wins: a till's own account, then its branch's, then the whole company's. To change an account, set the same choice again. To take one away, click **Remove**; those payments then follow the wider setting, or go to Cash if there is none.
+
+- It applies to sales at the counter, on phone tills and in the restaurant, to offline sales when they are sent, and to debt payments taken at the till.
+- It applies from the next payment. Past sales stay where they were booked, and reversing a sale takes the money back out of the account it went into.
+- Items returned at the till are refunded from the drawer, so the refund reduces Cash even when the sale was paid by card.
+- Cash cannot be given another account, and the account cash sales already go to cannot be chosen here.
+- The account must be in the company's own currency.
+- An account used here cannot be deactivated. Choose another account, or remove the setting, first.
+- Invoices paid in the back office are not affected.
+- **Cheques:** most shops should leave these unset, so that a cheque stays with the drawer until it is banked with a cash transfer.
+
+**Moving past takings.** Money booked as Cash before you set this up stays there. Add up the past card and mobile money takings, take away anything you have already moved to the bank with a cash transfer, and record the rest as one **Cash Transfer** from the cash account to the right account. Use a cash transfer, not a manual journal, so that the cash book and the ledger stay equal. Ask your accountant to check the figure first.
+
 ---
 
 ### Cash Transfers
@@ -6713,6 +7466,23 @@ Navigate to **Accounting > Cash / Bank Entry** (`/admin/cash/entries/record`); t
 The entry's currency is the account's currency — there is no currency field on this screen.
 
 **Entries already recorded.** Once an account is selected, users with `CASH.VIEW` see **Entries on <account>** beneath the form: **No.**, **Date**, **Direction** (Paid out / Received), **Account**, **Memo** and **Amount**, with a **Refresh** button. The full history is on the **Cash Statement**.
+
+---
+
+### Bank Deposits
+
+**What it is.** A record that cash from the tills was taken to the bank, with the slip number and the shifts it came from. It lets you see that every closed shift was banked.
+
+Navigate to **Accounting › Bank Deposits** (`/admin/cash/deposits`). Recording needs `CASH.DEPOSIT.RECORD` (Accountant, Branch Manager, Finance Director).
+
+1. Click **New deposit**. **Closed shifts not banked yet** lists the shifts whose cash is still waiting.
+2. Tick **Include** for each shift you are banking. The **Amount** is filled in for you; change it to the amount on the bank slip if it is different.
+3. Enter the **Date** and the **Slip number**. Choose where the **Cash** was taken from and the **Bank account**. Add a **Note** if you wish.
+4. Click **Save deposit**.
+
+The deposit gets a number such as `BDP-0001` and moves the money from the cash account to the bank account. The same slip number cannot be used twice for one bank account. Look at the list of shifts not banked every day; an old shift there is a question to ask.
+
+Cash moved from a till to the safe during a shift (a **Safe drop**, chapter 03) is also a move between two of your cash accounts, not an expense.
 
 ---
 
@@ -6837,6 +7607,8 @@ Click **Refresh** to reload.
 1. Once the count is COUNTED, click **Reconcile**.
 2. The count moves to **RECONCILED** and locks. If there is an over or short, the variance is posted to the GL and a **View GL Entry** link appears; a zero-variance count simply locks with no posting.
 
+> **Shifts first.** If closed shifts of the tills on this account are not reconciled yet, the count is refused: *… Reconcile the shifts first, then this cash count.* Reconcile them under **Point of Sale › POS Sessions**, so that the same difference is not posted twice.
+
 > The denomination ladder is fixed to the standard TZS notes and coins in this release — a configurable per-currency ladder is a planned follow-up.
 
 ---
@@ -6930,6 +7702,8 @@ The list shows all VAT returns for the company with **Return No.**, **Period**, 
 1. Click **New VAT Return**. The **New VAT Return — Select Period** form opens.
 2. Select the **Year** and **Month**.
 3. Submit. The system creates a DRAFT return for the period and performs an initial computation. The opening credit (if any) is carried forward from the most recent FILED prior-period return.
+
+Returns go month by month. If an earlier month after your first return has no return, you must open that one first, even if nothing was sold.
 
 **VAT return detail:** click a return row to open its detail. The detail screen shows:
 
@@ -7634,6 +8408,7 @@ This chapter describes the financial statements, the GL account-ledger drill-dow
 | Restaurant Dashboard and Restaurant Reports | Point of Sale | Chapter 03, sections 10.3–10.4 |
 | Goods Received Register, Purchases by Supplier, Open Purchase Orders, Purchase Price Variance | Purchasing | Chapter 04, section 10 |
 | Stock Valuation, Reorder Report, Stock Ageing, Stock Report (Current Balances), Stock Report (Opening & Closing), Product List, Stock Value | Inventory | Chapter 05, section 9 |
+| Stock and Sales by Variant | Inventory | This chapter, *Stock and Sales by Variant* |
 | Item Inquiry (counter lookup) | Inventory | Chapter 05, section 2.6 |
 | Fixed Asset Register, FA Reconciliation | Finance / Fixed Assets | Chapter 06, section 9 |
 | Project P&L, WIP Report | Projects | Chapter 07, sections 8–9 |
@@ -7924,13 +8699,23 @@ The dashboard is a composite view of key performance indicators drawn from Finan
 
 Root users see everything. A custom role sees exactly the panels whose permission it has been granted (see the panel list below).
 
+**If you work in some branches only.** The table is for a role granted for the whole company. If your role is granted for one or more branches, the dashboard shows only what belongs to your branches:
+
+- **Sales, including VAT**, with the number of invoices;
+- **Stock value (at cost)**, and how many items have no cost and are not counted;
+- **Stock at selling price**, and how many items have no selling price and are not counted (*Not priced* when none has a price).
+
+You need the matching permission for each figure. A note explains the rest: *These are the figures of the branches you work in. Finance, cash, working capital and profit cover the whole company, so they are not shown to you. If you need them, ask your administrator for access to the whole company.*
+
+**To see the company-wide figures**, an administrator opens **Administration › Users**, clicks **Assignments** for the person, and under **Grant Role** grants the role with **Branch** left on **— All branches (company-wide) —**. The person then opens the dashboard again.
+
 ---
 
 ### Filters at the top of the page
 
 - **Company** — a selector appears only if your organisation has more than one company; switching company reloads its branches, resets **Branch** to "All branches", and re-fetches the dashboard. With a single company it is selected automatically and no selector is shown.
 - **Branch** — **All branches** (the default) or one branch, shown as `code — name`. The dashboard re-fetches as soon as you change it. Only the **CRM** panel and the **Sales by Branch** panel are narrowed by this filter. The Finance, Cash Position, Working Capital, Inventory, and Revenue and net profit panels are anchored to the GL at company level and always show company-wide figures — each of those panels carries a **Group-wide** tag, and while a branch is selected a short note under its heading reminds you: *Group-wide — not affected by the branch filter above.* The two panels that *do* follow the filter show a **This branch** tag instead.
-- **The list offers only the branches you are assigned to** (in **Administration › Users**, branch assignments); root users see every branch of the company. If an assignment is removed while you have the page open and you then pick that branch, a yellow banner at the top explains: *You are not assigned to that branch. Choose a branch you work in, or clear the branch filter to see the whole company.* Choose one of your branches, or **All branches**.
+- **The list offers only the branches you are assigned to** (in **Administration › Users**, branch assignments); root users see every branch of the company. If an assignment is removed while you have the page open and you then pick that branch, a yellow banner at the top explains: *You are not assigned to that branch. Choose a branch you work in, or clear the branch filter to see the whole company.* Choose one of your branches, or **All branches**. For a person limited to some branches, **All branches** means all of their own branches.
 - **From / To dates** — the reporting date range. **From** defaults to the first day of the current month and **To** defaults to today. Changing a date does **not** refresh on its own: click the circular **Refresh dashboard** button (the arrow-clockwise icon beside the To date) to re-fetch all panels.
 
 **The scope line.** Once the data loads, a row of three grey tags appears under the filters, showing what the server actually filtered to: the **company name**, **Branch: …** (the branch name, or *All branches*), and the **period** (for example `2026-10-01 – 2026-10-02`). Read these tags rather than the pickers when you want to be sure what a figure covers. If they ever read *Branch: Unknown branch*, the branch you chose does not belong to this company, and the branch-filtered panels will be empty — choose the branch again.
@@ -8056,6 +8841,34 @@ The file is named `dashboard_<from>_<to>.<ext>` (for example `dashboard_2026-06-
 Amounts are in base currency unless the line names another currency in brackets.
 
 If the export is refused or fails, a short message appears beside the button: *You don't have permission to export the dashboard.*, *The dashboard could not be exported with these filters. Check the dates and try again.*, or *Could not export the dashboard. Please try again.*
+
+---
+
+## Stock and Sales by Variant
+
+**What it is.** For items sold in several colours or sizes (see *Items in several colours or sizes* in the Master Data chapter), this report shows each group with its total, and how that total splits between the variants. For example: *Phone X: 20 in stock, 12 Black and 8 Blue*.
+
+Navigate to **Inventory › Stock and Sales by Variant** (`/admin/reports/variants`).
+
+1. Choose the sales dates. They start at the first day of this month up to today.
+2. Optionally choose a **Branch**, type part of a **Group name**, or pick one value, such as *64GB* or *Black*, to see only the variants that have it.
+3. Click **Run report**.
+
+| Column | What it means |
+|---|---|
+| **On hand** | Stock right now, whatever dates you chose. Goods on the way between branches are included. |
+| **Qty sold** | Quantity sold in the period, less items returned at the till in the period. |
+| **Sales amount** | The value of those sales including VAT, less till returns. |
+
+**Good to know**
+
+- The sales figures follow the same rules as the Sales Report, so the two agree for the same dates and branch.
+- Quantities are in each item's base unit: a pack of 12 counts as 12. If the variants of a group are kept in different units, the group shows a dash instead of a quantity total.
+- When you filter by a value, each group's total covers only the variants shown.
+- An archived variant is listed only while it still has stock, or sales in the period.
+- Products that are not in a variant group are not in this report.
+
+**Who can see it.** On hand needs `STOCK.VIEW`; the sales columns need `SALES.INVOICE.VIEW`. With only one of them the report opens without the other columns. **Print / PDF**, **Export Excel** and **Export CSV** also need `REPORT.EXPORT`.
 
 ---
 
@@ -8591,7 +9404,7 @@ APPROVED, REJECTED, and SUPERSEDED are terminal — no further edits or lifecycl
 
 **Opening the budget detail:**
 
-Click the **Open** action on the budget row to open its detail (`/admin/budgets/uid/:uid`). The detail shows the budget header and all versions, listed newest first. Each version row shows its version number ("V1", "V2", etc.), label, status badge, and line count.
+Click the **Open** action on the budget row to open its detail (`/admin/budgets/uid/:uid`). The detail shows the budget header and all versions, listed newest first. Each version row shows its version number ("V1", "V2", etc.), label, status badge, and line count, and the date and **name** of the person who submitted, approved or rejected it (*unknown user* if the name cannot be found).
 
 **Creating a new version (Re-plan):**
 
@@ -8857,6 +9670,8 @@ The policy list can be narrowed with the **Document type filter** (click **Filte
 6. Click **Create Policy**.
 
 Policy changes only affect future submissions. In-flight PENDING requests continue under the policy that existed when they were created.
+
+**Which document types have an effect.** A policy works for **Purchase Order**, **Sales Order** (together with the threshold in Sales Settings), **Supplier Payment** (single payments and payment runs) and **Manual Journal**. After a payment or journal is approved, someone must still post it under **Approvals › Waiting to Post**; see *Waiting to Post* in the Finance chapter. Make sure at least one person other than the one who enters them holds the approver role, or nothing can be approved.
 
 **Deactivating a policy:** open the policy detail (`/admin/approvals/policies/uid/:uid`), click **Deactivate**. Status moves to INACTIVE. Inactive policies are not matched on new submissions.
 

@@ -1187,7 +1187,7 @@ class _TenderBreakdown extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = subtotals
-        .map((s) => '${s.tenderType.label} ${formatAmount(s.amount)}')
+        .map((s) => '${s.tenderType.labelIn(context.l10n)} ${formatAmount(s.amount)}')
         .join('   ·   ');
     return Padding(
       padding: const EdgeInsets.only(top: 4, left: 12),
@@ -1226,8 +1226,8 @@ class _PayoutBreakdown extends StatelessWidget {
                 children: [
                   Text(
                       s.count == 0
-                          ? s.payoutType.label
-                          : '${s.payoutType.label} (${s.count})',
+                          ? s.payoutType.labelIn(context.l10n)
+                          : '${s.payoutType.labelIn(context.l10n)} (${s.count})',
                       style: const TextStyle(
                           fontSize: 12, color: AppColors.ink3)),
                   const SizedBox(width: 8),
