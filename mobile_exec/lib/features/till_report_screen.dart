@@ -174,8 +174,7 @@ class _ReadPanel extends StatelessWidget {
                     for (var i = 0; i < read.tenders.length; i++) ...[
                       if (i > 0) const Divider(height: 14),
                       FigureRow(
-                        label: '${read.tenders[i].label} '
-                            '(${read.tenders[i].count})',
+                        label: read.tenders[i].label,
                         value: tzs(read.tenders[i].amount),
                       ),
                     ],
@@ -219,7 +218,7 @@ class _ReadPanel extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             OutlinedButton.icon(
-              onPressed: () => showShareSheet(context, _readDoc(read)),
+              onPressed: () => showShareSheet(context, xReadDoc(read)),
               icon: const Icon(Icons.ios_share_rounded, size: 19),
               label: const Text('Export and share'),
             ),
@@ -391,19 +390,18 @@ class _SessionCard extends StatelessWidget {
 
 /// An X read as a document — the figures a manager is asked to account for,
 /// in the order they are counted at the drawer.
-ExportDoc _readDoc(TillRead read) => ExportDoc(
+ExportDoc xReadDoc(TillRead read) => ExportDoc(
       title: 'X read - ${read.tillName}',
       subtitle: 'Cashier ${read.cashierName}',
       meta: [
         'Opened ${read.openedAt}',
         'A read only - the till stays open.',
       ],
-      columns: const ['Tender', 'Transactions', 'Amount'],
+      columns: const ['Tender', 'Amount'],
       rows: [
         for (final t in read.tenders)
           [
             Cell.text(t.label),
-            Cell.number(t.count.toDouble()),
             Cell.money(t.amount),
           ],
       ],

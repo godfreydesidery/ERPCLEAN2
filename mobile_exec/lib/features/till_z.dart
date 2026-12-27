@@ -123,8 +123,7 @@ class ZReadView extends StatelessWidget {
                 for (var i = 0; i < read.tenders.length; i++) ...[
                   if (i > 0) const Divider(height: 14),
                   FigureRow(
-                    label: '${read.tenders[i].label} '
-                        '(${read.tenders[i].count})',
+                    label: read.tenders[i].label,
                     value: tzs(read.tenders[i].amount),
                   ),
                 ],
@@ -247,12 +246,11 @@ ExportDoc zReadDoc(ZRead z) {
       'Closed ${when(z.closedAt)}',
       'Reconciled ${when(z.reconciledAt)}',
     ],
-    columns: const ['Tender', 'Transactions', 'Amount'],
+    columns: const ['Tender', 'Amount'],
     rows: [
       for (final t in read.tenders)
         [
           Cell.text(t.label),
-          Cell.number(t.count.toDouble()),
           Cell.money(t.amount),
         ],
     ],
