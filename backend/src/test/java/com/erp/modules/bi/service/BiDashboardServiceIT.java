@@ -74,7 +74,6 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -718,7 +717,7 @@ class BiDashboardServiceIT extends PostgresIntegrationTest {
     /** 10 at 400 in branch A, 5 at 400 in a second branch. */
     private Branch twoBranchesWithStock() {
         Branch other = branches.save(new Branch(companyA, "BIITA2", "BI IT Second"));
-        for (Branch b : List.of(branchA, other)) {
+        for (Branch b : java.util.List.of(branchA, other)) {
             RequestContext.set(new RequestContext.Principal(
                     rootAId, "bi_root_a", true, companyA.getId(), b.getId(), null));
             stockService.openingBalance(new com.erp.modules.stock.domain.dto.OpeningBalanceRequest(
