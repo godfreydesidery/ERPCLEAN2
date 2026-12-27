@@ -337,6 +337,7 @@ class _EditFormState extends State<_EditForm> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: Text(deactivate ? 'Deactivate' : 'Reactivate'),
           ),

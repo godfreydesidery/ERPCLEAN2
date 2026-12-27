@@ -1218,7 +1218,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
         actions: [
           FilledButton.icon(
             onPressed: _locked ? null : _scan,
-            style: _inline,
+            style: hqInlineButton,
             icon: const Icon(Icons.qr_code_scanner_rounded),
             label: const Text('Scan'),
           ),
@@ -1329,7 +1329,7 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
           children: [
             FilledButton(
               onPressed: _busy ? null : _retry,
-              style: _inline,
+              style: hqInlineButton,
               child: const Text('Try again'),
             ),
             const SizedBox(width: 10),
@@ -1697,9 +1697,6 @@ class QuickSaleChargeBar extends StatelessWidget {
 
 /// The theme's buttons are full width (`Size.fromHeight`); these fit a Row
 /// or a dialog's action bar.
-final ButtonStyle _inline = FilledButton.styleFrom(
-  minimumSize: const Size(88, 44),
-);
 final ButtonStyle _inlineText = TextButton.styleFrom(
   minimumSize: const Size(64, 44),
 );
@@ -1836,7 +1833,7 @@ class _LineSheetState extends State<_LineSheet> {
                   const Spacer(),
                   FilledButton(
                     onPressed: _save,
-                    style: _inline,
+                    style: hqInlineButton,
                     child: const Text('Save'),
                   ),
                 ],
@@ -2247,7 +2244,7 @@ class _ApprovalDialogState extends State<_ApprovalDialog> {
         ),
         FilledButton(
           onPressed: _busy ? null : _ok,
-          style: _inline,
+          style: hqInlineButton,
           child: const Text('Approve'),
         ),
       ],

@@ -92,6 +92,7 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Close till'),
           ),

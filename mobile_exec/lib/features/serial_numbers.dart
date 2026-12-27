@@ -145,6 +145,7 @@ class _SerialNumbersDialogState extends State<SerialNumbersDialog> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => _text.text.trim().isEmpty
                 ? Navigator.of(context).pop(_numbers)
                 : _add(_text.text),

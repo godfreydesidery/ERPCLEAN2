@@ -68,6 +68,7 @@ class _LockScreenState extends State<LockScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Sign out'),
           ),

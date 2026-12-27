@@ -146,6 +146,7 @@ class _SignInScreenState extends State<SignInScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(controller.text),
             child: const Text('Save'),
           ),
