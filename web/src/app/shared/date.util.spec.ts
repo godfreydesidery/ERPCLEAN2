@@ -64,3 +64,9 @@ describe('date.util (owner ruling 2026-10-10: UTC at rest, business zone on scre
     expect(pipe.transform('2026-10-10T03:21:19Z', 'datetime')).toBe('10-Oct-2026 06:21');
   });
 });
+
+describe('formatDateTime — a time already in business hours (W18)', () => {
+  it('only re-writes it, without moving the hour', () => {
+    expect(formatDateTime('2026-10-30 18:42')).toBe('30-Oct-2026 18:42');
+  });
+});

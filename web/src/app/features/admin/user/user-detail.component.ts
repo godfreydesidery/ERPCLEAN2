@@ -21,6 +21,7 @@ import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { SessionStore } from '../../../core/auth/session.store';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 type IdleLoadState = 'idle' | 'loading' | 'error';
 
@@ -36,7 +37,7 @@ type IdleLoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-user-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './user-detail.component.html',
   styleUrl: './user-detail.component.scss',
 })

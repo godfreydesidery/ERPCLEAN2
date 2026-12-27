@@ -47,24 +47,24 @@
               <dt class="col-sm-3 text-muted fw-normal">Currency</dt>
               <dd class="col-sm-9 mb-0">{{ q.currency }}</dd>
               <dt class="col-sm-3 text-muted fw-normal">Quote Date</dt>
-              <dd class="col-sm-9 mb-0">{{ q.quoteDate }}</dd>
+              <dd class="col-sm-9 mb-0">{{ q.quoteDate | appDate }}</dd>
               <dt class="col-sm-3 text-muted fw-normal">Valid Until</dt>
-              <dd class="col-sm-9 mb-0">{{ q.validUntil }}</dd>
+              <dd class="col-sm-9 mb-0">{{ q.validUntil | appDate }}</dd>
               @if (q.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
                 <dd class="col-sm-9 mb-0">{{ q.notes }}</dd>
               }
               @if (q.sentAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Sent</dt>
-                <dd class="col-sm-9 mb-0">{{ q.sentAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0">{{ q.sentAt | appDate:'datetime' }}</dd>
               }
               @if (q.acceptedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Accepted</dt>
-                <dd class="col-sm-9 mb-0">{{ q.acceptedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0">{{ q.acceptedAt | appDate:'datetime' }}</dd>
               }
               @if (q.rejectedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Rejected</dt>
-                <dd class="col-sm-9 mb-0 text-danger">{{ q.rejectedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0 text-danger">{{ q.rejectedAt | appDate:'datetime' }}</dd>
               }
               @if (q.convertedOrderUid) {
                 <dt class="col-sm-3 text-muted fw-normal">Sales Order</dt>

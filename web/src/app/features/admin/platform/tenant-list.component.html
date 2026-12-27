@@ -520,7 +520,7 @@
                             data-testid="tenant-stage">{{ stageLabel(t.subscriptionStage) }}</span>
                     </td>
                   }
-                  <td>{{ t.createdAt | date: 'mediumDate' }}</td>
+                  <td>{{ t.createdAt | appDate }}</td>
                   <td>{{ t.companyCount }}</td>
                   <td>{{ t.userCount }}</td>
                   <td class="text-nowrap" data-testid="tenant-brand">

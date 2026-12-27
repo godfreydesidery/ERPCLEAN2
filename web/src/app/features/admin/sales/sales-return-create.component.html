@@ -46,9 +46,9 @@
           <dt class="col-sm-4 text-muted fw-normal">Delivery #</dt>
           <dd class="col-sm-8 mb-0 mono">{{ d.deliveryNumber ?? 'DRAFT' }}</dd>
           <dt class="col-sm-4 text-muted fw-normal">Status</dt>
-          <dd class="col-sm-8 mb-0">{{ d.status }}</dd>
+          <dd class="col-sm-8 mb-0">{{ d.status | enumLabel }}</dd>
           <dt class="col-sm-4 text-muted fw-normal">Delivery Date</dt>
-          <dd class="col-sm-8 mb-0">{{ d.deliveryDate }}</dd>
+          <dd class="col-sm-8 mb-0">{{ d.deliveryDate | appDate }}</dd>
           <dt class="col-sm-4 text-muted fw-normal">Sales Order</dt>
           <dd class="col-sm-8 mb-0">
             <a [routerLink]="['/admin/sales-orders/uid', d.salesOrderUid]" class="small">

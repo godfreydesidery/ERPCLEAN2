@@ -16,6 +16,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +29,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-sales-return-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './sales-return-list.component.html',
   styleUrl: './sales-return-list.component.scss',
 })

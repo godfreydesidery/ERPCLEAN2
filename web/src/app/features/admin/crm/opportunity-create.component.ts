@@ -140,7 +140,7 @@ export class OpportunityCreateComponent {
     const currency = this.fCurrency().trim();
 
     if (!title) { this.formError.set('Title is required.'); return; }
-    if (!customerUid) { this.formError.set('Customer UID is required.'); return; }
+    if (!customerUid) { this.formError.set('Choose the customer.'); return; }
     if (!stageUid) { this.formError.set('Pipeline stage is required.'); return; }
     if (!currency) { this.formError.set('Currency is required.'); return; }
 

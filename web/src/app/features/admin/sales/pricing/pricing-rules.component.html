@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -428,8 +428,8 @@
                         <td class="small">{{ productLabel(cp.productId) }}</td>
                         <td class="num mono">{{ +cp.unitPriceAmount | number:'1.2-2' }}</td>
                         <td class="small">{{ cp.currency }}</td>
-                        <td class="small text-muted">{{ cp.effectiveFrom ?? '—' }}</td>
-                        <td class="small text-muted">{{ cp.effectiveTo ?? '—' }}</td>
+                        <td class="small text-muted">{{ (cp.effectiveFrom | appDate) || '—' }}</td>
+                        <td class="small text-muted">{{ (cp.effectiveTo | appDate) || '—' }}</td>
                         <td>
                           <span class="status-tag"
                                 [class.status-tag--ok]="cp.status === 'ACTIVE'"

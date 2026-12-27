@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -421,7 +421,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty"><i class="bi bi-boxes"></i> No stock records found.</div>
+          <app-empty-list icon="bi-boxes" [filtered]="!!searchQ().trim()" (cleared)="searchQ.set(''); load(0)">
+            No stock records found.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -711,8 +713,8 @@
                                       <tbody>
                                         @for (m of movementRows(); track m.uid) {
                                           <tr>
-                                            <td class="small text-muted">{{ m.occurredAt | date:'dd/MM/yyyy HH:mm' }}</td>
-                                            <td class="mono small">{{ m.movementType }}</td>
+                                            <td class="small text-muted">{{ m.occurredAt | appDate:'datetime' }}</td>
+                                            <td class="mono small">{{ m.movementType | enumLabel }}</td>
                                             <td>
                                               <span class="status-tag"
                                                     [class.status-tag--ok]="m.direction === 'IN'"
@@ -723,7 +725,7 @@
                                             <td class="num">{{ m.quantity }}</td>
                                             <td class="small">{{ (m.reasonCode | enumLabel) || '—' }}</td>
                                             <td class="small text-muted">{{ m.note ?? '—' }}</td>
-                                            <td class="mono small text-muted">{{ m.sourceDocumentType ?? '—' }}</td>
+                                            <td class="mono small text-muted">{{ m.sourceDocumentType ? (m.sourceDocumentType | enumLabel) : '—' }}</td>
                                           </tr>
                                         }
                                       </tbody>

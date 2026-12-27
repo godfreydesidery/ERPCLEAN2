@@ -24,7 +24,7 @@
     @case ('error') {
       <div class="erp-empty" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </div>
     }
     @default {
@@ -112,8 +112,8 @@
               <select id="countType" name="countType" class="form-select"
                       [ngModel]="fCountType()"
                       (ngModelChange)="fCountType.set($event)">
-                <option value="FULL">FULL</option>
-                <option value="CYCLE">CYCLE</option>
+                <option value="FULL">Full count</option>
+                <option value="CYCLE">Part count</option>
               </select>
               <span class="hint">FULL = entire location. CYCLE = selected products.</span>
             </div>

@@ -194,7 +194,7 @@
               @if (convertResult(); as result) {
                 <div class="alert alert-success d-flex align-items-center gap-2">
                   <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                  Converted to {{ result.convertedDocumentKind }}
+                  Converted to {{ result.convertedDocumentKind | enumLabel }}
                   @if (result.convertedDocumentNumber) {
                     <strong>{{ result.convertedDocumentNumber }}</strong>
                   }
@@ -244,7 +244,7 @@
         @if (o.convertedDocumentUid) {
           <div class="alert alert-info mb-4">
             <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>
-            Converted to {{ o.convertedDocumentKind }}:
+            Converted to {{ o.convertedDocumentKind | enumLabel }}:
             @if (o.convertedDocumentKind === 'QUOTATION') {
               <a [routerLink]="['/admin/quotations/uid', o.convertedDocumentUid]">View Quotation</a>
             } @else {
@@ -326,12 +326,12 @@
             <dt class="col-sm-3">Est. Value</dt>
             <dd class="col-sm-9">{{ o.currency }} {{ +o.estimatedValueAmount | number:'1.2-2' }}</dd>
             <dt class="col-sm-3">Win Probability</dt><dd class="col-sm-9">{{ +o.winProbability | number:'1.0-0' }}%</dd>
-            <dt class="col-sm-3">Expected Close</dt><dd class="col-sm-9">{{ o.expectedCloseDate ?? '—' }}</dd>
+            <dt class="col-sm-3">Expected Close</dt><dd class="col-sm-9">{{ (o.expectedCloseDate | appDate) || '—' }}</dd>
             @if (o.wonAt) {
-              <dt class="col-sm-3">Won At</dt><dd class="col-sm-9">{{ o.wonAt | slice:0:10 }}</dd>
+              <dt class="col-sm-3">Won At</dt><dd class="col-sm-9">{{ o.wonAt | appDate }}</dd>
             }
             @if (o.lostAt) {
-              <dt class="col-sm-3">Lost At</dt><dd class="col-sm-9">{{ o.lostAt | slice:0:10 }}</dd>
+              <dt class="col-sm-3">Lost At</dt><dd class="col-sm-9">{{ o.lostAt | appDate }}</dd>
             }
           </dl>
         }
@@ -498,8 +498,8 @@
 
         <!-- Metadata -->
         <p class="small text-muted mb-0">
-          Created: {{ o.createdAt | slice:0:10 }}
-          @if (o.updatedAt) { · Updated: {{ o.updatedAt | slice:0:10 }} }
+          Created: {{ o.createdAt | appDate }}
+          @if (o.updatedAt) { · Updated: {{ o.updatedAt | appDate }} }
           @if (o.sourceLeadUid) {
             · <a [routerLink]="['/admin/crm/leads/uid', o.sourceLeadUid]" class="small">Source lead</a>
           }

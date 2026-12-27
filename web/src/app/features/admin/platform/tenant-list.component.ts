@@ -1,5 +1,4 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -10,6 +9,7 @@ import { SubscriptionService } from './subscription.service';
 import { PlanCode, PlanDefinition, stageLabel, stageTagClass } from './subscription.model';
 import { BrandThemeService } from '../../../core/theme/brand-theme.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type ConfirmAction = 'suspend' | 'resume';
 
@@ -20,7 +20,7 @@ type ConfirmAction = 'suspend' | 'resume';
  */
 @Component({
   selector: 'app-tenant-list',
-  imports: [ModalComponent, FormsModule, DatePipe, RouterLink],
+  imports: [AppDatePipe, ModalComponent, FormsModule, RouterLink],
   templateUrl: './tenant-list.component.html',
   styleUrl: './tenant-list.component.scss',
 })

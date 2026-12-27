@@ -129,7 +129,7 @@
                   @for (m of companyMemberships(); track m.uid) {
                     <tr>
                       <td>{{ m.companyName }}</td>
-                      <td class="small text-muted">{{ m.assignedAt }}</td>
+                      <td class="small text-muted">{{ m.assignedAt | appDate:'datetime' }}</td>
                       @if (canManageCompanies()) {
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-danger"
@@ -254,7 +254,7 @@
                           <span class="text-muted small">—</span>
                         }
                       </td>
-                      <td class="small text-muted">{{ a.assignedAt }}</td>
+                      <td class="small text-muted">{{ a.assignedAt | appDate:'datetime' }}</td>
                       <td>
                         <div class="d-flex gap-1">
                           @if (!a.isDefault) {
@@ -425,7 +425,7 @@
                           <span class="fst-italic">All branches</span>
                         }
                       </td>
-                      <td class="small text-muted">{{ g.grantedAt }}</td>
+                      <td class="small text-muted">{{ g.grantedAt | appDate:'datetime' }}</td>
                       <td>
                         <button type="button" class="btn btn-sm btn-outline-danger"
                                 [disabled]="roleRowBusyUid() !== null"

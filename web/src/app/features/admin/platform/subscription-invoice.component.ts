@@ -1,6 +1,8 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, input, output } from '@angular/core';
 import { SubscriptionInvoice, stageTagClass } from './subscription.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /**
  * One subscription invoice (ADR-0075): seller and buyer TIN/VRN, lines, subtotal, VAT, total.
@@ -9,14 +11,14 @@ import { SubscriptionInvoice, stageTagClass } from './subscription.model';
  */
 @Component({
   selector: 'app-subscription-invoice',
-  imports: [DatePipe, DecimalPipe],
+  imports: [EnumLabelPipe, AppDatePipe, DecimalPipe],
   template: `
     @let inv = invoice();
     <article class="erp-card sub-invoice" [attr.aria-labelledby]="'inv-title-' + inv.uid" data-testid="invoice-detail">
       <div class="erp-card__head d-flex justify-content-between align-items-center flex-wrap gap-2">
         <h3 class="h6 mb-0" [id]="'inv-title-' + inv.uid">
           Invoice {{ inv.invoiceNo }}
-          <span class="status-tag ms-2" [class]="'status-tag ' + statusClass(inv.status)">{{ inv.status }}</span>
+          <span class="status-tag ms-2" [class]="'status-tag ' + statusClass(inv.status)">{{ inv.status | enumLabel }}</span>
         </h3>
         <span class="d-print-none">
           <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="print()">Print</button>
@@ -45,11 +47,11 @@ import { SubscriptionInvoice, stageTagClass } from './subscription.model';
         <dl class="row mb-3">
           <dt class="col-sm-3">Plan</dt><dd class="col-sm-9">{{ inv.planName }}</dd>
           <dt class="col-sm-3">Period</dt>
-          <dd class="col-sm-9">{{ inv.periodStart | date: 'mediumDate' }} to {{ inv.periodEnd | date: 'mediumDate' }}</dd>
-          <dt class="col-sm-3">Issued</dt><dd class="col-sm-9">{{ inv.issuedOn | date: 'mediumDate' }}</dd>
-          <dt class="col-sm-3">Due</dt><dd class="col-sm-9">{{ inv.dueOn | date: 'mediumDate' }}</dd>
+          <dd class="col-sm-9">{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</dd>
+          <dt class="col-sm-3">Issued</dt><dd class="col-sm-9">{{ inv.issuedOn | appDate }}</dd>
+          <dt class="col-sm-3">Due</dt><dd class="col-sm-9">{{ inv.dueOn | appDate }}</dd>
           @if (inv.paidOn) {
-            <dt class="col-sm-3">Paid on</dt><dd class="col-sm-9">{{ inv.paidOn | date: 'mediumDate' }}</dd>
+            <dt class="col-sm-3">Paid on</dt><dd class="col-sm-9">{{ inv.paidOn | appDate }}</dd>
           }
           @if (inv.voidReason) {
             <dt class="col-sm-3">Void reason</dt><dd class="col-sm-9">{{ inv.voidReason }}</dd>

@@ -14,6 +14,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 /**
  * Minimal grant-role screen for v1: a form to assign a role to a user (by uid) for a given
@@ -22,7 +23,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
  */
 @Component({
   selector: 'app-grant-role',
-  imports: [FormsModule, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './grant-role.component.html',
   styleUrl: './grant-role.component.scss',
 })

@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -183,7 +183,7 @@
                     <td class="mono">{{ row.leadNumber }}</td>
                     <td>{{ row.displayName }}</td>
                     <td class="small text-muted">{{ row.companyName ?? '—' }}</td>
-                    <td class="small">{{ row.leadSource }}</td>
+                    <td class="small">{{ row.leadSource | enumLabel }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--warn]="row.leadStatus === 'NEW'"

@@ -142,7 +142,7 @@
               <div class="col-sm-6">
                 <p class="small text-muted mb-0">
                   <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-                  The user must be <strong>ACTIVE</strong> and belong to this company (BR-PARTY-10).
+                  The user must be active and belong to this company.
                 </p>
               </div>
             </div>
@@ -246,10 +246,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-person-badge" aria-hidden="true"></i>
+          <app-empty-list icon="bi-person-badge" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No agents yet. Add one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

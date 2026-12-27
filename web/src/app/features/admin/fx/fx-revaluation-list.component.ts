@@ -19,6 +19,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { formatDate } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * FX revaluation run list + preview/post/reverse screen (ADR-0036 T5).
  *
@@ -31,7 +33,7 @@ import { formatMoney } from '../../../shared/money.util';
  */
 @Component({
   selector: 'app-fx-revaluation-list',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './fx-revaluation-list.component.html',
   styleUrl: './fx-revaluation-list.component.scss',
 })
@@ -296,7 +298,7 @@ export class FxRevaluationListComponent {
 
   periodLabel(uid: string): string {
     const p = this.fiscalPeriods().find((fp) => fp.uid === uid);
-    return p ? `Period ${p.periodNo} (${p.startDate} – ${p.endDate})` : uid;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})` : uid;
   }
 
   private messageFrom(err: unknown, fallback: string): string {

@@ -9,6 +9,7 @@ import { ActivityService } from './activity.service';
 import { ActivityDto, ActivityType, CreateActivityRequest } from './activity.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 10;
 
 /**
@@ -19,7 +20,7 @@ const DEFAULT_SIZE = 10;
  */
 @Component({
   selector: 'app-activity-panel',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './activity-panel.component.html',
   styleUrl: './activity-panel.component.scss',
 })

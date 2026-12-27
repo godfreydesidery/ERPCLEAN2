@@ -17,7 +17,7 @@
     @case ('error') {
       <div class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </div>
     }
     @default {
@@ -77,10 +77,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-clipboard-check" aria-hidden="true"></i>
+          <app-empty-list icon="bi-clipboard-check" [filtered]="!!filterStatus()" (cleared)="filterStatus.set(''); applyFilter()">
             No approval requests found.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -132,7 +131,7 @@
                         <span class="status-tag__dot" aria-hidden="true"></span>{{ r.status | enumLabel }}
                       </span>
                     </td>
-                    <td>{{ r.submittedAt | slice:0:10 }}</td>
+                    <td>{{ r.submittedAt | appDate }}</td>
                     <td class="text-center">
                       @if (r.autoApproved) {
                         <i role="img" class="bi bi-check-circle-fill text-success" aria-label="Auto-approved"></i>

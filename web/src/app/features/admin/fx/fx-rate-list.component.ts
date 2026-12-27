@@ -18,6 +18,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * Currency-rate maintenance screen (ADR-0036 T5).
  * - Lists effective-dated rates for the selected company, paginated.
@@ -27,7 +28,7 @@ import { todayLocal } from '../../../shared/date.util';
  */
 @Component({
   selector: 'app-fx-rate-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, PaginatorComponent],
   templateUrl: './fx-rate-list.component.html',
   styleUrl: './fx-rate-list.component.scss',
 })

@@ -110,7 +110,7 @@
             </span>
           </p>
           <p class="text-muted small mb-3">
-            Currency: {{ r.currency }} · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            Currency: {{ r.currency }} · Generated: {{ r.generatedAt | appDate:'datetime' }}
             · Quantities are in each product's base unit
           </p>
 

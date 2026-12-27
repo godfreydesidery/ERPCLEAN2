@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -26,6 +26,7 @@ import { BranchStockComponent } from '../stock/branch-stock.component';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { SalesSettingsService } from './settings/sales-settings.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -38,7 +39,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-order-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, DecimalPipe, BranchStockComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, BranchStockComponent],
   templateUrl: './sales-order-detail.component.html',
   styleUrl: './sales-order-detail.component.scss',
 })

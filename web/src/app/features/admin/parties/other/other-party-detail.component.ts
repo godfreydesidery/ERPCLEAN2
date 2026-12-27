@@ -15,6 +15,7 @@ import { OtherPartyModel, UpdateOtherPartyRequest } from './other-party.model';
 import { OtherPartyService } from './other-party.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -24,7 +25,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-other-party-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './other-party-detail.component.html',
   styleUrl: './other-party-detail.component.scss',
 })

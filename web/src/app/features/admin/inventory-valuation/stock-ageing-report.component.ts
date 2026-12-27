@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +15,7 @@ import {
 import { downloadBlob } from '../reporting/reporting.utils';
 import { StockAgeingFilter, StockAgeingReportDto, StockAgeingRowDto } from './models/stock-ageing.model';
 import { StockReorderAgeingService } from './stock-reorder-ageing.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -38,7 +38,7 @@ export const SLOW_STOCK_DAYS = 90;
  */
 @Component({
   selector: 'app-stock-ageing-report',
-  imports: [FormsModule, DatePipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './stock-ageing-report.component.html',
   styleUrl: './stock-ageing-report.component.scss',
 })

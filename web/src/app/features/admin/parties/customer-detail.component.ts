@@ -33,10 +33,11 @@ type LoadState = 'loading' | 'idle' | 'error';
  * VRN input is only enabled when vatRegistered is true (server enforces, UI guides).
  */
 import { CustomerPointsComponent } from '../sales/rewards/customer-points.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 @Component({
   selector: 'app-customer-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, ModalComponent, CustomerPointsComponent],
   templateUrl: './customer-detail.component.html',
   styleUrl: './customer-detail.component.scss',
 })

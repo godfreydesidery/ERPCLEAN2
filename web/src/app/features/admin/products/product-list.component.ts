@@ -24,6 +24,7 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -36,7 +37,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-product-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
 })

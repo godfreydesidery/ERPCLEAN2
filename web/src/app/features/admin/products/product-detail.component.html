@@ -1092,7 +1092,7 @@
                                  (ngModelChange)="editBranch(pb, { price: $event })"
                                  [disabled]="!canAssign() || rowBusyBranchId() !== null" />
                         </td>
-                        <td class="text-muted" style="font-size:0.85rem">{{ pb.assignedAt ?? '—' }}</td>
+                        <td class="text-muted" style="font-size:0.85rem">{{ (pb.assignedAt | appDate:'datetime') || '—' }}</td>
                         @if (canAssign()) {
                           <td>
                             @if (branchDirty(pb)) {

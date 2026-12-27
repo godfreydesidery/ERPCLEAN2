@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -213,10 +213,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-shield-check" aria-hidden="true"></i>
-            No approval policies found. Create one above.
-          </div>
+          <app-empty-list icon="bi-shield-check" [filtered]="!!filterDocumentType()" (cleared)="filterDocumentType.set(''); applyFilter()">
+            No approval rules yet. Create one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

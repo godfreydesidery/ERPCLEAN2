@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -21,6 +20,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
 import { ActivityPanelComponent } from './activity/activity-panel.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -30,7 +30,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-lead-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, UidPickerComponent, ActivityPanelComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, UidPickerComponent, ActivityPanelComponent],
   templateUrl: './lead-detail.component.html',
   styleUrl: './lead-detail.component.scss',
 })
@@ -239,7 +239,7 @@ export class LeadDetailComponent {
     const request: QualifyLeadRequest = {};
     if (mode === 'existing') {
       const uid = this.qualifyCustomerUid().trim();
-      if (!uid) { this.qualifyError.set('Customer UID is required.'); return; }
+      if (!uid) { this.qualifyError.set('Choose the customer.'); return; }
       request.existingCustomerUid = uid;
     } else {
       const name = this.qualifyNewName().trim();

@@ -88,18 +88,18 @@
               <dt class="col-sm-3 text-muted fw-normal">Currency</dt>
               <dd class="col-sm-9 mb-0">{{ o.currency }}</dd>
               <dt class="col-sm-3 text-muted fw-normal">Order Date</dt>
-              <dd class="col-sm-9 mb-0">{{ o.orderDate }}</dd>
+              <dd class="col-sm-9 mb-0">{{ o.orderDate | appDate }}</dd>
               @if (o.notes) {
                 <dt class="col-sm-3 text-muted fw-normal">Notes</dt>
                 <dd class="col-sm-9 mb-0">{{ o.notes }}</dd>
               }
               @if (o.confirmedAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Confirmed</dt>
-                <dd class="col-sm-9 mb-0">{{ o.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0">{{ o.confirmedAt | appDate:'datetime' }}</dd>
               }
               @if (o.cancelledAt) {
                 <dt class="col-sm-3 text-muted fw-normal">Cancelled</dt>
-                <dd class="col-sm-9 mb-0 text-danger">{{ o.cancelledAt | date:'dd/MM/yyyy HH:mm' }}</dd>
+                <dd class="col-sm-9 mb-0 text-danger">{{ o.cancelledAt | appDate:'datetime' }}</dd>
               }
               @if (o.cancelReason) {
                 <dt class="col-sm-3 text-muted fw-normal">Cancel reason</dt>
@@ -616,10 +616,10 @@
                           {{ d.status | enumLabel }}
                         </span>
                       </td>
-                      <td>{{ d.deliveryDate }}</td>
+                      <td>{{ d.deliveryDate | appDate }}</td>
                       <td>
                         @if (d.confirmedAt) {
-                          {{ d.confirmedAt | date:'dd/MM/yyyy HH:mm' }}
+                          {{ d.confirmedAt | appDate:'datetime' }}
                         } @else {
                           —
                         }

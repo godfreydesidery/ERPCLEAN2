@@ -195,7 +195,7 @@ describe('RestaurantReportsComponent', () => {
     comp.run();
     fixture.detectChanges();
     expect(svc.pendingSummary).toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('2026-10-30 19:00');
+    expect(fixture.nativeElement.textContent).toContain('30-Oct-2026 19:00');
   });
 
   it('Sales by hour & day shows a column per department and offers the waiter filter', () => {

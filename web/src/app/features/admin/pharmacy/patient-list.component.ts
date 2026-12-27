@@ -13,11 +13,12 @@ import { PageState, RestaurantStateComponent, failedState } from '../restaurant/
 import { PatientDto, PatientStatus } from './pharmacy.model';
 import { injectPharmacyCompany } from './pharmacy-company';
 import { PharmacyService } from './pharmacy.service';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 
 /** Patient search. Gated: PHARMACY.PRESCRIPTION.VIEW; adding and changing need `.RECORD`. */
 @Component({
   selector: 'app-patient-list',
-  imports: [FormsModule, RouterLink, ModalComponent, PaginatorComponent, RestaurantStateComponent],
+  imports: [EmptyListComponent, FormsModule, RouterLink, ModalComponent, PaginatorComponent, RestaurantStateComponent],
   template: `
     <section class="admin-page">
       <header class="erp-page-head">
@@ -46,7 +47,9 @@ import { PharmacyService } from './pharmacy.service';
       <app-restaurant-state [state]="state()" what="patients" />
       @if (state() === 'idle') {
         @if (rows().length === 0) {
-          <div class="erp-empty"><i class="bi bi-people" aria-hidden="true"></i> No patients found.</div>
+          <app-empty-list icon="bi-people" [filtered]="!!q().trim()" (cleared)="q.set(''); load(0)">
+            No patients yet.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

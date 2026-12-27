@@ -132,7 +132,7 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
 
     comp.create();
 
-    expect(comp.formError()).toBe('A business party must have a TIN (BR-PARTY-04).');
+    expect(comp.formError()).toBe('A business must have a TIN.');
     expect(createSpy).not.toHaveBeenCalled();
   });
 
@@ -453,5 +453,28 @@ describe('CustomerListComponent — live search', () => {
     });
     expect(comp.rows()).toHaveLength(1);
     expect(comp.rows()[0].uid).toBe('FRESH');
+  });
+});
+
+describe('CustomerListComponent — a search that finds nothing (W4)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('says nothing matches, not that there are no customers, and clears the search', async () => {
+    makeBed(() => of(emptyPage()));
+    const fixture = TestBed.createComponent(CustomerListComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('No customers yet');
+
+    fixture.componentInstance.searchQ.set('zzz');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nothing matches your search');
+    expect(el.textContent).not.toContain('No customers yet');
+
+    el.querySelector<HTMLButtonElement>('app-empty-list button')!.click();
+    expect(fixture.componentInstance.searchQ()).toBe('');
   });
 });

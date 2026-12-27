@@ -11,6 +11,7 @@ import { CrmService } from './crm.service';
 import { CrmKpiDto, ForecastDto, PipelineSummaryDto } from './models/crm.model';
 import { SessionStore } from '../../../core/auth/session.store';
 import { firstOfMonthLocal, localIsoDate } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
@@ -21,7 +22,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-pipeline-dashboard',
-  imports: [FormsModule, DecimalPipe],
+  imports: [AppDatePipe, FormsModule, DecimalPipe],
   templateUrl: './pipeline-dashboard.component.html',
   styleUrl: './pipeline-dashboard.component.scss',
 })

@@ -8,6 +8,7 @@ import { SalesOrdersService } from './sales-orders.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -19,7 +20,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-sales-return-detail',
-  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './sales-return-detail.component.html',
   styleUrl: './sales-return-detail.component.scss',
 })

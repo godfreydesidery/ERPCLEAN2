@@ -30,7 +30,7 @@ describe('Prescription screens (ADR-0087)', () => {
     fixture.componentInstance.load(0);
     expect(answer(http, '/pharmacy/prescriptions', paged([])).params.get('q')).toBe('neema');
     fixture.detectChanges();
-    expect(textOf(fixture)).toContain('No prescriptions found');
+    expect(textOf(fixture)).toContain('Nothing matches your search');
   }, 20_000);
 
   it('records a new prescription and adds the patient on the way', async () => {

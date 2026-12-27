@@ -16,6 +16,7 @@ import { UserService } from '../user/user.service';
 import { AgentService } from './agent.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +26,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-agent-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './agent-detail.component.html',
   styleUrl: './agent-detail.component.scss',
 })

@@ -141,7 +141,7 @@
             Branch: {{ r.branchName ?? 'All branches' }}
             · Currency: {{ r.currency }}
             · Never sold: {{ r.neverSoldProducts }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
             @if (r.valuedAtCurrentCost) {
               <br />Quantities are as of {{ r.asOf }}; values use today's average cost.
             }

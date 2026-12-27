@@ -177,7 +177,7 @@ export class ApprovalPolicyDetailComponent {
       }
     }
     if (branchScope === 'BRANCH' && !this.fBranchUid().trim()) {
-      this.saveError.set('Branch UID is required when branch scope is BRANCH.');
+      this.saveError.set('Choose the branch this rule is for.');
       return;
     }
 

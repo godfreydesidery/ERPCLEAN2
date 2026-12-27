@@ -17,6 +17,7 @@ import { OtherPartyService } from './other-party.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -31,7 +32,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-other-party-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './other-party-list.component.html',
   styleUrl: './other-party-list.component.scss',
 })
@@ -180,7 +181,7 @@ export class OtherPartyListComponent {
       return;
     }
     if (this.newPartyType() === 'BUSINESS' && !this.newTin().trim()) {
-      this.formError.set('A business party must have a TIN (BR-PARTY-04).');
+      this.formError.set('A business must have a TIN.');
       return;
     }
     this.saving.set(true);

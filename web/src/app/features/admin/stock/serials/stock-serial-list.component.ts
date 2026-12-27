@@ -1,6 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -24,6 +23,8 @@ import { UidPickerComponent } from '../../../../shared/uid-picker/uid-picker.com
 import type { UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 type ViewMode = 'location' | 'product';
@@ -39,7 +40,7 @@ interface LoadTrigger { page: number; mode: ViewMode }
  */
 @Component({
   selector: 'app-stock-serial-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SerialSearchComponent, SlicePipe, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
+  imports: [EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, SerialSearchComponent, PaginatorComponent, UidPickerComponent, LookupNoticeComponent],
   templateUrl: './stock-serial-list.component.html',
   styleUrl: './stock-serial-list.component.scss',
 })

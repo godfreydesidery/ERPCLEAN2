@@ -25,6 +25,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { todayLocal } from '../../../shared/date.util';
 import { BranchService } from '../branch/branch.service';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -35,7 +36,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-quotation-list',
-  imports: [EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [AppDatePipe, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './quotation-list.component.html',
   styleUrl: './quotation-list.component.scss',
 })

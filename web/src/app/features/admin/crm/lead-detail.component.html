@@ -15,7 +15,7 @@
           {{ l.leadStatus | enumLabel }}
         </span>
       </h1>
-      <p class="subtitle">{{ l.leadNumber }} · {{ l.leadSource }}</p>
+      <p class="subtitle">{{ l.leadNumber }} · {{ l.leadSource | enumLabel }}</p>
     }
   </header>
 
@@ -282,7 +282,7 @@
           <!-- Read-only view for terminal leads -->
           <dl class="row mb-4">
             <dt class="col-sm-3">Name</dt><dd class="col-sm-9">{{ l.displayName }}</dd>
-            <dt class="col-sm-3">Source</dt><dd class="col-sm-9">{{ l.leadSource }}</dd>
+            <dt class="col-sm-3">Source</dt><dd class="col-sm-9">{{ l.leadSource | enumLabel }}</dd>
             <dt class="col-sm-3">Company</dt><dd class="col-sm-9">{{ l.companyName ?? '—' }}</dd>
             <dt class="col-sm-3">Contact</dt><dd class="col-sm-9">{{ l.contactPerson ?? '—' }}</dd>
             <dt class="col-sm-3">Phone</dt><dd class="col-sm-9">{{ l.phone ?? '—' }}</dd>
@@ -303,8 +303,8 @@
 
         <!-- Audit metadata -->
         <p class="small text-muted mb-0">
-          Created: {{ l.createdAt | slice:0:10 }}
-          @if (l.updatedAt) { · Updated: {{ l.updatedAt | slice:0:10 }} }
+          Created: {{ l.createdAt | appDate }}
+          @if (l.updatedAt) { · Updated: {{ l.updatedAt | appDate }} }
         </p>
 
         <!-- Activities panel -->

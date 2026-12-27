@@ -15,6 +15,7 @@ import type { ActivityPage } from './activity.service';
 import { ActivityDto, ActivityType } from './activity.model';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +28,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-activity-tasks',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './activity-tasks.component.html',
   styleUrl: './activity-tasks.component.scss',
 })

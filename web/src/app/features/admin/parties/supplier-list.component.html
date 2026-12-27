@@ -199,10 +199,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-truck" aria-hidden="true"></i>
+          <app-empty-list icon="bi-truck" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No suppliers yet. Add one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -271,8 +271,8 @@
                         {{ q.status | enumLabel }}
                       </span>
                     </td>
-                    <td>{{ q.quoteDate }}</td>
-                    <td>{{ q.validUntil }}</td>
+                    <td>{{ q.quoteDate | appDate }}</td>
+                    <td>{{ q.validUntil | appDate }}</td>
                     <td class="num">{{ q.currency }} {{ +q.grossTotalAmount | number:'1.2-2' }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"

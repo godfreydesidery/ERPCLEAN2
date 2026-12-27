@@ -141,7 +141,7 @@
     }
     @case ('forbidden') {
       <div class="alert alert-warning" role="alert">
-        You do not have permission to view exchange rates (CURRENCY.VIEW).
+        You do not have permission to view exchange rates.
       </div>
     }
     @case ('error') {
@@ -180,7 +180,7 @@
                   <td class="mono fw-semibold">{{ row.fromCurrency }}</td>
                   <td class="mono fw-semibold">{{ row.toCurrency }}</td>
                   <td class="num">{{ fmtRate(row.rate) }}</td>
-                  <td>{{ row.effectiveDate }}</td>
+                  <td>{{ row.effectiveDate | appDate }}</td>
                   <td>
                     @if (row.rateType) {
                       <span class="status-tag"

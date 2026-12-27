@@ -28,7 +28,7 @@
               <i class="bi bi-clipboard2-check me-1" aria-hidden="true"></i>
               Stock Count {{ c.countNumber }}
             </h1>
-            <p class="subtitle">{{ c.countType }} &bull; {{ c.countDate | appDate }}</p>
+            <p class="subtitle">{{ c.countType | enumLabel }} &bull; {{ c.countDate | appDate }}</p>
           </div>
           <div class="erp-page-head__actions">
             <span class="status-tag fs-6"
@@ -68,7 +68,7 @@
               </div>
               <div class="col-sm-4 col-md-3">
                 <dt class="text-muted small mb-1">Type</dt>
-                <dd class="mb-0">{{ c.countType }}</dd>
+                <dd class="mb-0">{{ c.countType | enumLabel }}</dd>
               </div>
               @if (c.frozenAt) {
                 <div class="col-sm-4 col-md-3">

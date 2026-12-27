@@ -17,6 +17,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -31,7 +32,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-customer-list',
-  imports: [CurrencySelectComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
+  imports: [EmptyListComponent, CurrencySelectComponent, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './customer-list.component.html',
   styleUrl: './customer-list.component.scss',
 })
@@ -232,7 +233,7 @@ export class CustomerListComponent {
     }
     // BR-PARTY-04: BUSINESS must have a TIN — client guard saves a round-trip.
     if (this.newPartyType() === 'BUSINESS' && !this.newTin().trim()) {
-      this.formError.set('A business party must have a TIN (BR-PARTY-04).');
+      this.formError.set('A business must have a TIN.');
       return;
     }
     // Credit terms only apply to a credit account (same rule as the detail screen).

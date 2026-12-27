@@ -12,6 +12,7 @@ import { StockLocationService } from '../locations/stock-location.service';
 import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -20,7 +21,7 @@ interface LoadTrigger {
 
 @Component({
   selector: 'app-stock-transfer-list',
-  imports: [EnumLabelPipe, AppDatePipe, RouterLink, PaginatorComponent],
+  imports: [EmptyListComponent, EnumLabelPipe, AppDatePipe, RouterLink, PaginatorComponent],
   templateUrl: './stock-transfer-list.component.html',
   styleUrl: './stock-transfer-list.component.scss',
 })
@@ -67,6 +68,12 @@ export class StockTransferListComponent {
     this.filters.set({ direction: 'OUTGOING', status: 'DRAFT' });
     this.load(0);
   }
+
+  /** Direction BRANCH is how the list opens, so it does not count as a filter. */
+  readonly hasFilter = computed(() => {
+    const f = this.filters();
+    return !!(f.status || f.fromDate || f.toDate || f.q?.trim() || (f.direction && f.direction !== 'BRANCH'));
+  });
 
   clearFilters(): void {
     this.filters.set({ direction: 'BRANCH' });

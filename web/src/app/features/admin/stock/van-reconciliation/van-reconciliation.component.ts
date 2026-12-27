@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, input, signal } from '@angular/core';
@@ -23,6 +23,7 @@ import { VanReconciliationService } from './van-reconciliation.service';
 import { todayLocal } from '../../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 /** Per-line raw edit state (string-backed inputs, coerced with + at compute time). */
 interface LineEditRow {
   productUid: string;
@@ -74,7 +75,7 @@ function numOrZero(v: string): number {
  */
 @Component({
   selector: 'app-van-reconciliation',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, DatePipe, UidPickerComponent, LookupNoticeComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent, LookupNoticeComponent],
   templateUrl: './van-reconciliation.component.html',
   styleUrl: './van-reconciliation.component.scss',
 })
