@@ -436,25 +436,26 @@ h1, h2, h3, h4, h5, h6, .h1, .h2, .h3, .h4, .h5, .h6 {
   }
 }
 
-/* Sticky action column: last th/td in an erp-table stays visible when the row
-   scrolls horizontally.  Background must be explicitly set (not `inherit`) so
+/* Sticky action column: the row's buttons stay visible when the row scrolls horizontally.
+   ONLY a column that holds buttons is pinned (#563 W1): a pinned amount or total covered the
+   columns beside it, and was itself cut.  Background must be explicitly set (not `inherit`) so
    the cell is opaque and hides scrolled content underneath.
    box-shadow on the left gives a subtle depth cue at the pinned edge. */
-.erp-table thead th:last-child {
+.erp-table:has(> tbody > tr > td:last-child .btn) > thead > tr > th:last-child {
   position: sticky;
   right: 0;
   z-index: 2;
   background: var(--erp-card);
   box-shadow: -2px 0 4px -2px rgba(16, 24, 40, 0.08);
 }
-.erp-table tbody td:last-child {
+.erp-table > tbody > tr > td:last-child:has(.btn) {
   position: sticky;
   right: 0;
   z-index: 1;
   background: var(--erp-card);
   box-shadow: -2px 0 4px -2px rgba(16, 24, 40, 0.08);
 }
-.erp-table tbody tr:hover td:last-child { background: var(--erp-hover); }
+.erp-table > tbody > tr:hover > td:last-child:has(.btn) { background: var(--erp-hover); }
 
 /* Table footer / pagination. */
 .erp-tfoot {
@@ -515,6 +516,9 @@ tfoot.erp-tfoot { display: table-footer-group; }
   box-shadow: none;
   padding: 1rem 1.125rem;
 }
+/* Label above value, also when a screen writes them as <span>s (#563 W3). */
+.erp-kpi__label,
+.erp-kpi__value { display: block; }
 .erp-kpi__label { color: var(--erp-text-3); font-size: 0.8rem; font-weight: 500; }
 .erp-kpi__value { font-size: 1.6rem; font-weight: 600; margin-top: 0.3rem; letter-spacing: -0.025em; }
 .erp-kpi__delta { font-size: 0.78rem; margin-top: 0.35rem; font-weight: 500; }
@@ -566,6 +570,9 @@ tfoot.erp-tfoot { display: table-footer-group; }
   .erp-form-grid { grid-template-columns: 1fr; }
   .erp-table,
   .admin-page table.grid { min-width: 560px; }
+  /* A label/value table (two columns) fits a phone: widening it pushed every amount off screen. */
+  .erp-table:not(:has(> * > tr > :nth-child(3))),
+  .admin-page table.grid:not(:has(> * > tr > :nth-child(3))) { min-width: 0; }
   .admin-page table.grid { display: block; overflow-x: auto; }
 }
 
@@ -840,12 +847,15 @@ td.text-end.mono,
    - the last column is NOT pinned — the whole row scrolls together, nothing is covered;
    - a table without its own scroll wrapper becomes its own sideways scroller instead of being cut
      off by its card or the page. */
-@media (max-width: 991.98px) {
-  .erp-table thead th:last-child,
-  .erp-table tbody td:last-child {
+@media (max-width: 1199.98px) {
+  /* Small laptops too (#563 W1): at 1024px even a pinned button column covered data. */
+  .erp-table:has(> tbody > tr > td:last-child .btn) > thead > tr > th:last-child,
+  .erp-table > tbody > tr > td:last-child:has(.btn) {
     position: static;
     box-shadow: none;
   }
+}
+@media (max-width: 991.98px) {
   .shell-main table:not(.erp-table-wrap table):not(.table-responsive table) {
     display: block;
     max-width: 100%;

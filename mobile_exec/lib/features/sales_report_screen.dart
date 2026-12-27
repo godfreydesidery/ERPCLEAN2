@@ -22,40 +22,13 @@ class SalesReportScreen extends StatefulWidget {
 class _SalesReportScreenState extends State<SalesReportScreen> {
   final _viewKey = GlobalKey<AsyncViewState<SalesReport>>();
 
-  int _period = 2;
-  late DateTimeRange _range = _presetRange(2);
+  ReportPeriod _period = ReportPeriod.thisMonth;
+  late DateTimeRange _range = _period.range();
 
   /// Search, food/drinks and order of the item list. The report itself is
   /// never changed - this only chooses and orders what is shown.
   SalesFilter _filter = const SalesFilter();
   final _search = TextEditingController();
-
-  static const _periods = [
-    'Today',
-    'This week',
-    'This month',
-    'Last month',
-    'This year',
-    'Custom',
-  ];
-
-  static DateTimeRange _presetRange(int i) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (i) {
-      0 => DateTimeRange(start: today, end: today),
-      1 => DateTimeRange(
-          start: today.subtract(Duration(days: today.weekday - 1)),
-          end: today),
-      2 => DateTimeRange(start: DateTime(now.year, now.month, 1), end: today),
-      // Day 0 of this month is the last day of the previous one.
-      3 => DateTimeRange(
-          start: DateTime(now.year, now.month - 1, 1),
-          end: DateTime(now.year, now.month, 0)),
-      4 => DateTimeRange(start: DateTime(now.year, 1, 1), end: today),
-      _ => DateTimeRange(start: today, end: today),
-    };
-  }
 
   String get _rangeLabel => formatRange(_range);
 
@@ -126,9 +99,9 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
         meta: [
           if (branch.isNotEmpty) branch,
           if (_filter.narrows)
-            'Showing ${m.items} of ${data.rows.length} items: ${_filterLabel()}',
+            'Showing ${m.items} of ${countOf(data.rows.length, 'item')}: ${_filterLabel()}',
           'Ordered by ${_filter.sort.label.toLowerCase()}',
-          if (data.generatedAt != null) 'Generated ${data.generatedAt}',
+          if (data.generatedAt != null) 'Generated ${when(data.generatedAt)}',
           if (data.marginIsPartial) _marginNote(data),
         ],
         columns: const [
@@ -181,11 +154,10 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
       );
   }
 
-  void _applyPreset(int i) {
-    if (i == _periods.length - 1) return;
+  void _setPeriod(ReportPeriod period, DateTimeRange range) {
     setState(() {
-      _period = i;
-      _range = _presetRange(i);
+      _period = period;
+      _range = range;
     });
     _viewKey.currentState?.reload();
   }
@@ -216,21 +188,10 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                   padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
                   child: Column(
                     children: [
-                      FilterChipsRow(
-                        options: _periods,
-                        selected: _period,
-                        onSelected: _applyPreset,
-                      ),
-                      const SizedBox(height: 12),
-                      DateRangeBar(
+                      PeriodBar(
+                        period: _period,
                         range: _range,
-                        onChanged: (r) {
-                          setState(() {
-                            _range = r;
-                            _period = _periods.length - 1;
-                          });
-                          _viewKey.currentState?.reload();
-                        },
+                        onChanged: _setPeriod,
                       ),
                       const SizedBox(height: 12),
                     ],
@@ -369,8 +330,8 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                         SectionLabel(
                           text: 'BY PRODUCT',
                           trailing: _filter.narrows
-                              ? '${shown.length} OF ${data.rows.length} ITEMS'
-                              : '${data.rows.length} ITEMS',
+                              ? '${shown.length} OF ${countOf(data.rows.length, 'ITEM', 'ITEMS')}'
+                              : countOf(data.rows.length, 'ITEM', 'ITEMS'),
                         ),
                         const SizedBox(height: 10),
                         HqCard(
@@ -399,7 +360,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                         AsOfLine(
                           asOf: data.generatedAt == null
                               ? 'Live from the server'
-                              : 'Generated ${data.generatedAt}',
+                              : 'Generated ${when(data.generatedAt)}',
                           coverage: session.scopeLabel,
                         ),
                       ],
@@ -456,25 +417,14 @@ class _Totals extends StatelessWidget {
           const SizedBox(height: 10),
           const Divider(height: 1, color: HqOnDark.hairline),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _Mini(
-                  label: 'Items sold',
-                  value: report.qtySold.toStringAsFixed(0),
-                ),
-              ),
-              Container(width: 1, height: 28, color: HqOnDark.hairline),
-              Expanded(child: _Mini(label: 'VAT', value: tzs(report.vat))),
-              Container(width: 1, height: 28, color: HqOnDark.hairline),
-              Expanded(
-                child: _Mini(
-                  label: report.marginIsPartial ? 'Margin (partial)' : 'Margin',
-                  value: report.marginUnknown ? '—' : tzs(report.margin),
-                ),
-              ),
-            ],
-          ),
+          HeroFigures([
+            ('Items sold', qty(report.qtySold)),
+            ('VAT', tzs(report.vat)),
+            (
+              report.marginIsPartial ? 'Margin (partial)' : 'Margin',
+              report.marginUnknown ? '—' : tzs(report.margin),
+            ),
+          ]),
           if (report.marginIsPartial) ...[
             const SizedBox(height: 10),
             Text(
@@ -486,40 +436,6 @@ class _Totals extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Mini extends StatelessWidget {
-  const _Mini({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 10.5, color: HqOnDark.tertiary),
-          ),
-          const SizedBox(height: 3),
-          Amount(
-            value,
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: Colors.white,
-            ),
-          ),
         ],
       ),
     );
@@ -544,7 +460,7 @@ class _Row extends StatelessWidget {
             Expanded(
               child: Text(
                 row.productName.isEmpty ? row.productCode : row.productName,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 14,
@@ -581,7 +497,7 @@ class _Row extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Text(
-              '${row.qtySold.toStringAsFixed(0)} · ${pct(share * 100)}',
+              '${qty(row.qtySold)} · ${pct(share * 100)}',
               style: HqText.tiny,
             ),
           ],

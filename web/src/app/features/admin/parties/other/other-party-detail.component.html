@@ -66,7 +66,7 @@
         <h2>Details</h2>
       </div>
       <div class="erp-card__body">
-        <form (ngSubmit)="save()" aria-label="Edit other party">
+        <form appRequiredFields (ngSubmit)="save()" aria-label="Edit other party">
           <div class="row g-3">
 
             <!-- Display name -->
@@ -274,7 +274,7 @@
                     @for (pb of branches(); track pb.branchId) {
                       <tr>
                         <td>{{ branchDisplay(pb.branchId) }}</td>
-                        <td class="small text-muted">{{ pb.assignedAt ?? '—' }}</td>
+                        <td class="small text-muted">{{ (pb.assignedAt | appDate:'datetime') || '—' }}</td>
                         @if (canAssign()) {
                           <td>
                             <button type="button" class="btn btn-sm btn-outline-danger"
@@ -299,7 +299,7 @@
 
         @if (canAssign()) {
           <!-- Assign form -->
-          <form class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this other party">
+          <form appRequiredFields class="border-top pt-3" (ngSubmit)="assign()" aria-label="Associate a branch with this other party">
             <p class="erp-section-title mb-2">Associate Branch</p>
 
             @switch (companiesState()) {
@@ -332,7 +332,7 @@
                         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading…
                       </div>
                     } @else {
-                      <select id="assignBranch" name="assignBranch" class="form-select"
+                      <select id="assignBranch" required name="assignBranch" class="form-select"
                               [ngModel]="selectedBranchUid()"
                               (ngModelChange)="selectedBranchUid.set($event)"
                               [disabled]="assigning() || !selectedCompanyUid()">

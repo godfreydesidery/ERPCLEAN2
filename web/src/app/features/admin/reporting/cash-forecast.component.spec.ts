@@ -30,7 +30,7 @@ describe('CashForecastComponent', () => {
 
     expect(bed.forecastSpy).toHaveBeenCalledWith('10', 13, 'BR-ARU');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('2026-12-23 – 2026-12-29');
+    expect(text).toContain('23-Dec-2026 – 29-Dec-2026');
     expect(text).toContain('Customer invoices falling due');
     expect(text).toContain('Shown for context, not in the weeks');
     expect(text).toContain('Customer invoices in dispute');

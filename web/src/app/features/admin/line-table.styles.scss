@@ -1,0 +1,53 @@
+/* Line editors (bill, requisition, quotation request, landed cost, journal): narrow cells on a
+   computer; on a phone one card per line, so quantity and amount are never off screen (W15).
+   Mark the <table> `line-table`, the element that holds one line (<tr> or <tbody>) `line-card`,
+   and give each cell the column name in `data-label`. */
+.line-table {
+  tbody td { padding: 0.35rem 0.5rem; }
+  thead th { padding-inline: 0.5rem; }
+}
+
+/* Fields of a line that sit on its second row. */
+.line-extra {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem 0.75rem;
+}
+
+@media (max-width: 767.98px) {
+  .line-table {
+    min-width: 0;
+    &, tbody, tr, tbody td, tfoot { display: block; width: 100%; }
+
+    thead { display: none; }
+
+    .line-card {
+      border: 1px solid var(--erp-border);
+      border-radius: var(--erp-radius);
+      padding: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+
+    tbody td {
+      height: auto;
+      padding: 0.25rem 0;
+      border: 0;
+      text-align: left;
+      white-space: normal;
+
+      &[data-label]::before {
+        content: attr(data-label);
+        content: attr(data-label) / "";
+        display: block;
+        font-size: 0.75rem;
+        color: var(--erp-text-3);
+      }
+      &:empty { display: none; }
+    }
+
+    tfoot tr { display: flex; justify-content: space-between; }
+    tfoot td { width: auto; }
+  }
+
+  .line-extra { grid-template-columns: minmax(0, 1fr); }
+}

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -19,6 +18,7 @@ import {
   todayIso,
 } from './report-filter-options.service';
 import { downloadBlob } from './reporting.utils';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -35,7 +35,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-cashier-exceptions-report',
-  imports: [FormsModule, DatePipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './cashier-exceptions-report.component.html',
 })
 export class CashierExceptionsReportComponent implements OnInit {

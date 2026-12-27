@@ -34,7 +34,7 @@ class MobileTillStatus {
     this.sessionNumber,
     this.sessionOpenedAt,
     this.salesCount = 0,
-    this.salesTotal = 0,
+    this.salesTotal,
   });
 
   factory MobileTillStatus.fromJson(Map<String, dynamic> j) => MobileTillStatus(
@@ -53,7 +53,7 @@ class MobileTillStatus {
         sessionNumber: asStr(j['sessionNumber']),
         sessionOpenedAt: asDate(j['sessionOpenedAt']),
         salesCount: asIntOr(j['salesCount']),
-        salesTotal: asNumOr(j['salesTotal']),
+        salesTotal: asNum(j['salesTotal']),
       );
 
   final bool canSell;
@@ -77,7 +77,10 @@ class MobileTillStatus {
   final String? sessionNumber;
   final DateTime? sessionOpenedAt;
   final int salesCount;
-  final double salesTotal;
+
+  /// Null when there is no figure to show: the server withholds it from a
+  /// seller who counts the till blind.
+  final double? salesTotal;
 
   /// The till is open and the user may ring sales on it.
   bool get ready => canSell && sessionUid != null;
@@ -576,24 +579,37 @@ class QuickSaleService {
   /// the product's base unit), for [customerUid] in [currency]. Null when the
   /// item has no price here.
   Future<QsPrice?> price(String productUid,
+          {String? unitUid, String? customerUid, String? currency}) async =>
+      (await prices([productUid],
+          unitUid: unitUid,
+          customerUid: customerUid,
+          currency: currency))[productUid];
+
+  /// [price] for up to 200 items in one read. An item with no price here is
+  /// left out.
+  Future<Map<String, QsPrice>> prices(List<String> productUids,
       {String? unitUid, String? customerUid, String? currency}) async {
     final res = await _api.post('/product-prices/resolve', body: {
-      'productUids': [productUid],
+      'productUids': productUids.take(200).toList(),
       'unitUid': ?unitUid,
       'customerUid': ?customerUid,
       'currency': ?currency,
     });
+    final found = <String, QsPrice>{};
     for (final row in res is List ? res : const []) {
       if (row is! Map) continue;
       final m = row.cast<String, dynamic>();
-      if (asStr(m['productUid']) != productUid) continue;
+      final uid = asStr(m['productUid']);
       final amount = asNum(m['amount']);
-      if (asStr(m['status'])?.toUpperCase() != 'RESOLVED' || amount == null) {
-        return null;
+      if (uid == null ||
+          amount == null ||
+          asStr(m['status'])?.toUpperCase() != 'RESOLVED') {
+        continue;
       }
-      return QsPrice(amount: amount, vatInclusive: asBool(m['vatInclusive']));
+      found[uid] =
+          QsPrice(amount: amount, vatInclusive: asBool(m['vatInclusive']));
     }
-    return null;
+    return found;
   }
 
   /// Active customers matching [q], from the server (never a preloaded list).

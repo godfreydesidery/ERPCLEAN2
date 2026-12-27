@@ -311,7 +311,11 @@
                         <dt class="col-sm-4 text-muted">Branch</dt>
                         <dd class="col-sm-8">{{ x.branchName ?? '—' }}</dd>
                         <dt class="col-sm-4 text-muted">Sales Total</dt>
-                        <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        @if (x.totalSalesAmount != null) {
+                          <dd class="col-sm-8 font-monospace">{{ +x.totalSalesAmount | number:'1.2-2' }}</dd>
+                        } @else {
+                          <dd class="col-sm-8">Hidden. Shown to people who may reconcile the till.</dd>
+                        }
                         @for (t of tipsTaken(x); track t.label) {
                           <dt class="col-sm-4 text-muted">{{ t.label }}</dt>
                           <dd class="col-sm-8 font-monospace">{{ t.amount | number:'1.2-2' }}</dd>
@@ -427,7 +431,7 @@
               <h2>Record Payout</h2>
             </div>
             <div class="erp-card__body">
-              <form id="payoutForm" (ngSubmit)="recordPayout()" aria-label="Record payout">
+              <form appRequiredFields id="payoutForm" (ngSubmit)="recordPayout()" aria-label="Record payout">
                 <p class="text-muted small">
                   Cash taken out of the drawer. To give a customer their money back, use a sales return.
                 </p>
@@ -436,7 +440,7 @@
                     <label class="form-label" for="payoutAmountField">
                       Amount <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="payoutAmountField" name="payoutAmountField" type="number"
+                    <input id="payoutAmountField" required name="payoutAmountField" type="number"
                            class="form-control" min="0.01" step="0.01"
                            [ngModel]="payoutAmount()" (ngModelChange)="payoutAmount.set($event)"
                            [disabled]="paying()" />
@@ -445,7 +449,7 @@
                     <label class="form-label" for="payoutReasonField">
                       Reason <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="payoutReasonField" name="payoutReasonField" type="text"
+                    <input id="payoutReasonField" required name="payoutReasonField" type="text"
                            class="form-control"
                            [ngModel]="payoutReason()" (ngModelChange)="payoutReason.set($event)"
                            [disabled]="paying()" autocomplete="off" />

@@ -474,16 +474,24 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     /**
+     * The last {@link #MAX_TREND_PERIODS} periods that have started, oldest first. Next year's
+     * periods are often opened early; counting them pushed the real months off the chart.
+     */
+    static List<FiscalPeriod> lastStarted(List<FiscalPeriod> oldestFirst, LocalDate today) {
+        List<FiscalPeriod> started = oldestFirst.stream()
+                .filter(p -> !p.getStartDate().isAfter(today))
+                .toList();
+        return started.subList(Math.max(0, started.size() - MAX_TREND_PERIODS), started.size());
+    }
+
+    /**
      * Build the 12-period trend.
      *
      * @param netProfit if true, compute net profit (INCOME net − EXPENSE net); if false, revenue only
      */
     private TrendDto buildTrend(Long companyId, String metricLabel, String currency, boolean netProfit) {
-        List<FiscalPeriod> periods = fiscalPeriods.findByCompanyIdOrderByStartDateAsc(companyId);
-        // Take last MAX_TREND_PERIODS (default 12)
-        if (periods.size() > MAX_TREND_PERIODS) {
-            periods = periods.subList(periods.size() - MAX_TREND_PERIODS, periods.size());
-        }
+        List<FiscalPeriod> periods = lastStarted(
+                fiscalPeriods.findByCompanyIdOrderByStartDateAsc(companyId), calendar.today(companyId));
 
         List<TrendPointDto> points = new ArrayList<>(periods.size());
         for (FiscalPeriod period : periods) {

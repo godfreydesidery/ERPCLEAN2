@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { Observable, map } from 'rxjs';
+import { EMPTY, Observable, expand, map, reduce } from 'rxjs';
 import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
 import { SILENT_ERROR, SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
@@ -65,17 +65,33 @@ export class GlService {
 
   // ── Accounts ──────────────────────────────────────────────────────────────
 
+  /**
+   * The server's account list has no search, so a typed search reads every page and matches the
+   * code and name here; the result comes back as one page.
+   */
   listAccounts(
     companyId: string,
     q?: string,
     page = 0,
     size = 50,
   ): Observable<AccountPage> {
-    let params = new HttpParams()
+    const wanted = q?.trim().toLowerCase();
+    if (wanted) {
+      return this.listAccounts(companyId, undefined, 0, 500).pipe(
+        expand((p) => (p.meta.hasNext ? this.listAccounts(companyId, undefined, p.meta.page + 1, 500) : EMPTY)),
+        reduce((all, p) => [...all, ...p.rows], [] as AccountDto[]),
+        map((all) => all.filter((a) => `${a.accountCode} ${a.name}`.toLowerCase().includes(wanted))),
+        map((rows) => ({
+          rows,
+          meta: { page: 0, size: rows.length, totalElements: rows.length, totalPages: 1, hasNext: false },
+        })),
+      );
+    }
+
+    const params = new HttpParams()
       .set('companyId', companyId)
       .set('page', String(page))
       .set('size', String(size));
-    if (q?.trim()) params = params.set('q', q.trim());
 
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     return this.http

@@ -3,7 +3,7 @@
     <h1 class="h4 mb-1">Generated Documents</h1>
     <p class="subtitle">
       <i class="bi bi-file-earmark-pdf me-1" aria-hidden="true"></i>
-      Render log — all generated PDFs across the company.
+      Every PDF made in the company, newest first.
     </p>
   </header>
 
@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -48,17 +48,16 @@
           }
         </select>
       </div>
-      <div class="erp-field erp-toolbar__search">
-        <label for="filterSourceUid">Source Document</label>
-        <input id="filterSourceUid" name="filterSourceUid" type="search" class="form-control form-control-sm"
-               placeholder="Filter by source document UID…"
-               [ngModel]="filterSourceUid()" (ngModelChange)="filterSourceUid.set($event)"
-               (keydown.enter)="applyFilters()" autocomplete="off" />
+      <div class="erp-field">
+        <label for="filterFrom">Made from</label>
+        <input id="filterFrom" name="filterFrom" type="date" class="form-control form-control-sm"
+               [ngModel]="filterFrom()" (ngModelChange)="filterFrom.set($event); applyFilters()" />
       </div>
-      <button type="button" class="btn btn-sm btn-outline-secondary align-self-end"
-              (click)="applyFilters()">
-        <i class="bi bi-search me-1" aria-hidden="true"></i>Search
-      </button>
+      <div class="erp-field">
+        <label for="filterTo">Made to</label>
+        <input id="filterTo" name="filterTo" type="date" class="form-control form-control-sm"
+               [ngModel]="filterTo()" (ngModelChange)="filterTo.set($event); applyFilters()" />
+      </div>
       <span class="erp-toolbar__spacer"></span>
       @if (canRender()) {
         <button type="button" class="btn btn-primary"
@@ -66,7 +65,7 @@
                 [attr.aria-expanded]="showRenderForm()"
                 aria-controls="renderDocForm">
           <i class="bi bi-file-earmark-plus me-1" aria-hidden="true"></i>
-          Render Document
+          Make a PDF
         </button>
       }
     </div>
@@ -75,10 +74,10 @@
     @if (showRenderForm()) {
       <div class="erp-card mb-3">
         <div class="erp-card__head">
-          <h2>Render New Document</h2>
+          <h2>Make a PDF</h2>
         </div>
         <div class="erp-card__body">
-          <form id="renderDocForm" (ngSubmit)="submitRender()" aria-label="Render document">
+          <form appRequiredFields id="renderDocForm" (ngSubmit)="submitRender()" aria-label="Make a PDF">
             <div class="erp-form-grid">
               <div class="erp-field">
                 <label for="newDocType">
@@ -96,24 +95,32 @@
               @if (!isStatementType()) {
                 <div class="erp-field">
                   <label for="newSourceUid">
-                    Source Document <span class="text-danger" aria-hidden="true">*</span>
+                    Document <span class="text-danger" aria-hidden="true">*</span>
                   </label>
                   <app-uid-picker id="newSourceUid" name="newSourceUid"
                                   [(ngModel)]="newSourceUid"
                                   [options]="sourceOptions()"
-                                  placeholder="Select source document"
+                                  placeholder="Choose the document"
                                   [required]="true" />
                 </div>
               } @else {
                 <div class="erp-field full">
-                  <label for="newSourceParams">
-                    Source Params (JSON) <span class="text-danger" aria-hidden="true">*</span>
+                  <label for="newCustomerUid">
+                    Customer <span class="text-danger" aria-hidden="true">*</span>
                   </label>
-                  <input id="newSourceParams" name="newSourceParams" type="text" class="form-control"
-                         placeholder='{"customerUid":"...","fromDate":"YYYY-MM-DD","toDate":"YYYY-MM-DD"}'
-                         [ngModel]="newSourceParams()" (ngModelChange)="newSourceParams.set($event)"
-                         [disabled]="rendering()" autocomplete="off" />
-                  <span class="hint">JSON string with customerUid, fromDate, toDate for AR Statement.</span>
+                  <app-uid-picker id="newCustomerUid" name="newCustomerUid"
+                                  [(ngModel)]="newCustomerUid"
+                                  [search]="searchCustomers"
+                                  placeholder="Choose the customer"
+                                  [required]="true" />
+                </div>
+                <div class="erp-field">
+                  <label for="newAsAt">
+                    Balance as at <span class="text-danger" aria-hidden="true">*</span>
+                  </label>
+                  <input id="newAsAt" required name="newAsAt" type="date" class="form-control"
+                         [ngModel]="newAsAt()" (ngModelChange)="newAsAt.set($event)"
+                         [disabled]="rendering()" />
                 </div>
               }
             </div>
@@ -125,9 +132,9 @@
             <button type="submit" class="btn btn-primary mt-2" [disabled]="rendering()">
               @if (rendering()) {
                 <span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
-                Rendering…
+                Making…
               } @else {
-                Render
+                Make PDF
               }
             </button>
           </form>
@@ -156,10 +163,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-file-earmark-pdf" aria-hidden="true"></i>
-            No documents found. Render one above.
-          </div>
+          <app-empty-list icon="bi-file-earmark-pdf" [filtered]="hasFilter()" (cleared)="clearFilters()">
+            No documents yet. Make one above.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -168,10 +174,9 @@
                 <tr>
                   <th scope="col">Document #</th>
                   <th scope="col">Type</th>
-                  <th scope="col">Source Type</th>
-                  <th scope="col">Generated At</th>
-                  <th scope="col">Generated By</th>
-                  <th scope="col" class="num">Size (bytes)</th>
+                  <th scope="col">Made at</th>
+                  <th scope="col">Made by</th>
+                  <th scope="col" class="num">Size</th>
                   <th scope="col"><span class="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
@@ -189,10 +194,9 @@
                         {{ doc.documentType | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ doc.sourceType }}</td>
-                    <td class="text-muted">{{ doc.generatedAt | slice:0:10 }}</td>
-                    <td class="text-muted">{{ doc.generatedBy }}</td>
-                    <td class="num">{{ doc.byteSize }}</td>
+                    <td class="text-muted">{{ doc.generatedAt | appDate:'datetime' }}</td>
+                    <td class="text-muted">{{ userNames().get(doc.generatedBy) ?? '—' }}</td>
+                    <td class="num">{{ fileSize(doc.byteSize) }}</td>
                     <td>
                       <div class="d-flex gap-1">
                         <a class="btn btn-sm btn-outline-primary"

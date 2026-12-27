@@ -121,7 +121,7 @@ public class IncomeStatementBuilder {
         BigDecimal checkCmp = typeNetIncome(typesComparative);
         AmountPairDto expected = AmountPairDto.of(checkCur, checkCmp);
         ReconciliationDto recon = ReconciliationDto.of(
-                "P&L net == period INCOME − EXPENSE movement", netProfit, expected);
+                "Net profit agrees with the ledger", netProfit, expected);
 
         // Assemble sections list
         List<StatementSectionDto> sectionList = List.of(

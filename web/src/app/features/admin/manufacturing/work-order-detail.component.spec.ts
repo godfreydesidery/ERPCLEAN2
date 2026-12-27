@@ -19,6 +19,7 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { ManufacturingService } from './manufacturing.service';
 import { WorkOrderDetailComponent } from './work-order-detail.component';
 import type { WorkOrderDto } from './models/manufacturing.model';
+import { ReferenceOptionsService } from '../reference-picker/reference-options.service';
 
 vi.useFakeTimers();
 
@@ -87,6 +88,8 @@ function makeBed(
     imports: [WorkOrderDetailComponent],
     providers: [
       provideRouter([]),
+      // The pickers' own lists are covered by the reference picker's spec.
+      { provide: ReferenceOptionsService, useValue: { load: () => of([]) } },
       { provide: ManufacturingService, useValue: svc },
       { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
       // Stubs for services added by loadBranchOptions (resolves org→company→branches)

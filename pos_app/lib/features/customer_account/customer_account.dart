@@ -321,7 +321,8 @@ class _DebtPaymentDialog extends ConsumerStatefulWidget {
 class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
   late final TextEditingController _amount = TextEditingController(
       text: widget.account.outstanding > 0
-          ? widget.account.outstanding.toStringAsFixed(minorUnitsFor(widget.account.currency))
+          ? groupAmount(
+              widget.account.outstanding.toStringAsFixed(minorUnitsFor(widget.account.currency)))
           : '');
   final TextEditingController _ref = TextEditingController();
   TenderType _type = TenderType.cash;
@@ -341,7 +342,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
     super.dispose();
   }
 
-  double get _value => double.tryParse(_amount.text.trim()) ?? 0;
+  double get _value => parseAmount(_amount.text) ?? 0;
 
   Future<void> _submit() async {
     if (_busy) return;
@@ -413,7 +414,7 @@ class _DebtPaymentDialogState extends ConsumerState<_DebtPaymentDialog> {
                   controller: _amount,
                   autofocus: true,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  inputFormatters: [decimalInputFormatter],
+                  inputFormatters: [amountInputFormatter],
                   decoration:
                       InputDecoration(labelText: context.l10n.acctAmountPaid(a.currency)),
                   onChanged: (_) => setState(() {}),

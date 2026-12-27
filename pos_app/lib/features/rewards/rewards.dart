@@ -305,7 +305,7 @@ class _SellVoucherDialogState extends ConsumerState<_SellVoucherDialog>
   Future<void> _save() async {
     final t = context.l10n;
     final session = ref.read(appControllerProvider).shift;
-    final amount = double.tryParse(_amount.text.trim()) ?? 0;
+    final amount = parseAmount(_amount.text) ?? 0;
     final reference = _reference.text.trim();
     if (!waiting) {
       if (ref.read(offlineControllerProvider).offline) return showToast(context, t.rwdOnlineOnly);
@@ -359,7 +359,7 @@ class _SellVoucherDialogState extends ConsumerState<_SellVoucherDialog>
             autofocus: true,
             big: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: [decimalInputFormatter]),
+            inputFormatters: [amountInputFormatter]),
         const SizedBox(height: 12),
         MoneyTenderField(value: _type, onChanged: (v) => setState(() => _type = v)),
         if (_type != TenderType.cash) ...[

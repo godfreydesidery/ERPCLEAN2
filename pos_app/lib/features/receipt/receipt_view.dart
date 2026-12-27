@@ -214,6 +214,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     // A later shift takes back items, never the whole sale in one go.
     final canReverse = allowed && (supervisor || ownShift) && !_hasReturns;
     final voided = _reversed || r.invoice.status.isVoid;
+    final change = widget.reprint || voided ? 0.0 : r.changeToGive;
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
       child: ConstrainedBox(
@@ -247,6 +248,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
               ),
             ),
             const Divider(height: 1),
+            if (change > 0) _changePanel(change),
             Flexible(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.all(8),
@@ -323,6 +325,27 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The money to hand back, large, until the cashier closes the receipt.
+  Widget _changePanel(double change) {
+    return Container(
+      key: const Key('receipt-change'),
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+      color: AppColors.okSoft,
+      child: Row(
+        children: [
+          Text(context.l10n.payChange,
+              style: const TextStyle(
+                  fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.payD)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: NumText(formatMoneyParts(change, r.invoice.currency),
+                style: numStyle(size: 32, weight: FontWeight.w800, color: AppColors.payD)),
+          ),
+        ],
       ),
     );
   }

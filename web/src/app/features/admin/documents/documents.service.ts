@@ -126,3 +126,10 @@ export class DocumentsService {
     return this.http.put<DocumentBrandingDto>(`${this.base}/branding`, request);
   }
 }
+
+/** `23.4 KB`: a file size people can read. Counts arrive as text. */
+export function fileSize(bytes: string | number | null | undefined): string {
+  const n = Number(bytes ?? 0);
+  if (!Number.isFinite(n) || n <= 0) return '—';
+  return n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`;
+}

@@ -7,6 +7,7 @@ import com.erp.modules.reporting.domain.dto.IncomeStatementDto;
 import com.erp.modules.reporting.domain.dto.StatementHeaderDto;
 import com.erp.modules.reporting.domain.dto.StatementLineDto;
 import com.erp.modules.reporting.domain.dto.StatementSectionDto;
+import com.erp.modules.reporting.domain.enums.StatementSection;
 import com.erp.modules.reporting.export.StatementRenderModel.Row;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -29,9 +30,12 @@ public class StatementModelFlattener {
             }
             rows.add(Row.subtotal("Total " + sec.title(),
                     sec.subtotal().current(), sec.subtotal().comparative()));
+            // Gross profit belongs straight after what it is made of, before operating expenses.
+            if (sec.sectionKey() == StatementSection.COST_OF_SALES) {
+                rows.add(Row.subtotal("Gross Profit",
+                        dto.grossProfit().current(), dto.grossProfit().comparative()));
+            }
         }
-        rows.add(Row.subtotal("Gross Profit",
-                dto.grossProfit().current(), dto.grossProfit().comparative()));
         rows.add(Row.total("Net Profit",
                 dto.netProfit().current(), dto.netProfit().comparative()));
         rows.add(Row.reconciliation(dto.reconciliation().label(),

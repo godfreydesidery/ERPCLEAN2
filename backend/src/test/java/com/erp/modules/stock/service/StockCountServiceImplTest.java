@@ -719,4 +719,20 @@ class StockCountServiceImplTest {
             throw new RuntimeException(e);
         }
     }
+
+    /** #563 W7: the list showed 0 lines for every count because it never loads them. */
+    @Test
+    void theListSaysHowManyLinesEachCountHas() {
+        StockCount withLines = mock(StockCount.class);
+        when(withLines.getId()).thenReturn(1L);
+        StockCount empty = mock(StockCount.class);
+        when(empty.getId()).thenReturn(2L);
+        when(counts.findByCompanyIdAndBranchId(COMPANY_ID, BRANCH_ID, Pageable.unpaged()))
+                .thenReturn(new org.springframework.data.domain.PageImpl<>(List.of(withLines, empty)));
+        when(countLines.countLinesByCount(COMPANY_ID, List.of(1L, 2L)))
+                .thenReturn(List.<Object[]>of(new Object[] {1L, 586L}));
+
+        assertThat(service.list(Pageable.unpaged()).map(StockCountDto::lineCount))
+                .containsExactly(586, 0);
+    }
 }

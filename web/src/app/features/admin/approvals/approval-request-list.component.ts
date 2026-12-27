@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DecimalPipe, SlicePipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -17,6 +17,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { documentTypeLabel } from './document-type.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +29,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-approval-request-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, SlicePipe, PaginatorComponent],
+  imports: [EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './approval-request-list.component.html',
   styleUrl: './approval-request-list.component.scss',
 })

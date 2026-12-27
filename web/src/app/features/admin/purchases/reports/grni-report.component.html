@@ -24,14 +24,14 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grni-from">
               Received from <span class="text-muted small">(optional)</span>
             </label>
             <input id="grni-from" name="grni-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="grni-to">
               Received to <span class="text-muted small">(optional)</span>
             </label>
@@ -133,11 +133,11 @@
 
           <h2 class="h5">Goods Received Not Invoiced</h2>
           <p class="text-muted small mb-1">
-            @if (r.fromDate) { Received from {{ r.fromDate }} } @else { Received }
-            to {{ r.toDate ?? 'today' }}
+            @if (r.fromDate) { Received from {{ r.fromDate | appDate }} } @else { Received }
+            to {{ (r.toDate | appDate) || 'today' }}
             @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
             @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <p class="text-muted small mb-3">
             Unbilled = received − returned − billed on supplier bills past draft. Quantities are in
@@ -193,7 +193,7 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/goods-receipts/uid', row.grnUid]">{{ row.grnNumber }}</a>
                     </td>
-                    <td class="small">{{ row.receivedDate ?? '—' }}</td>
+                    <td class="small">{{ (row.receivedDate | appDate) || '—' }}</td>
                     <td>{{ row.supplierName }}</td>
                     <td class="small">{{ row.branchName }}</td>
                     <td class="mono">{{ row.productCode }}</td>

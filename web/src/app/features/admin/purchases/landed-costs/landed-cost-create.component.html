@@ -29,7 +29,7 @@
         </div>
       }
 
-      <form (ngSubmit)="submit()" aria-label="Create landed cost">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create landed cost">
 
         <!-- Allocation Basis + Notes -->
         <div class="erp-form-grid mb-3">
@@ -66,6 +66,7 @@
               [search]="searchGr"
               placeholder="Select receipt to add"
               (ngModelChange)="pickedGrUid.set($event)" />
+            <app-lookup-notice [state]="receiptsState()" what="goods receipt" />
           </div>
           <button type="button" class="btn btn-outline-secondary align-self-end"
                   (click)="addGr()" [disabled]="!pickedGrUid()">
@@ -100,19 +101,19 @@
 
         @if (charges().length > 0) {
           <div class="erp-table-wrap mb-3">
-            <table class="erp-table">
+            <table class="erp-table line-table">
               <caption class="visually-hidden">Charge lines</caption>
               <thead>
                 <tr>
                   <th scope="col">Charge Type</th>
-                  <th scope="col" class="num">Amount</th>
+                  <th scope="col" class="num" style="width:12rem">Amount</th>
                   <th scope="col"><span class="visually-hidden">Remove</span></th>
                 </tr>
               </thead>
               <tbody>
                 @for (charge of charges(); track $index; let i = $index) {
-                  <tr>
-                    <td>
+                  <tr class="line-card">
+                    <td data-label="Charge type">
                       <select class="form-select form-select-sm"
                               [id]="'chargeType-' + i"
                               [name]="'chargeType-' + i"
@@ -121,20 +122,19 @@
                               (ngModelChange)="updateChargeType(i, $event)"
                               [disabled]="submitting()">
                         @for (t of chargeTypeOptions; track t) {
-                          <option [value]="t">{{ t }}</option>
+                          <option [value]="t">{{ t | enumLabel }}</option>
                         }
                       </select>
                     </td>
-                    <td>
+                    <td data-label="Amount">
                       <input type="number" class="form-control form-control-sm"
-                             style="max-width:140px"
                              [id]="'chargeAmt-' + i"
                              [name]="'chargeAmt-' + i"
                              [attr.aria-label]="'Amount for charge ' + (i + 1)"
                              [ngModel]="charge.amount"
                              (ngModelChange)="updateChargeAmount(i, $event)"
                              min="0.01" step="any"
-                             [disabled]="submitting()" />
+                             [disabled]="submitting()" required />
                     </td>
                     <td>
                       @if (charges().length > 1) {

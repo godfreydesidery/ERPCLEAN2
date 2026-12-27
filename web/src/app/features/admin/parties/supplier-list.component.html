@@ -70,7 +70,7 @@
 
     @if (showCreateForm()) {
       <app-modal title="New supplier" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createSupplierForm"
+      <form appRequiredFields id="createSupplierForm"
             (ngSubmit)="create()" aria-label="Create supplier">
         <div>
           <!-- Row 1: core fields -->
@@ -199,10 +199,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-truck" aria-hidden="true"></i>
+          <app-empty-list icon="bi-truck" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No suppliers yet. Add one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">

@@ -56,7 +56,7 @@
           <h2>Open New Fiscal Year</h2>
         </div>
         <div class="erp-card__body">
-          <form id="openYearForm" class="erp-form-grid"
+          <form appRequiredFields id="openYearForm" class="erp-form-grid"
                 (ngSubmit)="openFiscalYear()" aria-label="Open fiscal year">
             <div class="erp-field">
               <label class="form-label" for="yearCode">
@@ -117,7 +117,7 @@
             <div class="erp-card" style="min-width:180px">
               <div class="erp-card__body py-2 px-3">
                 <div class="fw-semibold small">{{ fy.yearCode }}</div>
-                <div class="text-muted small">{{ fy.startDate }} – {{ fy.endDate }}</div>
+                <div class="text-muted small">{{ fy.startDate | appDate }} – {{ fy.endDate | appDate }}</div>
                 <span class="status-tag mt-1 d-inline-flex"
                       [class.status-tag--ok]="fy.status === 'OPEN'"
                       [class.status-tag--neutral]="fy.status !== 'OPEN'">
@@ -169,8 +169,8 @@
                 @for (p of periods(); track p.uid) {
                   <tr [class.is-muted]="p.status === 'CLOSED'">
                     <td class="fw-semibold">{{ p.periodNo }}</td>
-                    <td class="small">{{ p.startDate }}</td>
-                    <td class="small">{{ p.endDate }}</td>
+                    <td class="small">{{ p.startDate | appDate }}</td>
+                    <td class="small">{{ p.endDate | appDate }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="p.status === 'OPEN'"
@@ -212,7 +212,7 @@
                (closed)="cancelClose()">
       <form (ngSubmit)="confirmClose()" aria-label="Close period">
         <p class="small text-muted mb-2">
-          {{ target.startDate }} to {{ target.endDate }}. Postings to this period are blocked until it
+          {{ target.startDate | appDate }} to {{ target.endDate | appDate }}. Postings to this period are blocked until it
           is reopened, and reopening needs a second person.
         </p>
         <h3 class="h6 mb-2">Before you close</h3>
@@ -315,7 +315,7 @@
   @if (reopenTarget(); as target) {
     <app-modal [title]="'Reopen period ' + target.periodNo + '?'" size="sm" [busy]="reopening()"
                (closed)="cancelReopen()">
-      <form (ngSubmit)="confirmReopen()" aria-label="Reopen period">
+      <form appRequiredFields (ngSubmit)="confirmReopen()" aria-label="Reopen period">
         <p id="reopenExplain" class="small text-muted mb-2">
           The period accepts postings again, which can change figures already reported for it.
           A second person who may reopen periods must approve by entering their own username and

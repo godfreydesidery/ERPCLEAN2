@@ -10,6 +10,7 @@ import { StockCountDto } from './stock-count.model';
 import { StockCountService } from './stock-count.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -20,7 +21,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-stock-count-list',
-  imports: [EnumLabelPipe, RouterLink, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, PaginatorComponent],
   templateUrl: './stock-count-list.component.html',
   styleUrl: './stock-count-list.component.scss',
 })

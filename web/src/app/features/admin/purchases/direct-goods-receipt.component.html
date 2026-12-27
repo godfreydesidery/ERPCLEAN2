@@ -28,7 +28,7 @@
       @case ('error') {
         <p class="text-danger mb-3" role="alert">
           <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-          Could not load companies. Is the API running?
+          Could not load companies. Please try again.
         </p>
       }
       @default {
@@ -124,7 +124,7 @@
           <h2>Add an item</h2>
         </div>
         <div class="erp-card__body">
-          <form (ngSubmit)="addLine()" aria-label="Add an item to this delivery">
+          <form appRequiredFields (ngSubmit)="addLine()" aria-label="Add an item to this delivery">
             <div class="erp-form-grid mb-2">
               <!-- Product picker -->
               <div class="erp-field position-relative" style="grid-column:span 2">
@@ -141,7 +141,7 @@
                        [attr.aria-expanded]="productResults().length > 0"
                        aria-haspopup="listbox"
                        aria-autocomplete="list"
-                       [attr.aria-label]="selectedProduct() ? 'Item: ' + selectedProduct()!.label : 'Search item'" />
+                       [attr.aria-label]="selectedProduct() ? 'Item: ' + selectedProduct()!.label : 'Search item'" required />
                 @if (selectedProduct()) {
                   <div class="d-flex align-items-center gap-1 mt-1">
                     <i class="bi bi-check-circle-fill text-success small" aria-hidden="true"></i>
@@ -174,7 +174,7 @@
                 <select id="drUnit" name="drUnit" class="form-select"
                         [ngModel]="newLineUnitUid()"
                         (ngModelChange)="onUnitChange($event)"
-                        [disabled]="submitting() || lineUnits().length === 0">
+                        [disabled]="submitting() || lineUnits().length === 0" required>
                   <option value="">Select a unit…</option>
                   @for (u of lineUnits(); track u.uid) {
                     <option [value]="u.uid">{{ u.name }} ({{ u.code }})</option>
@@ -189,7 +189,7 @@
                 </label>
                 <input id="drQty" name="drQty" type="number" min="0" step="any" class="form-control"
                        [ngModel]="newLineQty()" (ngModelChange)="newLineQty.set($event)"
-                       [disabled]="submitting()" />
+                       [disabled]="submitting()" required />
               </div>
 
               <!-- Unit cost -->
@@ -200,13 +200,13 @@
                 <input id="drCost" name="drCost" type="text" inputmode="decimal" autocomplete="off" class="form-control"
                        [ngModel]="newLineCost()" (ngModelChange)="onUnitCostChange($event)"
                        [disabled]="submitting()"
-                       [attr.aria-describedby]="costSuggestion() ? 'drCostHelp drCostHint' : 'drCostHelp'" />
+                       [attr.aria-describedby]="costSuggestion() ? 'drCostHelp drCostHint' : 'drCostHelp'" required />
                 <span id="drCostHelp" class="form-text small">What you paid, per unit above.</span>
                 <!-- Provenance of a pre-filled cost. Absent (and silent) when nothing was found. -->
                 @if (costSuggestion(); as suggestion) {
                   <p id="drCostHint" class="form-text small text-muted mb-0" aria-live="polite">
                     {{ costSourceLabel(suggestion.source)
-                    }}@if (suggestion.asOf) {, {{ suggestion.asOf | date: 'd MMM y' }}}. Change it if
+                    }}@if (suggestion.asOf) {, {{ suggestion.asOf | appDate }}}. Change it if
                     this delivery cost something else.
                     @if (costCurrencyMismatch()) {
                       <span class="d-block text-warning-emphasis">

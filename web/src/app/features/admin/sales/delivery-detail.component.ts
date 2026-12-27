@@ -1,6 +1,6 @@
 import { LineBatchTagsComponent } from '../stock/batches/line-batch-tags.component';
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DecimalPipe } from '@angular/common';
 import { Component, computed, DestroyRef, inject, input, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, RouterLink } from '@angular/router';
@@ -14,6 +14,7 @@ import { SalesOrdersService } from './sales-orders.service';
 import { baseToUnit } from './line-units';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +26,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-delivery-detail',
-  imports: [LineBatchTagsComponent, EnumLabelPipe, RouterLink, DatePipe, DecimalPipe],
+  imports: [AppDatePipe, LineBatchTagsComponent, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './delivery-detail.component.html',
   styleUrl: './delivery-detail.component.scss',
 })
@@ -67,6 +68,14 @@ export class DeliveryDetailComponent {
   // ── Derived ──────────────────────────────────────────────────────────────────
   readonly isDraft = computed(() => this.delivery()?.status === 'DRAFT');
   readonly isConfirmed = computed(() => this.delivery()?.status === 'CONFIRMED');
+
+  /** Nothing left to invoice: the server refuses a second invoice, so the button is not offered (W12). */
+  readonly fullyInvoiced = computed(() => {
+    const lines = this.delivery()?.lines ?? [];
+    return lines.length > 0 && lines.every((l) => +l.qtyInvoicedBase >= +l.qtyDeliveredBase);
+  });
+
+  readonly canViewInvoice = computed(() => this.session.hasPermission('SALES.INVOICE.VIEW'));
 
   readonly deliveryLabel = computed(() => this.delivery()?.deliveryNumber ?? 'DRAFT');
 

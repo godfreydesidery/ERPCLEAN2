@@ -63,11 +63,11 @@
               </div>
               <div class="col-sm-6 col-md-4">
                 <div class="small text-muted">Bill Date</div>
-                <div>{{ b.billDate }}</div>
+                <div>{{ b.billDate | appDate }}</div>
               </div>
               <div class="col-sm-6 col-md-4">
                 <div class="small text-muted">Due Date</div>
-                <div>{{ b.dueDate ?? '—' }}</div>
+                <div>{{ (b.dueDate | appDate) || '—' }}</div>
               </div>
               <div class="col-sm-6 col-md-3">
                 <div class="small text-muted">Net Amount</div>

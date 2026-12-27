@@ -1,17 +1,16 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, map, merge, of, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
 import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
-import { DocumentsService } from './documents.service';
+import { DocumentsService, fileSize } from './documents.service';
 import type { GeneratedDocumentPage } from './documents.service';
 import {
   DocumentType,
@@ -22,9 +21,15 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { SalesService } from '../sales/sales.service';
 import { SalesOrdersService } from '../sales/sales-orders.service';
 import { PurchasesService } from '../purchases/purchases.service';
-import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
+import { UidPickerComponent, UidOption, UidSearchFn } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { UserNamesService } from '../user/user-names.service';
+import { CustomerService } from '../parties/customer.service';
+import { todayLocal } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -36,7 +41,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-document-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe, PaginatorComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, UidPickerComponent],
   templateUrl: './document-list.component.html',
   styleUrl: './document-list.component.scss',
 })
@@ -47,6 +52,7 @@ export class DocumentListComponent {
   private readonly salesService = inject(SalesService);
   private readonly soService = inject(SalesOrdersService);
   private readonly purchasesService = inject(PurchasesService);
+  private readonly customerService = inject(CustomerService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
 
@@ -57,7 +63,9 @@ export class DocumentListComponent {
 
   // ── Filters ──────────────────────────────────────────────────────────────────
   readonly filterType = signal<DocumentType | ''>('');
-  readonly filterSourceUid = signal('');
+  readonly filterFrom = signal('');
+  readonly filterTo = signal('');
+  readonly hasFilter = computed(() => !!(this.filterType() || this.filterFrom() || this.filterTo()));
 
   // ── List state ───────────────────────────────────────────────────────────────
   readonly rows = signal<GeneratedDocumentDto[]>([]);
@@ -70,13 +78,25 @@ export class DocumentListComponent {
   });
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
+  /** User id to name; the list carries the id only (W19). Empty when users cannot be read. */
+  readonly userNames = toSignal(inject(UserNamesService).byId(), { initialValue: new Map<string, string>() });
+  protected readonly fileSize = fileSize;
   readonly isEmpty = computed(() => this.state() === 'idle' && this.rows().length === 0);
 
   // ── Render form ───────────────────────────────────────────────────────────────
   readonly showRenderForm = signal(false);
   readonly newDocType = signal<DocumentType>('INVOICE');
   readonly newSourceUid = signal('');
-  readonly newSourceParams = signal('');
+  /** Customer statement: whose, and up to which day. */
+  readonly newCustomerUid = signal('');
+  readonly newAsAt = signal(todayLocal());
+  readonly searchCustomers: UidSearchFn = (term) => {
+    const companyId = this.selectedCompanyId();
+    if (!companyId) return of([]);
+    return this.customerService.list(companyId, term || undefined, 0, 20).pipe(
+      map(({ rows }) => rows.map((c) => ({ uid: c.uid, label: c.displayName, hint: c.code }))),
+    );
+  };
   readonly rendering = signal(false);
   readonly formError = signal<string | null>(null);
 
@@ -95,7 +115,7 @@ export class DocumentListComponent {
 
   readonly documentTypes: Array<{ value: DocumentType; label: string }> = [
     { value: 'INVOICE', label: 'Invoice' },
-    { value: 'AR_STATEMENT', label: 'AR Statement' },
+    { value: 'AR_STATEMENT', label: 'Customer statement' },
     { value: 'PURCHASE_ORDER', label: 'Purchase Order' },
     { value: 'GOODS_RECEIPT', label: 'Goods Receipt' },
     { value: 'DELIVERY_NOTE', label: 'Delivery Note' },
@@ -129,7 +149,9 @@ export class DocumentListComponent {
             page,
             DEFAULT_SIZE,
             this.filterType() || undefined,
-            this.filterSourceUid().trim() || undefined,
+            undefined,
+            this.filterFrom() ? new Date(`${this.filterFrom()}T00:00:00`).toISOString() : undefined,
+            this.filterTo() ? new Date(`${this.filterTo()}T23:59:59.999`).toISOString() : undefined,
           );
         }),
         takeUntilDestroyed(),
@@ -225,6 +247,13 @@ export class DocumentListComponent {
     this.load(0);
   }
 
+  clearFilters(): void {
+    this.filterType.set('');
+    this.filterFrom.set('');
+    this.filterTo.set('');
+    this.load(0);
+  }
+
   goToPage(page: number): void { this.load(page); }
 
   prevPage(): void {
@@ -246,7 +275,8 @@ export class DocumentListComponent {
   private resetRenderForm(): void {
     this.newDocType.set('INVOICE');
     this.newSourceUid.set('');
-    this.newSourceParams.set('');
+    this.newCustomerUid.set('');
+    this.newAsAt.set(todayLocal());
     this.formError.set(null);
   }
 
@@ -257,16 +287,15 @@ export class DocumentListComponent {
   submitRender(): void {
     const docType = this.newDocType();
     const sourceUid = this.newSourceUid().trim();
-    const sourceParams = this.newSourceParams().trim();
 
     if (docType === 'AR_STATEMENT') {
-      if (!sourceParams) {
-        this.formError.set('Source params (JSON) are required for AR Statement.');
+      if (!this.newCustomerUid() || !this.newAsAt()) {
+        this.formError.set('Choose the customer and the date.');
         return;
       }
     } else {
       if (!sourceUid) {
-        this.formError.set('Source UID is required.');
+        this.formError.set('Choose the document.');
         return;
       }
     }
@@ -276,8 +305,10 @@ export class DocumentListComponent {
 
     const request: RenderDocumentRequest = {
       documentType: docType,
-      sourceUid: sourceUid || undefined,
-      sourceParams: sourceParams || undefined,
+      sourceUid: docType === 'AR_STATEMENT' ? undefined : sourceUid,
+      sourceParams: docType === 'AR_STATEMENT'
+        ? JSON.stringify({ customerUid: this.newCustomerUid(), asAt: this.newAsAt() })
+        : undefined,
     };
 
     this.docService.render(request).subscribe({
@@ -285,11 +316,11 @@ export class DocumentListComponent {
         this.rendering.set(false);
         this.resetRenderForm();
         this.showRenderForm.set(false);
-        this.alerts.success('Document rendered', doc.documentNumber);
+        this.alerts.success('PDF made', doc.documentNumber);
         this.load(this.currentPage());
       },
       error: (err: unknown) => {
-        this.formError.set(this.messageFrom(err, 'Could not render document.'));
+        this.formError.set(this.messageFrom(err, 'Could not make the PDF.'));
         this.rendering.set(false);
       },
     });

@@ -13,6 +13,7 @@ import { ExportFormat } from './models/reporting.model';
 import { PlanningReportsService } from './planning-reports.service';
 import { downloadBlob } from './reporting.utils';
 import { StatementBranchFilterState } from './statement-branch-filter';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -28,7 +29,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-cash-forecast',
-  imports: [FormsModule, UidPickerComponent, TrendChartComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent, TrendChartComponent],
   templateUrl: './cash-forecast.component.html',
   styleUrl: './cash-forecast.component.scss',
 })

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -21,6 +20,7 @@ import {
 import { PurchaseReportPickersService } from './purchase-report-pickers.service';
 import { PurchaseReportService } from './purchase-report.service';
 import { serverMessage } from './purchase-report.utils';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -37,7 +37,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-purchase-price-variance',
-  imports: [FormsModule, DatePipe, RouterLink, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './purchase-price-variance.component.html',
   styleUrl: './purchase-reports.scss',
 })

@@ -178,6 +178,22 @@ class MobileTillServiceImplTest {
     }
 
     @Test
+    void sellerWhoCountsBlind_getsTheNumberOfSales_butNotTheirTotal() {
+        existingTill();
+        openShift(Instant.now());
+        when(invoices.countByPosSession(60L)).thenReturn(3L);
+        when(invoices.sumGrossByPosSession(60L)).thenReturn(new BigDecimal("4500"));
+        when(permissions.hasPermission(any(), eq("POS.SESSION.RECONCILE"), anyLong()))
+                .thenReturn(false);
+
+        MobileTillStatusDto s = service.status();
+
+        assertThat(s.canSell()).isTrue();
+        assertThat(s.salesCount()).isEqualTo(3);
+        assertThat(s.salesTotal()).isNull();
+    }
+
+    @Test
     void withoutTheAddOn_statusSaysSo_andOpenIsRefused() {
         when(gate.hasAddOnInCompany(COMPANY, AddOn.MOBILE_POS)).thenReturn(false);
         MobileTillStatusDto s = service.status();

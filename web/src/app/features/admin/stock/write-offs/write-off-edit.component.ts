@@ -15,6 +15,7 @@ import { StockLocationService } from '../locations/stock-location.service';
 import { MyWriteOffsComponent } from './my-write-offs.component';
 import { KITCHEN_REASONS, WRITE_OFF_REASONS, WriteOffDto, WriteOffReason } from './write-off.model';
 import { WriteOffService } from './write-off.service';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 interface LineForm {
   key: number;
@@ -34,7 +35,7 @@ interface LineForm {
  */
 @Component({
   selector: 'app-write-off-edit',
-  imports: [FormsModule, RouterLink, AppDatePipe, UidPickerComponent, MyWriteOffsComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, AppDatePipe, UidPickerComponent, MyWriteOffsComponent],
   templateUrl: './write-off-edit.component.html',
 })
 export class WriteOffEditComponent implements OnInit {

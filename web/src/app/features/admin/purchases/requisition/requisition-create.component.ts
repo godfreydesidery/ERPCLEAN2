@@ -15,6 +15,7 @@ import { Observable, map, tap } from 'rxjs';
 import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid-picker.component';
 import { CreatePurchaseRequisitionRequest, RequisitionLineRequest } from './purchase-requisition.model';
 import { PurchaseRequisitionService } from './purchase-requisition.service';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 /** A single line item in the creation form */
 interface LineEntry {
@@ -34,7 +35,7 @@ function blankLine(): LineEntry {
 
 @Component({
   selector: 'app-requisition-create',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './requisition-create.component.html',
   styleUrl: './requisition-create.component.scss',
 })

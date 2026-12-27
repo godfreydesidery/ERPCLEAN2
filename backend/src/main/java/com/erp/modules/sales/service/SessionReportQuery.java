@@ -7,6 +7,7 @@ import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.BranchReadScope;
+import com.erp.platform.security.PermissionResolver;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -40,13 +41,16 @@ public class SessionReportQuery {
     private final BranchReadGuard  branchGuard;
     private final CompanyCalendar  calendar;
     private final ScopeGuard       scopeGuard;
+    private final PermissionResolver permissions;
 
     public SessionReportQuery(JdbcTemplate jdbc, BranchReadGuard branchGuard,
-                              CompanyCalendar calendar, ScopeGuard scopeGuard) {
+                              CompanyCalendar calendar, ScopeGuard scopeGuard,
+                              PermissionResolver permissions) {
         this.jdbc        = jdbc;
         this.branchGuard = branchGuard;
         this.calendar    = calendar;
         this.scopeGuard  = scopeGuard;
+        this.permissions = permissions;
     }
 
     /** The search filters; every one optional except the dates. */
@@ -129,6 +133,9 @@ public class SessionReportQuery {
         List<Object> pageParams = new ArrayList<>(params);
         pageParams.add(pageSize);
         pageParams.add((long) pageNo * pageSize);
+        // Someone who counts blind does not see an unsettled shift's takings (#563 P7).
+        boolean seesTakings = permissions.hasPermission(principal,
+                PosSessionServiceImpl.PAYOUT_APPROVAL_PERMISSION, System.currentTimeMillis());
         // Sales = the Z-read total: paid sales less the item returns recorded in the session.
         List<SessionSearchRowDto> rows = jdbc.query("""
                 SELECT s.uid, s.session_number, s.status, b.name AS branch_name, t.name AS till_name,
@@ -151,7 +158,9 @@ public class SessionReportQuery {
                 PosSessionStatus.valueOf(rs.getString("status")),
                 rs.getString("branch_name"), rs.getString("till_name"),
                 rs.getString("cashier_name"), instant(rs.getTimestamp("opened_at")),
-                instant(rs.getTimestamp("closed_at")), rs.getBigDecimal("sales"),
+                instant(rs.getTimestamp("closed_at")),
+                seesTakings || PosSessionStatus.RECONCILED.name().equals(rs.getString("status"))
+                        ? rs.getBigDecimal("sales") : null,
                 rs.getLong("sales_count")), pageParams.toArray());
 
         return new PageImpl<>(rows, PageRequest.of(pageNo, pageSize), total == null ? 0 : total);

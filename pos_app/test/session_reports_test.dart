@@ -89,6 +89,7 @@ class _StubSessions implements SessionService {
   String? lastTillUid;
   Object? searchError;
   String reportStatus = 'RECONCILED';
+  bool hideTakings = false;
 
   @override
   Future<List<SessionSearchRow>> search({
@@ -106,7 +107,7 @@ class _StubSessions implements SessionService {
         'uid': 'S9', 'sessionNumber': 'POS-0042', 'status': reportStatus,
         'branchName': 'Arusha', 'tillName': 'Counter 1', 'cashierName': 'Farida',
         'openedAt': '2026-11-30T05:00:00Z', 'closedAt': '2026-11-30T19:00:00Z',
-        'salesAmount': 118000, 'salesCount': '2',
+        'salesAmount': hideTakings ? null : 118000, 'salesCount': '2',
       }),
     ];
   }
@@ -114,8 +115,17 @@ class _StubSessions implements SessionService {
   @override
   Future<SessionReport> report(String uid) async {
     calls.add('report $uid');
-    return SessionReport.fromJson(
-        _reportJson(status: reportStatus, provisional: reportStatus != 'RECONCILED'));
+    final json = _reportJson(status: reportStatus, provisional: reportStatus != 'RECONCILED');
+    if (hideTakings) {
+      json['zRead'] = <String, dynamic>{
+        'sessionUid': 'S9', 'openingFloatAmount': 50000, 'totalSalesAmount': null,
+        'cashTenderAmount': null, 'expectedCashAmount': null, 'invoiceCount': '2',
+        'tenderSubtotals': <Object>[], 'breakdown': null,
+      };
+      json['items'] = <Object>[];
+      json['waiters'] = <Object>[];
+    }
+    return SessionReport.fromJson(json);
   }
 
   @override
@@ -273,6 +283,22 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('Provisional'), findsOneWidget);
       expect(find.text('Z-read copy'), findsNothing);
+    });
+
+    testWidgets('withheld takings are said to be hidden, never shown as zero (P7)', (tester) async {
+      final sessions = _StubSessions()
+        ..reportStatus = 'CLOSED'
+        ..hideTakings = true;
+      await _openDrawer(tester, _app({Perms.sessionView}), sessions);
+      await tester.tap(find.text('Session reports'));
+      await tester.pumpAndSettle();
+      expect(find.text('-'), findsOneWidget);
+      await tester.tap(find.textContaining('POS-0042'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('totals are hidden'), findsOneWidget);
+      expect(find.textContaining('2 paid sales'), findsOneWidget);
+      expect(find.text('Items sold'), findsNothing);
+      expect(find.text('Net sales'), findsNothing);
     });
 
     testWidgets('an older server says it has no session reports yet', (tester) async {

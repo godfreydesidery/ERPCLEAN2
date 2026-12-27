@@ -18,13 +18,15 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
 
 @Component({
   selector: 'app-agent-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './agent-list.component.html',
   styleUrl: './agent-list.component.scss',
 })
@@ -205,17 +207,17 @@ export class AgentListComponent {
     const companyId = this.selectedCompanyId();
     const displayName = this.newDisplayName().trim();
     if (!companyId || !displayName) {
-      this.formError.set('Company and display name are required.');
+      this.formError.set('Display name is required.');
       return;
     }
     // BR-PARTY-04: BUSINESS must have a TIN — client guard saves a round-trip.
     if (this.newPartyType() === 'BUSINESS' && !this.newTin().trim()) {
-      this.formError.set('A business party must have a TIN (BR-PARTY-04).');
+      this.formError.set('A business must have a TIN.');
       return;
     }
     // BR-PARTY-10: INTERNAL agent must reference an app user.
     if (this.newAgentKind() === 'INTERNAL' && !this.newAppUserId()) {
-      this.formError.set('An internal agent must reference an app user (BR-PARTY-10).');
+      this.formError.set('Choose the user this internal agent is.');
       return;
     }
     this.saving.set(true);

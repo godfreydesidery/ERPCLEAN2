@@ -58,7 +58,7 @@
           <div class="erp-card__body">
             @if (isReversed()) {
               <p class="small text-muted mb-2">
-                This receipt was reversed on {{ r.reversedAt?.slice(0, 10) }}. Its invoices are owed
+                This receipt was reversed on {{ r.reversedAt | appDate }}. Its invoices are owed
                 again and the money has been taken back out of the cash book.
               </p>
             }
@@ -66,7 +66,7 @@
               <dt class="col-sm-4">Receipt Number</dt>
               <dd class="col-sm-8 mono fw-semibold">{{ r.receiptNumber }}</dd>
               <dt class="col-sm-4">Date</dt>
-              <dd class="col-sm-8">{{ r.receiptDate }}</dd>
+              <dd class="col-sm-8">{{ r.receiptDate | appDate }}</dd>
               <dt class="col-sm-4">Amount</dt>
               <dd class="col-sm-8 mono">{{ r.currency }} {{ fmtMoney(r.amount) }}</dd>
               <dt class="col-sm-4">On account (unallocated)</dt>
@@ -76,7 +76,7 @@
                 <dd class="col-sm-8">{{ r.customerCode }} — {{ r.customerName }}</dd>
               }
               <dt class="col-sm-4">Tender Type</dt>
-              <dd class="col-sm-8">{{ r.tenderType }}</dd>
+              <dd class="col-sm-8">{{ r.tenderType | enumLabel }}</dd>
               <dt class="col-sm-4">Reference</dt>
               <dd class="col-sm-8 mono">{{ r.bankReference || '—' }}</dd>
             </dl>
@@ -201,8 +201,8 @@
                           @for (row of applyRows(); track row.invoice.uid) {
                             <tr>
                               <td class="mono fw-semibold">{{ row.invoice.documentNo }}</td>
-                              <td>{{ row.invoice.invoiceDate }}</td>
-                              <td>{{ row.invoice.dueDate ?? '—' }}</td>
+                              <td>{{ row.invoice.invoiceDate | appDate }}</td>
+                              <td>{{ (row.invoice.dueDate | appDate) || '—' }}</td>
                               <td class="num">{{ fmtMoney(row.invoice.outstandingAmount) }}</td>
                               <td>
                                 <label [for]="'apply_' + row.invoice.uid" class="visually-hidden">

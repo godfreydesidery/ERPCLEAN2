@@ -24,6 +24,9 @@ import {
 import { PricingRuleService } from './pricing-rule.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../../shared/lookup-access';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 type Tab = 'tiers' | 'customer-prices';
 
 /**
@@ -35,7 +38,7 @@ type Tab = 'tiers' | 'customer-prices';
  */
 @Component({
   selector: 'app-pricing-rules',
-  imports: [EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, LookupNoticeComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent, CurrencySelectComponent],
   templateUrl: './pricing-rules.component.html',
   styleUrl: './pricing-rules.component.scss',
 })
@@ -93,6 +96,9 @@ export class PricingRulesComponent {
   readonly newTierCurrency = signal('TZS');
   readonly tierSaving = signal(false);
   readonly tierFormError = signal<string | null>(null);
+
+  /** Why the price list box is empty, when it could not be loaded (W22). */
+  readonly priceListsFailure = signal<LookupFailure | null>(null);
 
   // ── Customer options ─────────────────────────────────────────────────────────
   readonly customers = signal<CustomerModel[]>([]);
@@ -165,8 +171,14 @@ export class PricingRulesComponent {
       error: () => this.products.set([]),
     });
     this.productService.listPriceLists(companyId).subscribe({
-      next: (rows) => this.priceLists.set(rows),
-      error: () => this.priceLists.set([]),
+      next: (rows) => {
+        this.priceLists.set(rows);
+        this.priceListsFailure.set(null);
+      },
+      error: (err: unknown) => {
+        this.priceLists.set([]);
+        this.priceListsFailure.set(lookupFailure(err));
+      },
     });
     this.customerService.list(companyId, undefined, 0, 200).subscribe({
       next: ({ rows }) => this.customers.set(rows.filter((c) => c.status === 'ACTIVE')),

@@ -65,9 +65,9 @@
 
   @if (creating()) {
     <app-modal title="New attribute" size="md" [busy]="busy()" (closed)="creating.set(false)">
-      <form (ngSubmit)="create()" aria-label="New attribute">
+      <form appRequiredFields (ngSubmit)="create()" aria-label="New attribute">
         <label class="form-label" for="attrName">Name</label>
-        <input id="attrName" name="attrName" class="form-control mb-3" maxlength="40" placeholder="e.g. Colour"
+        <input id="attrName" required name="attrName" class="form-control mb-3" maxlength="40" placeholder="e.g. Colour"
                autocomplete="off" [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
         <label class="form-label" for="attrValues">Values, separated by commas</label>
         <input id="attrValues" name="attrValues" class="form-control" placeholder="e.g. Black, Blue, Red"

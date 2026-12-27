@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -73,7 +73,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New party" size="lg" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createOtherPartyForm"
+      <form appRequiredFields id="createOtherPartyForm"
             (ngSubmit)="create()" aria-label="Create other party">
         <div>
           <!-- Row 1: core fields -->
@@ -200,10 +200,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-person-rolodex" aria-hidden="true"></i>
+          <app-empty-list icon="bi-person-rolodex" [filtered]="!!searchQ().trim()" (cleared)="clearSearch()">
             No other parties yet. Add one above.
-          </div>
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -226,7 +225,7 @@
                     <td>
                       <span class="status-tag status-tag--neutral">{{ p.partyType | enumLabel }}</span>
                     </td>
-                    <td>{{ p.otherKind ?? '—' }}</td>
+                    <td>{{ p.otherKind ? (p.otherKind | enumLabel) : '—' }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--ok]="p.status === 'ACTIVE'"

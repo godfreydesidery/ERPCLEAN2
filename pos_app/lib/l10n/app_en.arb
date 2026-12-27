@@ -2514,6 +2514,18 @@
   "@regChipPrintsSlips": {
     "description": "where: Register top bar > kitchen-printer chip value"
   },
+  "regShiftClosedTitle": "Shift closed",
+  "@regShiftClosedTitle": {"description": "where: Register > cover over a closed shift"},
+  "regShiftClosedBody": "Nothing can be sold on this shift any more. Reconcile it from the session menu, then open a new shift.",
+  "@regShiftClosedBody": {"description": "where: Register > cover over a closed shift"},
+  "regShiftDoneBody": "This shift is closed and reconciled. Open a new shift to sell again.",
+  "@regShiftDoneBody": {"description": "where: Register > cover over a reconciled shift"},
+  "regShiftNew": "Open a new shift",
+  "@regShiftNew": {"description": "where: Register > cover over a reconciled shift > button"},
+  "regShiftNotPaid": "Not paid - ring up again on the next shift:",
+  "@regShiftNotPaid": {"description": "where: Register > cover over a closed shift > list of the unfinished sales"},
+  "regShiftHeldSale": "On hold: {what}",
+  "@regShiftHeldSale": {"description": "where: Register > cover over a closed shift", "placeholders": {"what": {"type": "String"}}},
   "regSessionMenu": "Session menu",
   "@regSessionMenu": {
     "description": "where: Register top bar > menu button tooltip"
@@ -2651,7 +2663,7 @@
   "@dashByDay": {
     "description": "where: Sales dashboard > card title"
   },
-  "dashDaySales": "{count} sales",
+  "dashDaySales": "{count, plural, =1{1 sale} other{{count} sales}}",
   "@dashDaySales": {
     "description": "where: Sales dashboard > by day > note beside a day",
     "placeholders": {
@@ -2668,7 +2680,7 @@
   "@dashByDepartment": {
     "description": "where: Sales dashboard > card title"
   },
-  "dashDeptItems": "{count} items",
+  "dashDeptItems": "{count, plural, =1{1 item} other{{count} items}}",
   "@dashDeptItems": {
     "description": "where: Sales dashboard > by department > note beside a department",
     "placeholders": {
@@ -2878,6 +2890,24 @@
       }
     }
   },
+  "regNoItemFound": "No item found for \"{query}\".",
+  "@regNoItemFound": {
+    "description": "where: Register > row under the search box when the typed text matches nothing",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "regNoItemYet": "No item named \"{query}\". Press Enter to look it up as a barcode.",
+  "@regNoItemYet": {
+    "description": "where: Register > row under the search box when text that may be a barcode matches no name or code",
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
   "regNoMatch": "No match for \"{query}\".",
   "@regNoMatch": {
     "description": "where: Register > toast when a scan or search finds nothing",
@@ -2921,7 +2951,7 @@
       }
     }
   },
-  "regPreviewNote": "preview — ERP is authoritative",
+  "regPreviewNote": "Final total is checked at payment",
   "@regPreviewNote": {
     "description": "where: Register > note under the total"
   },
@@ -3012,7 +3042,7 @@
   "@regNoSalesOnHold": {
     "description": "where: Register > toast on Recall"
   },
-  "regItemsNotRestored": "{count} item(s) could not be restored — their unit is no longer set up. Scan them again.",
+  "regItemsNotRestored": "{count, plural, =1{1 item could not be restored — its unit is no longer set up. Scan it again.} other{{count} items could not be restored — their units are no longer set up. Scan them again.}}",
   "@regItemsNotRestored": {
     "description": "where: Register > toast after Recall",
     "placeholders": {
@@ -3062,7 +3092,7 @@
   "@regNumberPad": {
     "description": "where: Phone register > number pad button tooltip"
   },
-  "regPayLines": "PAY · {count} lines",
+  "regPayLines": "PAY · {count, plural, =1{1 line} other{{count} lines}}",
   "@regPayLines": {
     "description": "where: Phone register > pay button",
     "placeholders": {
@@ -3178,12 +3208,15 @@
       }
     }
   },
-  "regLinesItems": "{lines} lines · {items} items",
+  "regLinesItems": "{lines, plural, =1{1 line} other{{lines} lines}} · {count, plural, =1{1 item} other{{items} items}}",
   "@regLinesItems": {
     "description": "where: Register > total card > line and item count",
     "placeholders": {
       "lines": {
         "type": "int"
+      },
+      "count": {
+        "type": "num"
       },
       "items": {
         "type": "String"
@@ -3286,7 +3319,7 @@
       }
     }
   },
-  "restDlgOrderAtTableSub": "{waiter} · {count} items",
+  "restDlgOrderAtTableSub": "{waiter} · {count, plural, =1{1 item} other{{count} items}}",
   "@restDlgOrderAtTableSub": {
     "description": "where: Restaurant > busy table order picker > order row subtitle (count is always \"items\" in English)",
     "placeholders": {
@@ -3294,11 +3327,11 @@
         "type": "String"
       },
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
-  "restDlgOrderAtTableSubBilled": "{waiter} · {count} items · bill printed",
+  "restDlgOrderAtTableSubBilled": "{waiter} · {count, plural, =1{1 item} other{{count} items}} · bill printed",
   "@restDlgOrderAtTableSubBilled": {
     "description": "where: Restaurant > busy table order picker > order row subtitle when the bill is printed",
     "placeholders": {
@@ -3306,7 +3339,7 @@
         "type": "String"
       },
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -3541,12 +3574,12 @@
   "@restDlgMergeNone": {
     "description": "where: Restaurant > merge order dialog > empty list"
   },
-  "restDlgMergeSub": "{count} items · {waiter}",
+  "restDlgMergeSub": "{count, plural, =1{1 item} other{{count} items}} · {waiter}",
   "@restDlgMergeSub": {
     "description": "where: Restaurant > merge order dialog > order row subtitle (count is always \"items\" in English)",
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       },
       "waiter": {
         "type": "String"
@@ -4085,7 +4118,7 @@
   "@restRegNoneOpen": {
     "description": "where: Restaurant register > floor > open orders panel, empty"
   },
-  "restRegItemCount": "{count} items",
+  "restRegItemCount": "{count, plural, =1{1 item} other{{count} items}}",
   "@restRegItemCount": {
     "description": "where: Restaurant register > floor > open orders panel, order line subtitle",
     "placeholders": {
@@ -4165,7 +4198,7 @@
   "@restRegNoPrice": {
     "description": "where: Restaurant register > order screen > menu tile without a price"
   },
-  "restRegGuestCount": "{count} guests",
+  "restRegGuestCount": "{count, plural, =1{1 guest} other{{count} guests}}",
   "@restRegGuestCount": {
     "description": "where: Restaurant register > order header, after the order number",
     "placeholders": {
@@ -4437,6 +4470,14 @@
       }
     }
   },
+  "sessionGroupCash": "Cash drawer",
+  "@sessionGroupCash": {"description": "where: Session menu > group heading"},
+  "sessionGroupSales": "Sales and customers",
+  "@sessionGroupSales": {"description": "where: Session menu > group heading"},
+  "sessionGroupReports": "Reports",
+  "@sessionGroupReports": {"description": "where: Session menu > group heading"},
+  "sessionGroupTill": "This till",
+  "@sessionGroupTill": {"description": "where: Session menu > group heading"},
   "sessionTitle": "Session",
   "@sessionTitle": {
     "description": "where: Session menu > header title, barrier label and the Session info tile"
@@ -4681,6 +4722,14 @@
       }
     }
   },
+  "sessionUnfinishedTitle": "Sales not finished",
+  "@sessionUnfinishedTitle": {"description": "where: Close session > unfinished sales warning > title"},
+  "sessionUnfinishedBasket": "{count, plural, =1{The sale on the screen has 1 line and is not paid.} other{The sale on the screen has {count} lines and is not paid.}}",
+  "@sessionUnfinishedBasket": {"description": "where: Close session > unfinished sales warning", "placeholders": {"count": {"type": "int"}}},
+  "sessionUnfinishedHeld": "{count, plural, =1{1 sale is on hold.} other{{count} sales are on hold.}}",
+  "@sessionUnfinishedHeld": {"description": "where: Close session > unfinished sales warning", "placeholders": {"count": {"type": "int"}}},
+  "sessionUnfinishedAsk": "Once the session is closed they must be rung up again on the next one. Close it anyway?",
+  "@sessionUnfinishedAsk": {"description": "where: Close session > unfinished sales warning"},
   "sessionOpenOrdersTitle": "{count, plural, =1{1 restaurant order is still open} other{{count} restaurant orders are still open}}",
   "@sessionOpenOrdersTitle": {
     "description": "where: Close session > open restaurant orders warning > title",
@@ -4731,14 +4780,18 @@
   "@sessionExpectedCash": {
     "description": "where: X-read sheet > row label"
   },
-  "sessionInvoiceCount": "{count} invoices",
+  "sessionInvoiceCount": "{count, plural, =1{1 invoice} other{{count} invoices}}",
   "@sessionInvoiceCount": {
-    "description": "where: X-read / Z-read sheet > invoice count (always plural in English)",
+    "description": "where: X-read / Z-read sheet > invoice count",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
+  },
+  "sessionTakingsHidden": "Sales and payment totals are hidden from the person who counts the drawer. A manager can open the full report.",
+  "@sessionTakingsHidden": {
+    "description": "where: Session menu > X-read dialog, in place of the sales figures for a cashier who counts blind"
   },
   "sessionXReadNote": "An X-read does not close the shift and resets nothing.",
   "@sessionXReadNote": {
@@ -5279,9 +5332,9 @@
   "@sessionOfWhichVat": {
     "description": "where: Session report sheet > row label (VAT inside net sales)"
   },
-  "sessionPaidSales": "{count} paid sales",
+  "sessionPaidSales": "{count, plural, =1{1 paid sale} other{{count} paid sales}}",
   "@sessionPaidSales": {
-    "description": "where: Session report sheet > count of paid sales (always plural in English)",
+    "description": "where: Session report sheet > count of paid sales",
     "placeholders": {
       "count": {
         "type": "int"
@@ -5309,7 +5362,7 @@
       }
     }
   },
-  "sessionWaiterGuests": "{count} guests",
+  "sessionWaiterGuests": "{count, plural, =1{1 guest} other{{count} guests}}",
   "@sessionWaiterGuests": {
     "description": "where: Session report sheet > Waiters row, inside the brackets (only when > 0)",
     "placeholders": {
@@ -8162,10 +8215,10 @@
   "rwdOnlineOnly": "Points and vouchers need internet.",
   "rwdEstimatedRefund": "Estimated refund",
   "rwdNoCashBack": "No cash to give back",
-  "rwdReturnConfirm": "Take back {count} item(s) worth about {amount}?",
+  "rwdReturnConfirm": "Take back {count, plural, =1{1 item} other{{count} items}} worth about {amount}?",
   "@rwdReturnConfirm": {
     "placeholders": {
-      "count": {"type": "String"},
+      "count": {"type": "int"},
       "amount": {"type": "String"}
     }
   },
@@ -8229,11 +8282,11 @@
   "vchPrintAgain": "Print again",
   "vchGiven": "Customer has it",
   "vchReturnAs": "Give the refund as a voucher",
-  "vchReturnConfirm": "Take back {count} item(s) and give a voucher for {amount}?",
+  "vchReturnConfirm": "Take back {count, plural, =1{1 item} other{{count} items}} and give a voucher for {amount}?",
   "@vchReturnConfirm": {
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       },
       "amount": {
         "type": "String"

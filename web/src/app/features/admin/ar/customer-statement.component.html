@@ -163,7 +163,7 @@
             </div>
             <div class="erp-kpi">
               <span class="erp-kpi__label">As At</span>
-              <span class="erp-kpi__value">{{ stmt.asAt }}</span>
+              <span class="erp-kpi__value">{{ stmt.asAt | appDate }}</span>
             </div>
             <div class="erp-kpi">
               <span class="erp-kpi__label">Open Items</span>
@@ -263,8 +263,8 @@
                       @for (inv of openItems(); track inv.uid) {
                         <tr>
                           <td class="mono fw-semibold">{{ inv.documentNo }}</td>
-                          <td>{{ inv.invoiceDate }}</td>
-                          <td>{{ inv.dueDate ?? '—' }}</td>
+                          <td>{{ inv.invoiceDate | appDate }}</td>
+                          <td>{{ (inv.dueDate | appDate) || '—' }}</td>
                           <td class="num">{{ fmtMoney(inv.originalAmount) }}</td>
                           <td class="num fw-semibold text-danger">{{ fmtMoney(inv.outstandingAmount) }}</td>
                           <td>{{ inv.currency }}</td>
@@ -315,14 +315,14 @@
                       @for (r of recentReceipts(); track r.uid) {
                         <tr>
                           <td class="mono fw-semibold">{{ r.receiptNumber }}</td>
-                          <td>{{ r.receiptDate }}</td>
+                          <td>{{ r.receiptDate | appDate }}</td>
                           <td class="num">{{ fmtMoney(r.amount) }}</td>
                           <td class="num"
                               [class.text-warning]="+(r.unallocatedAmount) > 0">
                             {{ fmtMoney(r.unallocatedAmount) }}
                           </td>
                           <td>{{ r.currency }}</td>
-                          <td class="text-muted">{{ r.tenderType }}</td>
+                          <td class="text-muted">{{ r.tenderType | enumLabel }}</td>
                         </tr>
                       }
                     </tbody>

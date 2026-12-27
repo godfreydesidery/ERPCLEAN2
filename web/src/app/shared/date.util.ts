@@ -122,9 +122,14 @@ export function formatDate(value: DateInput): string {
   return `${p.d}-${MONTHS[Number(p.m) - 1]}-${p.y}`;
 }
 
+const LOCAL_MINUTE = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})$/;
+
 /** `10-Oct-2026 06:21` in the business zone; a bare calendar date prints without a time. */
 export function formatDateTime(value: DateInput): string {
   if (typeof value === 'string' && DATE_ONLY.test(value.trim())) return formatDate(value);
+  // `2026-10-30 18:42`, as the restaurant reports send it, is already business time: only re-write it.
+  const local = typeof value === 'string' ? LOCAL_MINUTE.exec(value.trim()) : null;
+  if (local) return `${formatDate(local[1])} ${local[2]}`;
   const at = toInstant(value);
   if (!at) return typeof value === 'string' ? value : '';
   const p = partsInZone(at, zone);

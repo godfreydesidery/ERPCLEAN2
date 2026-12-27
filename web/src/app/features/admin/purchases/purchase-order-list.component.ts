@@ -24,6 +24,8 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; status: string; page: number; includeDirect: boolean }
@@ -34,7 +36,7 @@ interface LoadTrigger { q: string; status: string; page: number; includeDirect: 
  */
 @Component({
   selector: 'app-purchase-order-list',
-  imports: [ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './purchase-order-list.component.html',
   styleUrl: './purchase-order-list.component.scss',
 })
@@ -185,6 +187,12 @@ export class PurchaseOrderListComponent {
 
   onIncludeDirectReceiptsChange(include: boolean): void {
     this.includeDirectReceipts.set(include);
+    this.load(0);
+  }
+
+  clearFilters(): void {
+    this.searchQ.set('');
+    this.statusFilter.set('');
     this.load(0);
   }
 

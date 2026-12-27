@@ -22,6 +22,11 @@ import { CurrencySelectComponent } from '../../../shared/currency-select/currenc
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { todayLocal } from '../../../shared/date.util';
+import { BranchService } from '../branch/branch.service';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -32,7 +37,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-quotation-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './quotation-list.component.html',
   styleUrl: './quotation-list.component.scss',
 })
@@ -42,6 +47,7 @@ export class QuotationListComponent {
   private readonly organisationService = inject(OrganisationService);
   private readonly customerService = inject(CustomerService);
   private readonly agentService = inject(AgentService);
+  private readonly branchService = inject(BranchService);
   private readonly alerts = inject(AlertService);
   protected readonly session = inject(SessionStore);
 
@@ -57,10 +63,15 @@ export class QuotationListComponent {
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
 
+  // ── Search ──────────────────────────────────────────────────────────────────
+  readonly searchQ = signal('');
+  /** Branch id to name; the list carries the id only. Empty when the branches cannot be read. */
+  readonly branchNames = signal<ReadonlyMap<string, string>>(new Map());
+
   // ── Create form ─────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
   readonly newCurrency = signal('TZS');
-  readonly newQuoteDate = signal('');
+  readonly newQuoteDate = signal(todayLocal());
   readonly newValidUntil = signal('');
   readonly newNotes = signal('');
   readonly saving = signal(false);
@@ -100,14 +111,22 @@ export class QuotationListComponent {
       map((): LoadTrigger => ({ page: 0 })),
     );
 
-    merge(typingTrigger$, this.immediateTrigger$)
+    const searchTrigger$ = toObservable(this.searchQ).pipe(
+      skip(1),
+      map((q) => q.trim()),
+      debounceTime(300),
+      distinctUntilChanged(),
+      map((): LoadTrigger => ({ page: 0 })),
+    );
+
+    merge(typingTrigger$, searchTrigger$, this.immediateTrigger$)
       .pipe(
         switchMap(({ page }) => {
           const companyId = this.selectedCompanyId();
           if (!companyId) return [];
           this.state.set('loading');
           this.currentPage.set(page);
-          return this.soService.listQuotations(companyId, page, DEFAULT_SIZE);
+          return this.soService.listQuotations(companyId, page, DEFAULT_SIZE, this.searchQ().trim());
         }),
         takeUntilDestroyed(),
       )
@@ -166,6 +185,7 @@ export class QuotationListComponent {
             this.companyState.set('idle');
             if (list.length > 0) {
               this.selectedCompanyId.set(list[0].id);
+              this.loadBranches(list[0].id);
               this.load(0);
             }
           },
@@ -178,6 +198,8 @@ export class QuotationListComponent {
 
   onCompanyChange(id: string): void {
     this.selectedCompanyId.set(id);
+    this.searchQ.set('');
+    this.loadBranches(id);
     if (id) this.load(0);
   }
 
@@ -236,7 +258,7 @@ export class QuotationListComponent {
 
   private resetCreateForm(): void {
     this.newCurrency.set('TZS');
-    this.newQuoteDate.set('');
+    this.newQuoteDate.set(todayLocal());
     this.newValidUntil.set('');
     this.newNotes.set('');
     this.selectedCustomer.set(null);
@@ -290,6 +312,20 @@ export class QuotationListComponent {
   }
 
   // ── Display helpers ──────────────────────────────────────────────────────────
+
+  private loadBranches(companyId: string): void {
+    this.branchNames.set(new Map());
+    const company = this.companies().find((c) => c.id === companyId);
+    if (!company) return;
+    this.branchService.list(company.uid).subscribe({
+      next: (list) => this.branchNames.set(new Map(list.map((b) => [b.id, b.name]))),
+      error: () => undefined, // the column is left out
+    });
+  }
+
+  branchName(q: QuotationDto): string {
+    return this.branchNames().get(q.branchId) ?? '';
+  }
 
   quoteLabel(q: QuotationDto): string {
     return q.quoteNumber ?? 'DRAFT';

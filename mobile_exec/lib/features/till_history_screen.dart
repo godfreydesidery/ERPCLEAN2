@@ -132,10 +132,13 @@ class _Row extends StatelessWidget {
                       [
                         session.cashierName,
                         if (session.branchName != null) session.branchName!,
-                        'closed ${when(session.closedAt)}',
                       ].join(' · '),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: HqText.tiny,
+                    ),
+                    Text(
+                      'Closed ${when(session.closedAt)}',
                       style: HqText.tiny,
                     ),
                   ],
@@ -182,8 +185,8 @@ class _SessionScreenState extends State<_SessionScreen> {
       builder: (context) => AlertDialog(
         title: const Text('Reconcile this till?'),
         content: Text(
-          '${overShort(widget.session.variance ?? 0)} is posted to the books. '
-          'This is final.',
+          '${widget.session.variance == null ? 'The difference' : overShort(widget.session.variance)} '
+          'is posted to the books. This is final.',
         ),
         actions: [
           TextButton(
@@ -191,6 +194,7 @@ class _SessionScreenState extends State<_SessionScreen> {
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Reconcile'),
           ),
@@ -254,7 +258,7 @@ class _SessionScreenState extends State<_SessionScreen> {
                 const Divider(height: 14),
                 FigureRow(
                   label: 'Expected in the drawer',
-                  value: s.expectedCash == null ? '-' : tzs(s.expectedCash!),
+                  value: s.expectedCash == null ? 'Hidden' : tzs(s.expectedCash!),
                 ),
                 const Divider(height: 14),
                 FigureRow(
@@ -264,9 +268,9 @@ class _SessionScreenState extends State<_SessionScreen> {
                 const Divider(height: 16, thickness: 1.4),
                 FigureRow(
                   label: 'Over / short',
-                  value: overShort(s.variance ?? 0),
+                  value: overShort(s.variance),
                   emphasise: true,
-                  valueColor: overShortColor(s.variance ?? 0),
+                  valueColor: overShortColor(s.variance),
                 ),
               ],
             ),

@@ -477,7 +477,9 @@ class _PackSizesScreenState extends State<PackSizesScreen> {
             child: const Text('Keep it'),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: HqColors.bad),
+            style: hqInlineButton.copyWith(
+              backgroundColor: const WidgetStatePropertyAll(HqColors.bad),
+            ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text('Remove'),
           ),

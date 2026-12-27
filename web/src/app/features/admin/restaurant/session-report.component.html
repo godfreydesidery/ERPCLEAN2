@@ -72,6 +72,13 @@
           </div>
         </div>
 
+        @if (takingsHidden()) {
+          <p class="alert alert-info small" role="status">
+            <i class="bi bi-eye-slash me-1" aria-hidden="true"></i>
+            Sales and payment totals are hidden until the till is reconciled. People who may reconcile the till see them now.
+          </p>
+        }
+
         <!-- Summary -->
         <h2 class="erp-section-title">Summary</h2>
         <div class="erp-table-wrap mb-3">
@@ -90,13 +97,14 @@
                   <tr><th scope="row">Returns refunded ({{ b.returnCount }})</th><td class="num">{{ fmtMoney(b.returnAmount ?? 0) }}</td></tr>
                 }
               } @else {
-                <tr><th scope="row">Sales ({{ r.zRead.invoiceCount }} paid sales)</th><td class="num fw-semibold">{{ fmtMoney(r.zRead.totalSalesAmount) }}</td></tr>
+                <tr><th scope="row">Sales ({{ r.zRead.invoiceCount }} paid sales)</th><td class="num fw-semibold">{{ takingsHidden() ? 'Hidden' : fmtMoney(r.zRead.totalSalesAmount) }}</td></tr>
               }
             </tbody>
           </table>
         </div>
 
         <div class="row g-3">
+          @if (!takingsHidden()) {
           <!-- Payment types -->
           <div class="col-lg-6">
             <h2 class="erp-section-title">Payment types</h2>
@@ -114,6 +122,7 @@
               </table>
             </div>
           </div>
+          }
           <!-- Cash -->
           <div class="col-lg-6">
             <h2 class="erp-section-title">Cash</h2>
@@ -122,7 +131,9 @@
                 <caption class="visually-hidden">Cash in the drawer</caption>
                 <tbody>
                   <tr><th scope="row">Opening float</th><td class="num">{{ fmtMoney(r.zRead.openingFloatAmount) }}</td></tr>
-                  <tr><th scope="row">Cash taken</th><td class="num">{{ fmtMoney(r.zRead.cashTenderAmount) }}</td></tr>
+                  @if (!takingsHidden()) {
+                    <tr><th scope="row">Cash taken</th><td class="num">{{ fmtMoney(r.zRead.cashTenderAmount) }}</td></tr>
+                  }
                   <tr><th scope="row">Paid out of the drawer</th><td class="num">{{ fmtMoney(r.zRead.totalPayoutsNetAmount) }}</td></tr>
                   @for (p of payouts(); track p.payoutType) {
                     <tr><th scope="row" class="ps-4 fw-normal">{{ label(p.payoutType) }} ({{ p.count }})</th><td class="num">{{ fmtMoney(p.amount) }}</td></tr>
@@ -189,6 +200,7 @@
           </div>
         }
 
+        @if (!takingsHidden()) {
         <!-- Waiters -->
         <h2 class="erp-section-title mt-3">Waiters</h2>
         <p class="small text-muted mb-1">The person who served each bill; the cashier for a counter sale.</p>
@@ -256,6 +268,8 @@
             }
           </table>
         </div>
+
+        }
 
         <!-- Open bills -->
         <h2 class="erp-section-title">{{ r.closedAt ? 'Bills still open when the session closed' : 'Bills open now' }}</h2>

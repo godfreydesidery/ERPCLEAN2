@@ -208,9 +208,9 @@ Future<({RestaurantOrder? order})?> pickOrderAtTable(
                 ].join(' · ')),
                 subtitle: Text(o.status == OrderStatus.billed
                     ? context.l10n.restDlgOrderAtTableSubBilled(
-                        o.waiterName, '${o.activeLines.length}')
+                        o.waiterName, o.activeLines.length)
                     : context.l10n.restDlgOrderAtTableSub(
-                        o.waiterName, '${o.activeLines.length}')),
+                        o.waiterName, o.activeLines.length)),
                 onTap: () => Navigator.pop(context, (order: o)),
               ),
           ],
@@ -1220,7 +1220,7 @@ Future<RestaurantOrder?> pickOrderToMerge(
                       leading: const Icon(Icons.call_merge),
                       title: Text('${o.whereIn(context.l10n)} · ${o.orderNumber}'),
                       subtitle: Text(context.l10n
-                          .restDlgMergeSub('${o.activeLines.length}', o.waiterName)),
+                          .restDlgMergeSub(o.activeLines.length, o.waiterName)),
                       onTap: () => Navigator.pop(context, o),
                     ),
                 ],

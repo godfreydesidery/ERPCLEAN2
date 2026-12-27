@@ -13,13 +13,14 @@ import { HrPayrollService } from './hr-payroll.service';
 import { EmployeeLoanDto } from './models/hr-payroll.model';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * Loan detail screen with approve action.
  * Route: /admin/hr/loans/uid/:uid
  */
 @Component({
   selector: 'app-loan-detail',
-  imports: [EnumLabelPipe, RouterLink, DecimalPipe],
+  imports: [AppDatePipe, EnumLabelPipe, RouterLink, DecimalPipe],
   templateUrl: './loan-detail.component.html',
   styleUrl: './loan-detail.component.scss',
 })

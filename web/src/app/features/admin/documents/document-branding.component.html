@@ -3,7 +3,7 @@
     <h1 class="h4 mb-1">Document Branding</h1>
     <p class="subtitle">
       <i class="bi bi-palette me-1" aria-hidden="true"></i>
-      Company branding profile used in generated PDFs — singleton per company.
+      The logo and company details printed on every document.
     </p>
   </header>
 
@@ -31,10 +31,10 @@
           <div class="erp-card__head">
             <h2>Branding Profile</h2>
             <span class="spacer"></span>
-            <small class="text-muted">Last updated: {{ b.updatedAt | slice:0:10 }}</small>
+            <small class="text-muted">Last updated: {{ b.updatedAt | appDate }}</small>
           </div>
           <div class="erp-card__body">
-            <form (ngSubmit)="save()" aria-label="Edit document branding">
+            <form appRequiredFields (ngSubmit)="save()" aria-label="Edit document branding">
               <fieldset [disabled]="saving() || !canManage()">
                 <legend class="visually-hidden">Branding fields</legend>
 
@@ -44,7 +44,7 @@
                     <label for="fDisplayName">
                       Display Name <span class="text-danger" aria-hidden="true">*</span>
                     </label>
-                    <input id="fDisplayName" name="fDisplayName" type="text" class="form-control"
+                    <input id="fDisplayName" required name="fDisplayName" type="text" class="form-control"
                            [ngModel]="fDisplayName()" (ngModelChange)="fDisplayName.set($event)"
                            autocomplete="organization" />
                   </div>

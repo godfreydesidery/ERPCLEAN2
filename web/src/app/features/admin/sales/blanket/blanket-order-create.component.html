@@ -18,11 +18,11 @@
     @case ('error') {
       <p class="text-danger" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
-      <form (ngSubmit)="submit()" aria-label="Create blanket order">
+      <form appRequiredFields (ngSubmit)="submit()" aria-label="Create blanket order">
 
         <!-- Agreement header -->
         <div class="erp-card mb-3">
@@ -52,7 +52,7 @@
                 <label for="branchPicker">
                   Branch <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <select id="branchPicker" name="branchPicker" class="form-select"
+                <select id="branchPicker" required name="branchPicker" class="form-select"
                         [ngModel]="selectedBranchId()" (ngModelChange)="selectedBranchId.set($event)"
                         [disabled]="saving() || branches().length === 0">
                   @for (b of branches(); track b.uid) {
@@ -66,7 +66,7 @@
                 <label for="customerSearch">
                   Customer <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="customerSearch" name="customerSearch" type="search"
+                <input id="customerSearch" required name="customerSearch" type="search"
                        class="form-control"
                        placeholder="Search by name or code…"
                        [ngModel]="customerSearchQ()"
@@ -118,7 +118,7 @@
                 <label for="validFrom">
                   Valid From <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="validFrom" name="validFrom" type="date" class="form-control"
+                <input id="validFrom" required name="validFrom" type="date" class="form-control"
                        [ngModel]="validFrom()" (ngModelChange)="validFrom.set($event)"
                        [disabled]="saving()" />
               </div>
@@ -128,7 +128,7 @@
                 <label for="validTo">
                   Valid To <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="validTo" name="validTo" type="date" class="form-control"
+                <input id="validTo" required name="validTo" type="date" class="form-control"
                        [ngModel]="validTo()" (ngModelChange)="validTo.set($event)"
                        [disabled]="saving()" />
               </div>

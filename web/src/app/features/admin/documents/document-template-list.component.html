@@ -3,7 +3,7 @@
     <h1 class="h4 mb-1">Document Templates</h1>
     <p class="subtitle">
       <i class="bi bi-layout-text-sidebar me-1" aria-hidden="true"></i>
-      Company template registry — toggle active/inactive, update title and branding reference.
+      The title printed on each kind of document, and whether it may be printed.
     </p>
   </header>
 
@@ -34,8 +34,8 @@
       } @else {
         <p class="text-muted small mb-3">
           <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
-          Templates are seeded per company — one per document type. You can update the title, status, and branding reference.
-          Only ACTIVE templates can be used for rendering.
+          There is one template for each kind of document. Only active templates can be printed.
+          The logo and company details come from Document Branding.
         </p>
         <div class="erp-table-wrap">
           <table class="erp-table">
@@ -43,10 +43,8 @@
             <thead>
               <tr>
                 <th scope="col">Document Type</th>
-                <th scope="col">Renderer</th>
                 <th scope="col">Title</th>
                 <th scope="col">Status</th>
-                <th scope="col">Branding ID</th>
                 @if (canManage()) {
                   <th scope="col"><span class="visually-hidden">Save</span></th>
                 }
@@ -59,11 +57,10 @@
                   <td>
                     <span class="status-tag status-tag--info">{{ t.documentType | enumLabel }}</span>
                   </td>
-                  <td class="text-muted">{{ t.rendererKey }}</td>
                   <td>
                     @if (canManage() && edit) {
-                      <input type="text" class="form-control form-control-sm"
-                             [attr.aria-label]="'Title for ' + t.documentType"
+                      <input type="text" class="form-control form-control-sm" style="min-width:220px"
+                             [attr.aria-label]="'Title for ' + (t.documentType | enumLabel)"
                              [ngModel]="edit.title"
                              (ngModelChange)="updateEditField(t.uid, 'title', $event)"
                              [disabled]="edit.saving" />
@@ -74,12 +71,12 @@
                   <td>
                     @if (canManage() && edit) {
                       <select class="form-select form-select-sm" style="min-width:120px"
-                              [attr.aria-label]="'Status for ' + t.documentType"
+                              [attr.aria-label]="'Status for ' + (t.documentType | enumLabel)"
                               [ngModel]="edit.status"
                               (ngModelChange)="updateEditField(t.uid, 'status', $event)"
                               [disabled]="edit.saving">
                         @for (s of statusOptions; track s) {
-                          <option [value]="s">{{ s }}</option>
+                          <option [value]="s">{{ s | enumLabel }}</option>
                         }
                       </select>
                     } @else {
@@ -91,24 +88,12 @@
                       </span>
                     }
                   </td>
-                  <td>
-                    @if (canManage() && edit) {
-                      <input type="text" class="form-control form-control-sm"
-                             [attr.aria-label]="'Branding ID for ' + t.documentType"
-                             placeholder="Branding ID (leave blank to keep)"
-                             [ngModel]="edit.brandingId"
-                             (ngModelChange)="updateEditField(t.uid, 'brandingId', $event)"
-                             [disabled]="edit.saving" />
-                    } @else {
-                      <span class="text-muted">{{ t.brandingId ? 'Set' : '—' }}</span>
-                    }
-                  </td>
                   @if (canManage() && edit) {
                     <td>
-                      <button type="button" class="btn btn-sm btn-primary"
+                      <button type="button" class="btn btn-sm btn-primary text-nowrap"
                               [disabled]="edit.saving"
                               (click)="save(t.uid)"
-                              [attr.aria-label]="'Save changes for ' + t.documentType">
+                              [attr.aria-label]="'Save changes for ' + (t.documentType | enumLabel)">
                         @if (edit.saving) {
                           <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                         } @else {

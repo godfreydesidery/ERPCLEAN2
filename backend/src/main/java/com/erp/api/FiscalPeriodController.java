@@ -66,8 +66,11 @@ public class FiscalPeriodController {
     // Fiscal periods
     // -------------------------------------------------------------------------
 
+    // #563 W22 (owner ruling 2026-12-27): posting depreciation and currency revaluation asks for the
+    // period, so whoever may post them reads this list. Dates and status only; the service still
+    // limits it to a company the caller may act in.
     @GetMapping
-    @PreAuthorize("@perm.has('GL.VIEW')")
+    @PreAuthorize("@perm.has('GL.VIEW') or @perm.has('FA.DEPRECIATE') or @perm.has('FX.REVALUE')")
     public List<FiscalPeriodDto> listPeriods(@RequestParam Long companyId) {
         return service.listPeriods(companyId);
     }

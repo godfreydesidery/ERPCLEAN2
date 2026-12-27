@@ -40,7 +40,7 @@
     @default {
       @if (comp(); as c) {
         @if (canManage()) {
-          <form (ngSubmit)="save()" aria-label="Edit pay component">
+          <form appRequiredFields (ngSubmit)="save()" aria-label="Edit pay component">
             <div class="erp-form-grid mb-3">
               <div class="erp-field">
                 <label class="form-label" for="dPcCode">
@@ -48,7 +48,7 @@
                 </label>
                 <input id="dPcCode" name="dPcCode" type="text" class="form-control"
                        [ngModel]="fCode()" (ngModelChange)="fCode.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dPcName">
@@ -56,7 +56,7 @@
                 </label>
                 <input id="dPcName" name="dPcName" type="text" class="form-control"
                        [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                       [disabled]="saving()" />
+                       [disabled]="saving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="dPcKind">Kind</label>
@@ -78,11 +78,12 @@
               </div>
               <div class="erp-field full">
                 <label class="form-label" for="dPcGl">
-                  GL Account ID <span class="text-danger" aria-hidden="true">*</span>
+                  Account <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="dPcGl" name="dPcGl" type="text" class="form-control"
-                       [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
-                       [disabled]="saving()" />
+                <app-reference-picker id="dPcGl" name="dPcGl" kind="account" valueKey="id"
+                                      [companyId]="c.companyId"
+                                      [ngModel]="fGlAccountId()" (ngModelChange)="fGlAccountId.set($event)"
+                                      [required]="true" [disabled]="saving()" />
               </div>
             </div>
 
@@ -130,8 +131,8 @@
         } @else {
           <dl class="row small mb-3">
             <dt class="col-sm-2">Code</dt><dd class="col-sm-4 mono">{{ c.code }}</dd>
-            <dt class="col-sm-2">Kind</dt><dd class="col-sm-4">{{ c.kind }}</dd>
-            <dt class="col-sm-2">Basis</dt><dd class="col-sm-4">{{ c.basis }}</dd>
+            <dt class="col-sm-2">Kind</dt><dd class="col-sm-4">{{ c.kind | enumLabel }}</dd>
+            <dt class="col-sm-2">Basis</dt><dd class="col-sm-4">{{ c.basis | enumLabel }}</dd>
             <dt class="col-sm-2">GL Account</dt><dd class="col-sm-4">{{ glAccountLabel(c.glAccountId) }}</dd>
             <dt class="col-sm-2">Taxable</dt><dd class="col-sm-4">{{ c.taxable ? 'Yes' : 'No' }}</dd>
             <dt class="col-sm-2">Pensionable</dt><dd class="col-sm-4">{{ c.pensionable ? 'Yes' : 'No' }}</dd>

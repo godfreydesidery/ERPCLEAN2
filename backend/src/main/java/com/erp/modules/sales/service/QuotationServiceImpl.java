@@ -36,6 +36,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -144,13 +145,15 @@ public class QuotationServiceImpl implements QuotationService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<QuotationDto> list(Long companyId, Pageable pageable) {
+    public Page<QuotationDto> list(Long companyId, String q, Pageable pageable) {
         scopeGuard.assertCanActIn(RequestContext.get(), companyId);
-        Page<Quotation> page = quotations.findByCompanyId(companyId, pageable);
+        Page<Quotation> page = q == null || q.isBlank()
+                ? quotations.findByCompanyId(companyId, pageable)
+                : quotations.search(companyId, "%" + q.trim().toLowerCase(Locale.ROOT) + "%", pageable);
         // Resolve every customer name in ONE query. Doing it per row would turn a 20-row page into
         // 21 queries for a column that is pure decoration on a list screen.
         Map<Long, String> names = customerNames(page.getContent());
-        return page.map(q -> QuotationDto.from(q, names.get(q.getCustomerId()), List.of()));
+        return page.map(e -> QuotationDto.from(e, names.get(e.getCustomerId()), List.of()));
     }
 
     @Override

@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { INVALID_AMOUNT_MESSAGE, normaliseAmount } from '../../../shared/money.util';
+import { INVALID_AMOUNT_MESSAGE, normaliseAmount, formatMoney } from '../../../shared/money.util';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -29,6 +29,7 @@ import { CashBankAccountDto } from '../cashbank/models/cashbank.model';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 /**
  * Record Payment screen — AP.PAYMENT.RUN.
  *
@@ -43,7 +44,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-record-payment',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DirectReceiptRatificationComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DirectReceiptRatificationComponent],
   templateUrl: './record-payment.component.html',
   styleUrl: './record-payment.component.scss',
 })
@@ -495,10 +496,7 @@ export class RecordPaymentComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   private messageFrom(err: unknown, fallback: string): string {
     if (err instanceof HttpErrorResponse) {

@@ -197,7 +197,7 @@ describe('ApprovalPolicyDetailComponent — form validation', () => {
     comp.fBranchUid.set('');
     comp.save();
 
-    expect(comp.saveError()).toMatch(/Branch UID/);
+    expect(comp.saveError()).toMatch(/Choose the branch/);
   });
 });
 

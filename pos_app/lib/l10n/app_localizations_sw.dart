@@ -581,7 +581,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get appCtlStartupFailed =>
-      'OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Server setup, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till\'s settings\".';
+      'OrbixPOS imeshindwa kumaliza kuwaka. Kagua anwani ya seva kwenye Mipangilio ya seva, kisha ingia. Tatizo likiendelea, sakinisha OrbixPOS upya ukiwa umechagua \"Reset this till\'s settings\".';
 
   @override
   String get appCtlQtyTooLarge =>
@@ -1821,6 +1821,29 @@ class AppLocalizationsSw extends AppLocalizations {
   String get regChipPrintsSlips => 'Inachapisha oda';
 
   @override
+  String get regShiftClosedTitle => 'Zamu imefungwa';
+
+  @override
+  String get regShiftClosedBody =>
+      'Hakuna kinachoweza kuuzwa tena kwenye zamu hii. Funga hesabu yake kwenye menyu ya zamu, kisha fungua zamu mpya.';
+
+  @override
+  String get regShiftDoneBody =>
+      'Zamu hii imefungwa na hesabu yake imekamilika. Fungua zamu mpya ili kuuza tena.';
+
+  @override
+  String get regShiftNew => 'Fungua zamu mpya';
+
+  @override
+  String get regShiftNotPaid =>
+      'Hayajalipwa - yaingizwe upya kwenye zamu ijayo:';
+
+  @override
+  String regShiftHeldSale(String what) {
+    return 'Yamesubirishwa: $what';
+  }
+
+  @override
   String get regSessionMenu => 'Menyu ya zamu';
 
   @override
@@ -2057,6 +2080,16 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String regNoItemFound(String query) {
+    return 'Hakuna bidhaa ya \"$query\".';
+  }
+
+  @override
+  String regNoItemYet(String query) {
+    return 'Hakuna bidhaa yenye jina \"$query\". Bonyeza Enter kuitafuta kama barcode.';
+  }
+
+  @override
   String regNoMatch(String query) {
     return 'Hakuna kinacholingana na \"$query\".';
   }
@@ -2084,7 +2117,7 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String get regPreviewNote => 'makadirio — ERP ndiyo sahihi';
+  String get regPreviewNote => 'Jumla ya mwisho huhakikiwa wakati wa malipo';
 
   @override
   String get regPayKey => 'LIPA  ·  F12';
@@ -2262,8 +2295,19 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String regLinesItems(int lines, String items) {
-    return 'mistari $lines · bidhaa $items';
+  String regLinesItems(int lines, num count, String items) {
+    String _temp0 = intl.Intl.pluralLogic(
+      lines,
+      locale: localeName,
+      other: 'mistari $lines',
+      one: 'mstari 1',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'bidhaa $items',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -2328,12 +2372,12 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
-  String restDlgOrderAtTableSub(String waiter, String count) {
+  String restDlgOrderAtTableSub(String waiter, int count) {
     return '$waiter · bidhaa $count';
   }
 
   @override
-  String restDlgOrderAtTableSubBilled(String waiter, String count) {
+  String restDlgOrderAtTableSubBilled(String waiter, int count) {
     return '$waiter · bidhaa $count · bili imechapishwa';
   }
 
@@ -2506,7 +2550,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'Hakuna oda nyingine iliyo wazi katika tawi hili.';
 
   @override
-  String restDlgMergeSub(String count, String waiter) {
+  String restDlgMergeSub(int count, String waiter) {
     return 'Bidhaa $count · $waiter';
   }
 
@@ -3092,6 +3136,18 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get sessionGroupCash => 'Droo ya pesa';
+
+  @override
+  String get sessionGroupSales => 'Mauzo na wateja';
+
+  @override
+  String get sessionGroupReports => 'Ripoti';
+
+  @override
+  String get sessionGroupTill => 'Kaunta hii';
+
+  @override
   String get sessionTitle => 'Zamu';
 
   @override
@@ -3280,6 +3336,35 @@ class AppLocalizationsSw extends AppLocalizations {
   }
 
   @override
+  String get sessionUnfinishedTitle => 'Kuna mauzo hayajakamilika';
+
+  @override
+  String sessionUnfinishedBasket(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mauzo yaliyo kwenye skrini yana mistari $count na hayajalipwa.',
+      one: 'Mauzo yaliyo kwenye skrini yana mstari 1 na hayajalipwa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String sessionUnfinishedHeld(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Mauzo $count yamesubirishwa.',
+      one: 'Mauzo 1 yamesubirishwa.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get sessionUnfinishedAsk =>
+      'Zamu ikifungwa, itabidi yaingizwe upya kwenye zamu ijayo. Funga hata hivyo?';
+
+  @override
   String sessionOpenOrdersTitle(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -3324,6 +3409,10 @@ class AppLocalizationsSw extends AppLocalizations {
   String sessionInvoiceCount(int count) {
     return 'Ankara $count';
   }
+
+  @override
+  String get sessionTakingsHidden =>
+      'Jumla za mauzo na malipo hazionyeshwi kwa anayehesabu droo. Meneja anaweza kufungua ripoti kamili.';
 
   @override
   String get sessionXReadNote => 'X-read haifungi zamu wala haifuti chochote.';
@@ -6049,7 +6138,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get rwdNoCashBack => 'Hakuna pesa taslimu ya kurudisha';
 
   @override
-  String rwdReturnConfirm(String count, String amount) {
+  String rwdReturnConfirm(int count, String amount) {
     return 'Rejesha bidhaa $count zenye thamani ya takriban $amount?';
   }
 
@@ -6133,7 +6222,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get vchReturnAs => 'Rudisha pesa kwa vocha';
 
   @override
-  String vchReturnConfirm(String count, String amount) {
+  String vchReturnConfirm(int count, String amount) {
     return 'Pokea bidhaa $count na utoe vocha ya $amount?';
   }
 

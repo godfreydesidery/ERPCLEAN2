@@ -132,7 +132,25 @@ describe('CustomerListComponent — BR-PARTY-04 client-side guard', () => {
 
     comp.create();
 
-    expect(comp.formError()).toBe('A business party must have a TIN (BR-PARTY-04).');
+    expect(comp.formError()).toBe('A business must have a TIN.');
+    expect(createSpy).not.toHaveBeenCalled();
+  });
+
+  it('W21: marks every missing field, says which, and moves to the first one', async () => {
+    const fixture = TestBed.createComponent(CustomerListComponent);
+    const comp = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.autoDetectChanges();
+    await vi.runAllTimersAsync();
+    comp.showCreateForm.set(true);
+    comp.newPartyType.set('BUSINESS');
+    await vi.runAllTimersAsync();
+
+    el.querySelector('#createCustomerForm')!.dispatchEvent(new Event('submit', { cancelable: true }));
+
+    const messages = [...el.querySelectorAll('#createCustomerForm .invalid-feedback')].map((m) => m.textContent);
+    expect(messages).toEqual(['Display name is required.', 'TIN is required.']);
+    expect(el.querySelector('#newDisplayName')!.getAttribute('aria-invalid')).toBe('true');
     expect(createSpy).not.toHaveBeenCalled();
   });
 
@@ -453,5 +471,28 @@ describe('CustomerListComponent — live search', () => {
     });
     expect(comp.rows()).toHaveLength(1);
     expect(comp.rows()[0].uid).toBe('FRESH');
+  });
+});
+
+describe('CustomerListComponent — a search that finds nothing (W4)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('says nothing matches, not that there are no customers, and clears the search', async () => {
+    makeBed(() => of(emptyPage()));
+    const fixture = TestBed.createComponent(CustomerListComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('No customers yet');
+
+    fixture.componentInstance.searchQ.set('zzz');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nothing matches your search');
+    expect(el.textContent).not.toContain('No customers yet');
+
+    el.querySelector<HTMLButtonElement>('app-empty-list button')!.click();
+    expect(fixture.componentInstance.searchQ()).toBe('');
   });
 });

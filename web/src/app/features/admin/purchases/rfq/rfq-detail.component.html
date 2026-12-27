@@ -44,9 +44,9 @@
                 </span>
               </dd>
               <dt class="col-sm-2 text-muted fw-normal">Response Due</dt>
-              <dd class="col-sm-10 mb-0">{{ r.responseDueDate ?? '—' }}</dd>
+              <dd class="col-sm-10 mb-0">{{ (r.responseDueDate | appDate) || '—' }}</dd>
               <dt class="col-sm-2 text-muted fw-normal">Sent At</dt>
-              <dd class="col-sm-10 mb-0">{{ r.sentAt ? (r.sentAt | date:'dd/MM/yyyy HH:mm') : '—' }}</dd>
+              <dd class="col-sm-10 mb-0">{{ (r.sentAt | appDate:'datetime') || '—' }}</dd>
               @if (r.awardedPoUid) {
                 <dt class="col-sm-2 text-muted fw-normal">Awarded PO</dt>
                 <dd class="col-sm-10 mb-0">
@@ -153,7 +153,7 @@
 
         <!-- Capture quote form -->
         @if (showCaptureForm()) {
-          <form id="captureQuoteForm" class="erp-card mb-4"
+          <form appRequiredFields id="captureQuoteForm" class="erp-card mb-4"
                 (ngSubmit)="submitCapture()" aria-label="Capture supplier quote">
             <div class="erp-card__head"><h2>Capture Supplier Quote</h2></div>
             <div class="erp-card__body">
@@ -171,6 +171,7 @@
                     placeholder="Select supplier"
                     [required]="true"
                     [disabled]="capturing()" />
+                  <app-lookup-notice [state]="suppliersState()" what="supplier" />
                 </div>
                 <div class="erp-field">
                   <label class="form-label small text-muted mb-1" for="captureValidUntil">
@@ -228,7 +229,7 @@
                                  class="form-control form-control-sm"
                                  [ngModel]="cl.quotedQty"
                                  (ngModelChange)="updateCaptureLineQty(i, $event)"
-                                 [disabled]="capturing()" />
+                                 [disabled]="capturing()" required />
                         </td>
                         <td>
                           <label class="visually-hidden" [for]="'cprice-' + i">
@@ -240,7 +241,7 @@
                                  [ngModel]="cl.unitPriceAmount"
                                  (ngModelChange)="updateCaptureLinePrice(i, $event)"
                                  [disabled]="capturing()"
-                                 placeholder="0.00" />
+                                 placeholder="0.00" required />
                         </td>
                       </tr>
                     }

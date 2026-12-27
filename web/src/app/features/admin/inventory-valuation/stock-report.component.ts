@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -9,6 +8,7 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { StockReportDto } from './models/stock-report.model';
 import { StockReportService } from './stock-report.service';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -22,7 +22,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-stock-report',
-  imports: [DatePipe, RouterLink],
+  imports: [AppDatePipe, RouterLink],
   templateUrl: './stock-report.component.html',
   styleUrl: './stock-report.component.scss',
 })

@@ -78,7 +78,9 @@
     }
     @default {
       @if (rows().length === 0) {
-        <div class="erp-empty"><i class="bi bi-box-seam" aria-hidden="true"></i> No batches found.</div>
+        <app-empty-list icon="bi-box-seam" [filtered]="!!productUid() || !!branchUid() || status() !== 'ALL'" (cleared)="clearFilters()">
+          No batches found.
+        </app-empty-list>
       } @else {
         <div class="erp-table-wrap">
           <table class="erp-table">

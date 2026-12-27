@@ -19,6 +19,8 @@ import { DepreciationRunDto } from './models/fixed-assets.model';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { formatDate } from '../../../shared/date.util';
 const DEFAULT_SIZE = 20;
 interface LoadTrigger { page: number }
 
@@ -29,7 +31,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-depreciation-run-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './depreciation-run-list.component.html',
   styleUrl: './depreciation-run-list.component.scss',
 })
@@ -131,7 +133,7 @@ export class DepreciationRunListComponent {
 
   periodLabel(fiscalPeriodId: string): string {
     const p = this.periodById().get(fiscalPeriodId);
-    return p ? `Period ${p.periodNo} (${p.startDate})` : fiscalPeriodId;
+    return p ? `Period ${p.periodNo} (${formatDate(p.startDate)})` : '—';
   }
 
   load(page: number): void {

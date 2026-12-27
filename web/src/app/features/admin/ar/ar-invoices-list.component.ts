@@ -20,6 +20,9 @@ import { formatMoney } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger {
@@ -36,7 +39,7 @@ interface LoadTrigger {
  */
 @Component({
   selector: 'app-ar-invoices-list',
-  imports: [EnumLabelPipe, FormsModule, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EmptyListComponent, EnumLabelPipe, FormsModule, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './ar-invoices-list.component.html',
   styleUrl: './ar-invoices-list.component.scss',
 })
@@ -177,6 +180,11 @@ export class ArInvoicesListComponent {
   onStatusChange(status: string): void {
     this.statusFilter.set(status);
     this.load(0);
+  }
+
+  clearFilters(): void {
+    this.statusFilter.set('');
+    this.clearCustomerFilter();
   }
 
   load(page: number): void {

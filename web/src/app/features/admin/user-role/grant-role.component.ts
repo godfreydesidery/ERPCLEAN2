@@ -14,6 +14,8 @@ import { OrganisationService } from '../organisation/organisation.service';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /**
  * Minimal grant-role screen for v1: a form to assign a role to a user (by uid) for a given
@@ -22,7 +24,7 @@ import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-pi
  */
 @Component({
   selector: 'app-grant-role',
-  imports: [FormsModule, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './grant-role.component.html',
   styleUrl: './grant-role.component.scss',
 })
@@ -138,7 +140,7 @@ export class GrantRoleComponent {
 
   grant(): void {
     if (!this.userUid().trim() || !this.roleUid() || !this.companyUid().trim()) {
-      this.formError.set('User UID, role, and company UID are required.');
+      this.formError.set('Choose the user, the role and the company.');
       return;
     }
     this.saving.set(true);

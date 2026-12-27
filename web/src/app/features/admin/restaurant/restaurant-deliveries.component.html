@@ -70,7 +70,9 @@
 
     <h2 class="h6 mt-4">Deliveries</h2>
     @if (rows().length === 0) {
-      <div class="erp-empty"><i class="bi bi-bicycle" aria-hidden="true"></i> No deliveries found.</div>
+      <app-empty-list icon="bi-bicycle" [filtered]="!!(status() || riderUid() || from() || to())" (cleared)="clearFilters()">
+        No deliveries yet.
+      </app-empty-list>
     } @else {
       <div class="erp-table-wrap">
         <table class="erp-table">

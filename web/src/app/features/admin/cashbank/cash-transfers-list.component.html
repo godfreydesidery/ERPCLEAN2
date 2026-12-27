@@ -90,7 +90,7 @@
                 @for (row of rows(); track row.uid) {
                   <tr>
                     <td class="mono">{{ row.transferNumber }}</td>
-                    <td>{{ row.transferDate }}</td>
+                    <td>{{ row.transferDate | appDate }}</td>
                     <td>
                       <a [routerLink]="['/admin/cash/accounts/uid', row.sourceAccountUid]"
                          class="text-decoration-none">{{ accountName(row.sourceAccountUid) }}</a>

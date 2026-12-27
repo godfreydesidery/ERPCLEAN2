@@ -9,6 +9,7 @@ import { UidOption, UidPickerComponent, UidSearchFn } from '../../../shared/uid-
 import { PRODUCT_PICKER_SEARCH_SIZE, ProductService } from '../products/product.service';
 import { PrescriptionDto, SavePrescriptionRequest, medicineLabel } from './pharmacy.model';
 import { PharmacyService } from './pharmacy.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 interface LineForm {
   /** Stable key for the template; not sent. */
@@ -27,11 +28,11 @@ interface LineForm {
  */
 @Component({
   selector: 'app-prescription-form',
-  imports: [FormsModule, ModalComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, ModalComponent, UidPickerComponent],
   template: `
     <app-modal [title]="prescription() ? 'Change prescription' : 'New prescription'" size="lg" [busy]="saving()"
                (closed)="cancelled.emit()">
-      <form (ngSubmit)="save()" aria-label="Prescription">
+      <form appRequiredFields (ngSubmit)="save()" aria-label="Prescription">
         <h3 class="h6">Patient</h3>
         @if (!newPatient()) {
           <div class="row g-2 align-items-end mb-2">
@@ -52,7 +53,7 @@ interface LineForm {
             <legend class="visually-hidden">New patient</legend>
             <div class="col-12 col-md-5">
               <label class="form-label" for="newPatientName">Patient’s full name <span class="text-danger" aria-hidden="true">*</span></label>
-              <input id="newPatientName" name="newPatientName" class="form-control" maxlength="200" autocomplete="off"
+              <input id="newPatientName" required name="newPatientName" class="form-control" maxlength="200" autocomplete="off"
                      [ngModel]="newName()" (ngModelChange)="newName.set($event)" />
             </div>
             <div class="col-12 col-sm-6 col-md-3">
@@ -77,7 +78,7 @@ interface LineForm {
         <div class="row g-2">
           <div class="col-12 col-md-6">
             <label class="form-label" for="rxPrescriber">Prescriber’s name <span class="text-danger" aria-hidden="true">*</span></label>
-            <input id="rxPrescriber" name="rxPrescriber" class="form-control" maxlength="200" autocomplete="off"
+            <input id="rxPrescriber" required name="rxPrescriber" class="form-control" maxlength="200" autocomplete="off"
                    [ngModel]="prescriberName()" (ngModelChange)="prescriberName.set($event)" />
           </div>
           <div class="col-12 col-md-6">
@@ -97,7 +98,7 @@ interface LineForm {
           </div>
           <div class="col-6 col-md-3">
             <label class="form-label" for="rxOn">Written on <span class="text-danger" aria-hidden="true">*</span></label>
-            <input id="rxOn" name="rxOn" type="date" class="form-control"
+            <input id="rxOn" required name="rxOn" type="date" class="form-control"
                    [ngModel]="prescribedOn()" (ngModelChange)="prescribedOn.set($event)" />
           </div>
           <div class="col-6 col-md-3">
@@ -132,7 +133,7 @@ interface LineForm {
               </div>
               <div class="col-12 col-md-4">
                 <label class="form-label" [for]="'rxQty' + line.key">Quantity for one time <span class="text-danger" aria-hidden="true">*</span></label>
-                <input [id]="'rxQty' + line.key" [name]="'rxQty' + line.key" type="number" min="0" step="any"
+                <input [id]="'rxQty' + line.key" required [name]="'rxQty' + line.key" type="number" min="0" step="any"
                        class="form-control" [attr.aria-describedby]="'rxQtyHint' + line.key"
                        [ngModel]="line.qty" (ngModelChange)="patchLine(line.key, { qty: $event })" />
                 <span class="hint" [id]="'rxQtyHint' + line.key">

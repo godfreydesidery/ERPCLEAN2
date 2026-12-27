@@ -87,6 +87,25 @@ class PosSessionReportLayoutTest {
     }
 
     @Test
+    void withheldTakings_areSaidToBeHidden_andNoAmountOrEmptySectionPrints() {
+        SessionReportDto base = report(PosSessionStatus.CLOSED, true, "2026-12-02T19:00:00Z");
+        SessionReportDto blind = new SessionReportDto(base.sessionUid(), base.sessionNumber(),
+                base.status(), base.branchName(), base.tillName(), base.cashierName(),
+                base.openedAt(), base.closedAt(), base.reconciledAt(), base.provisional(),
+                base.zRead().withoutExpectedCash(), List.of(), List.of(), base.openBills());
+
+        TabularRenderModel m = PosSessionReportController.sessionDocument(blind, null, NOW);
+
+        assertThat(m.rows()).contains(List.of("Sales", "", "2",
+                "sales; amounts are hidden until the till is reconciled"));
+        assertThat(m.rows().stream().map(r -> r.get(0))).contains("Opening float")
+                .doesNotContain("PAYMENT TYPES", "Cash taken", "Expected in the drawer", "Variance",
+                        "DEPARTMENTS", "CATEGORIES", "WAITERS", "ITEMS SOLD");
+        assertThat(m.rows()).noneMatch(r -> r.get(1).equals("118,000.00")
+                || r.get(1).equals("100,000.00") || r.get(1).equals("18,000.00"));
+    }
+
+    @Test
     void labels_readAsWords() {
         assertThat(PosSessionReportController.label("MOBILE_MONEY")).isEqualTo("Mobile money");
         assertThat(PosSessionReportController.label("CASH")).isEqualTo("Cash");

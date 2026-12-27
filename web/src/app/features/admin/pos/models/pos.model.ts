@@ -114,7 +114,8 @@ export interface PosTillHealthDto {
   lastSyncAt: string | null;
   lastOfflineAt: string | null;
   /** Offline sales still waiting on a manager (all kinds). */
-  openReviewCount: number;
+  /** A long count: arrives as text on the wire. */
+  openReviewCount: number | string;
   /** Of those, sales held and not posted. */
   heldCount: number;
   lastContactAt: string | null;
@@ -272,7 +273,8 @@ export interface XReadDto {
   branchName: string | null;
   openedAt: string | null;
   openingFloatAmount: string;
-  totalSalesAmount: string;
+  /** Null for a reader who may not settle the till: takings give the expected cash away. */
+  totalSalesAmount: string | null;
   totalPayoutsNetAmount: string;
   /** Null when withheld from a reader who may not settle the till (POS-04). */
   expectedCashAmount: string | null;

@@ -11,13 +11,13 @@
   @switch (entitiesState()) {
     @case ('loading') {
       <p class="text-muted d-flex align-items-center gap-2" aria-live="polite">
-        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading importable entity types…
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading the lists you can import…
       </p>
     }
     @case ('error') {
       <p class="text-danger" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load importable entity types. Please try again.
+        Could not load the lists you can import. Please try again.
       </p>
     }
     @case ('forbidden') {
@@ -32,7 +32,7 @@
         <div class="erp-card__head"><h2>1. Choose what to import</h2></div>
         <div class="erp-card__body">
           <div class="erp-field" style="max-width:320px">
-            <label for="bulkEntity">Entity type</label>
+            <label for="bulkEntity">What to import</label>
             <select id="bulkEntity" name="bulkEntity" class="form-select"
                     [ngModel]="selectedKey()" (ngModelChange)="onEntityChange($event)">
               @for (e of entities(); track e.key) {

@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, computed, inject, signal } from '@angular/core';
-import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
@@ -11,6 +11,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { UserNamesService } from '../user/user-names.service';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -21,7 +23,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-notification-delivery-log',
-  imports: [AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
+  imports: [EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent],
   templateUrl: './notification-delivery-log.component.html',
   styleUrl: './notification-delivery-log.component.scss',
 })
@@ -34,6 +36,8 @@ export class NotificationDeliveryLogComponent {
   readonly meta = signal<PageMeta>({ page: 0, size: DEFAULT_SIZE, totalElements: 0, totalPages: 0, hasNext: false });
   readonly state = signal<'loading' | 'idle' | 'error' | 'forbidden'>('idle');
   readonly currentPage = signal(0);
+  /** User id to name; the log carries the id only (W19). */
+  readonly userNames = toSignal(inject(UserNamesService).byId(), { initialValue: new Map<string, string>() });
 
   // ── Filters ──────────────────────────────────────────────────────────────────
   readonly filterChannel = signal('');
@@ -90,17 +94,5 @@ export class NotificationDeliveryLogComponent {
 
   prevPage(): void { if (this.currentPage() > 0) this.load(this.currentPage() - 1); }
   nextPage(): void { if (this.meta().hasNext) this.load(this.currentPage() + 1); }
-
-  /**
-   * Strip any embedded ULID from the triggerKey (C1 — no raw uid in visible text).
-   * Scan-based keys have the form "scan:TYPE_KEY:<26-char-uid>" — return only
-   * "scan:TYPE_KEY".  Plain keys ("TYPE_KEY") are returned as-is.
-   */
-  shortTriggerKey(key: string): string {
-    if (!key) return '—';
-    // Strip any embedded ULID (with optional leading separator) anywhere in the key (C1).
-    const stripped = key.replace(/[:_-]?[0-9A-HJKMNP-TV-Z]{26}/gi, '').replace(/[:_-]$/, '');
-    return stripped || '—';
-  }
 
 }

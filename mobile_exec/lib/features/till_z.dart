@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 
 import '../app/format.dart';
 import '../app/theme.dart';
@@ -8,29 +7,38 @@ import '../services/operations_service.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
 
+export '../app/format.dart' show when;
+
 /// Pieces shared by the till screens: when a session happened, how its
 /// over/short reads, and the Z read itself (on screen and as a document).
 
-final _stamp = DateFormat('d MMM yyyy, HH:mm');
-
-/// "12 Nov 2026, 18:40" in the phone's own time, or the raw text if the
-/// server ever sends something that is not an ISO instant.
-String when(String? iso) {
-  if (iso == null || iso.isEmpty) return '-';
-  final t = DateTime.tryParse(iso);
-  return t == null ? iso : _stamp.format(t.toLocal());
-}
-
 /// "Over TZS 2,000", "Short TZS 5,000" or "Balanced". Variance is counted
 /// minus expected, so positive is cash the drawer should not have had.
-String overShort(double variance) {
+///
+/// Null means the server withheld it: the user counts "blind". That is never
+/// the same as balanced, so it says so.
+String overShort(double? variance) {
+  if (variance == null) return 'Hidden';
   if (variance.abs() < 0.005) return 'Balanced';
   return variance > 0 ? 'Over ${tzs(variance)}' : 'Short ${tzs(-variance)}';
 }
 
-Color overShortColor(double variance) {
+Color? overShortColor(double? variance) {
+  if (variance == null) return null;
   if (variance.abs() < 0.005) return HqColors.good;
   return variance > 0 ? HqColors.warn : HqColors.bad;
+}
+
+/// What to say once a till is closed. A blind counter is told what was counted
+/// and who checks it, never that the drawer agrees.
+String closedTillMessage(SessionRow s) {
+  if (s.variance == null) {
+    final counted = s.countedCash;
+    return '${counted == null ? '' : 'Counted ${tzs(counted)}. '}'
+        'A manager will check the difference.';
+  }
+  return '${overShort(s.variance)}\n'
+      'It still needs reconciling. Find it under Closed tills.';
 }
 
 /// The final figures of a reconciled session.
@@ -46,6 +54,7 @@ class ZReadView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             gradient: HqSurfaces.heroGradient,
@@ -79,7 +88,7 @@ class ZReadView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                '${read.cashierName} · ${read.invoiceCount} sales',
+                '${read.cashierName} · ${countOf(read.invoiceCount, 'sale')}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style:
@@ -106,8 +115,7 @@ class ZReadView extends StatelessWidget {
                 for (var i = 0; i < read.tenders.length; i++) ...[
                   if (i > 0) const Divider(height: 14),
                   FigureRow(
-                    label: '${read.tenders[i].label} '
-                        '(${read.tenders[i].count})',
+                    label: read.tenders[i].label,
                     value: tzs(read.tenders[i].amount),
                   ),
                 ],
@@ -139,7 +147,7 @@ class ZReadView extends StatelessWidget {
               const Divider(height: 14),
               FigureRow(
                 label: 'Expected in the drawer',
-                value: tzs(read.expectedCash),
+                value: read.expectedKnown ? tzs(read.expectedCash) : 'Hidden',
               ),
               const Divider(height: 14),
               FigureRow(label: 'Counted', value: tzs(z.countedCash)),
@@ -230,12 +238,11 @@ ExportDoc zReadDoc(ZRead z) {
       'Closed ${when(z.closedAt)}',
       'Reconciled ${when(z.reconciledAt)}',
     ],
-    columns: const ['Tender', 'Transactions', 'Amount'],
+    columns: const ['Tender', 'Amount'],
     rows: [
       for (final t in read.tenders)
         [
           Cell.text(t.label),
-          Cell.number(t.count.toDouble()),
           Cell.money(t.amount),
         ],
     ],
@@ -245,9 +252,11 @@ ExportDoc zReadDoc(ZRead z) {
       DocTotal('Opening float', Cell.money(read.openingFloat)),
       DocTotal('Cash sales', Cell.money(read.cashTender)),
       DocTotal('Paid out', Cell.money(read.payoutsNet)),
-      DocTotal('Expected in the drawer', Cell.money(read.expectedCash)),
+      if (read.expectedKnown)
+        DocTotal('Expected in the drawer', Cell.money(read.expectedCash)),
       DocTotal('Counted', Cell.money(z.countedCash)),
-      DocTotal('Over (+) / short (-)', Cell.money(z.variance)),
+      if (z.variance case final v?)
+        DocTotal('Over (+) / short (-)', Cell.money(v)),
       // The sales sections, when the server sends them (appended: the lines
       // above are exactly as before).
       if (z.breakdown case final b?) ...[

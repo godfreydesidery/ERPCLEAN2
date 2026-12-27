@@ -18,7 +18,10 @@ public record DeliveryDto(
         LocalDate deliveryDate,
         Instant confirmedAt,
         String notes,
-        List<DeliveryLineDto> lines
+        List<DeliveryLineDto> lines,
+        /** The newest invoice raised from this delivery, voided ones left out; null on lists. */
+        String invoiceUid,
+        String invoiceNumber
 ) {
     public static DeliveryDto from(Delivery d, List<DeliveryLineDto> lines) {
         return new DeliveryDto(
@@ -31,6 +34,12 @@ public record DeliveryDto(
                 d.getDeliveryDate(),
                 d.getConfirmedAt(),
                 d.getNotes(),
-                lines);
+                lines, null, null);
+    }
+
+    public DeliveryDto withInvoice(String newInvoiceUid, String newInvoiceNumber) {
+        return new DeliveryDto(id, uid, companyId, branchId, deliveryNumber, salesOrderId,
+                salesOrderUid, status, customerId, deliveryDate, confirmedAt, notes, lines,
+                newInvoiceUid, newInvoiceNumber);
     }
 }

@@ -24,29 +24,15 @@ class SalesBreakdownScreen extends StatefulWidget {
 }
 
 class _SalesBreakdownScreenState extends State<SalesBreakdownScreen> {
-  static const _periods = ['Today', 'Yesterday', 'Last 7 days', 'This month'];
   static const _views = ['By hour', 'By cashier', 'Payments'];
 
   late int _viewIndex = widget.initialView;
-  int _period = 0;
+  ReportPeriod _period = ReportPeriod.today;
+  late DateTimeRange _range = _period.range();
 
   final _hours = GlobalKey<AsyncViewState<SalesByHour>>();
   final _cashiers = GlobalKey<AsyncViewState<CashierReport>>();
   final _payments = GlobalKey<AsyncViewState<PaymentMix>>();
-
-  DateTimeRange get _range {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return switch (_period) {
-      1 => DateTimeRange(
-          start: today.subtract(const Duration(days: 1)),
-          end: today.subtract(const Duration(days: 1))),
-      2 => DateTimeRange(
-          start: today.subtract(const Duration(days: 6)), end: today),
-      3 => DateTimeRange(start: DateTime(now.year, now.month, 1), end: today),
-      _ => DateTimeRange(start: today, end: today),
-    };
-  }
 
   String get _rangeLabel => formatRange(_range);
 
@@ -212,12 +198,14 @@ class _SalesBreakdownScreenState extends State<SalesBreakdownScreen> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-            child: FilterChipsRow(
-              options: _periods,
-              selected: _period,
-              onSelected: (i) {
-                if (i == _period) return;
-                setState(() => _period = i);
+            child: PeriodBar(
+              period: _period,
+              range: _range,
+              onChanged: (period, range) {
+                setState(() {
+                  _period = period;
+                  _range = range;
+                });
                 _reload();
               },
             ),
@@ -225,7 +213,7 @@ class _SalesBreakdownScreenState extends State<SalesBreakdownScreen> {
           Expanded(
             child: KeyedSubtree(
               // A fresh load whenever the view or the period changes.
-              key: ValueKey('$_viewIndex|$_period'),
+              key: ValueKey('$_viewIndex|$_range'),
               child: body(),
             ),
           ),
@@ -263,7 +251,7 @@ class _Bar extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(label,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 14,
@@ -271,7 +259,7 @@ class _Bar extends StatelessWidget {
                         color: HqColors.ink)),
               ),
               const SizedBox(width: 10),
-              Flexible(
+              Expanded(
                 child: Amount(amount,
                     alignment: Alignment.centerRight,
                     style: const TextStyle(
@@ -347,8 +335,8 @@ class _HoursView extends StatelessWidget {
           label: 'Till sales · $range',
           amount: moneyIn(d.total, d.currency),
           detail: peak == null
-              ? '${d.receipts} receipts'
-              : '${d.receipts} receipts · busiest ${peak.label}',
+              ? countOf(d.receipts, 'receipt')
+              : '${countOf(d.receipts, 'receipt')} · busiest ${peak.label}',
         ),
         const SizedBox(height: 20),
         const SectionLabel(text: 'BY HOUR OF THE DAY'),
@@ -362,7 +350,7 @@ class _HoursView extends StatelessWidget {
                   amount: moneyIn(h.sales, d.currency),
                   share: top == 0 ? 0 : h.sales / top,
                   highlight: identical(h, peak),
-                  detail: '${h.receipts} receipts',
+                  detail: countOf(h.receipts, 'receipt'),
                 ),
             ],
           ),
@@ -380,7 +368,7 @@ class _HoursView extends StatelessWidget {
                       label: w.label,
                       amount: moneyIn(w.sales, d.currency),
                       share: weekTop == 0 ? 0 : w.sales / weekTop,
-                      detail: '${w.receipts} receipts · '
+                      detail: '${countOf(w.receipts, 'receipt')} · '
                           '${moneyIn(w.averagePerDay, d.currency)} a day on average',
                     ),
               ],
@@ -413,7 +401,8 @@ class _CashiersView extends StatelessWidget {
         _Headline(
           label: 'Sales · $range',
           amount: moneyIn(d.total, d.currency),
-          detail: '${d.invoices} sales · ${d.rows.length} cashiers',
+          detail: '${countOf(d.invoices, 'sale')} · '
+              '${countOf(d.rows.length, 'cashier')}',
         ),
         const SizedBox(height: 20),
         const SectionLabel(text: 'BY CASHIER'),
@@ -426,7 +415,7 @@ class _CashiersView extends StatelessWidget {
                   label: r.name,
                   amount: moneyIn(r.gross, d.currency),
                   share: d.shareOf(r),
-                  detail: '${r.invoices} sales · '
+                  detail: '${countOf(r.invoices, 'sale')} · '
                       '${moneyIn(r.averageSale, d.currency)} average · '
                       '${pct(d.shareOf(r) * 100)}',
                 ),
@@ -461,7 +450,7 @@ class _PaymentsView extends StatelessWidget {
         _Headline(
           label: 'Money taken · $range',
           amount: moneyIn(base.total, c),
-          detail: '${base.payments} payments',
+          detail: countOf(base.payments, 'payment'),
         ),
         const SizedBox(height: 20),
         const SectionLabel(text: 'HOW CUSTOMERS PAID'),
@@ -485,7 +474,7 @@ class _PaymentsView extends StatelessWidget {
             child: Text(
               'Also taken in ${other.currency}: '
               '${moneyIn(other.total, other.currency)} '
-              '(${other.payments} payments), not added to the total above.',
+              '(${countOf(other.payments, 'payment')}), not added to the total above.',
               style: HqText.tiny,
             ),
           ),

@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { SlicePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -14,6 +13,7 @@ import { GlService } from '../gl.service';
 import { YearEndCloseService } from './year-end-close.service';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
 /**
@@ -24,7 +24,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-year-end-close',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, SlicePipe],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './year-end-close.component.html',
   styleUrl: './year-end-close.component.scss',
 })

@@ -13,6 +13,7 @@ import {
 } from './models/cashbank.model';
 import { CashbankService } from './cashbank.service';
 import { todayLocal } from '../../../shared/date.util';
+import { formatMoney } from '../../../shared/money.util';
 
 /**
  * Record Transfer screen. Gated CASH.TRANSFER.
@@ -213,10 +214,7 @@ export class RecordTransferComponent {
 
   // ── Display helpers ────────────────────────────────────────────────────────
 
-  fmtMoney(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n) ? n.toFixed(2) : '0.00';
-  }
+  readonly fmtMoney = formatMoney;
 
   accountLabel(acc: CashBankAccountDto): string {
     return `${acc.code} — ${acc.name} (${acc.accountType})`;

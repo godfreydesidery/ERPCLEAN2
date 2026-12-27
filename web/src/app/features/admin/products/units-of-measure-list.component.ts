@@ -16,6 +16,7 @@ import { ProductService } from './product.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Units of Measure admin screen. Lists all units for the selected company.
  * Supports create (inline: code + name), edit name (inline), archive, restore.
@@ -24,7 +25,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-units-of-measure-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, ModalComponent, FormsModule],
   templateUrl: './units-of-measure-list.component.html',
   styleUrl: './units-of-measure-list.component.scss',
 })

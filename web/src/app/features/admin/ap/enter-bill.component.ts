@@ -26,9 +26,10 @@ import { ApService } from './ap.service';
 import { isBlockingControl } from '../gl/manual-posting.util';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 import { CurrencySelectComponent } from '../../../shared/currency-select/currency-select.component';
-import { todayLocal } from '../../../shared/date.util';
+import { formatDate, todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatMoney } from '../../../shared/money.util';
 /**
  * UI-only line row for the bill line editor.
  *
@@ -119,7 +120,7 @@ export class EnterBillComponent {
       .map((gr) => ({
         uid: gr.uid,
         label: gr.receiptNumber,
-        hint: [gr.supplierName, gr.receivedAt?.slice(0, 10)].filter(Boolean).join(' · '),
+        hint: [gr.supplierName, formatDate(gr.receivedAt)].filter(Boolean).join(' · '),
       })),
   );
   private readonly grSearch$ = new Subject<string>();
@@ -633,7 +634,7 @@ export class EnterBillComponent {
 
   fmtMoney(v: number | string | null | undefined): string {
     if (this.isNotChecked(v)) return EnterBillComponent.NOT_CHECKED;
-    return (+(v as number | string)).toFixed(2);
+    return formatMoney(v);
   }
 
   fmtPct(v: number | string | null | undefined): string {

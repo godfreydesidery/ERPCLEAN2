@@ -172,7 +172,7 @@
             · Supplier: {{ r.supplierName ?? 'All suppliers' }}
             · Price list: {{ r.priceListName ?? 'none set' }}
             · Currency: {{ r.currency }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
             · Quantities are in each product's base unit
           </p>
 

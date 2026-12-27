@@ -18,6 +18,11 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, Long
 
     Page<SalesInvoice> findByCompanyId(Long companyId, Pageable pageable);
 
+    /** The newest invoice raised from a delivery, leaving out {@code status} (a voided one). */
+    Optional<SalesInvoice> findFirstByCompanyIdAndSourceDeliveryUidAndStatusNotOrderByIdDesc(
+            Long companyId, String sourceDeliveryUid,
+            com.erp.modules.sales.domain.enums.InvoiceStatus status);
+
     @Query("""
             SELECT i FROM SalesInvoice i
             WHERE i.companyId = :companyId

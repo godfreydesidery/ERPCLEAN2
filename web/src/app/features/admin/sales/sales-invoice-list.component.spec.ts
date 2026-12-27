@@ -427,3 +427,26 @@ describe('SalesInvoiceListComponent — agent pre-select (D-5)', () => {
     expect(comp.selectedAgent()?.uid).toBe('AGT2');
   });
 });
+
+describe('SalesInvoiceListComponent — a filter that finds nothing (W4)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('clears the search, the status and the dates together', async () => {
+    makeBed();
+    const fixture = TestBed.createComponent(SalesInvoiceListComponent);
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    expect(comp.hasFilter()).toBe(false);
+
+    comp.statusFilter.set('POSTED');
+    comp.dateFrom.set('2026-12-01');
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Nothing matches your search');
+    expect(el.textContent).not.toContain('No invoices yet');
+
+    el.querySelector<HTMLButtonElement>('app-empty-list button')!.click();
+    expect([comp.statusFilter(), comp.dateFrom(), comp.hasFilter()]).toEqual(['', '', false]);
+  });
+});

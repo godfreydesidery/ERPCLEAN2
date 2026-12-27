@@ -42,7 +42,7 @@
               </div>
               <div class="col-sm-3">
                 <div class="small text-muted">Created</div>
-                <div class="small">{{ r.createdAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                <div class="small">{{ r.createdAt | appDate:'datetime' }}</div>
               </div>
               <div class="col-sm-6">
                 <div class="small text-muted">Reason</div>
@@ -59,7 +59,7 @@
               @if (r.confirmedAt) {
                 <div class="col-sm-3">
                   <div class="small text-muted">Confirmed At</div>
-                  <div class="small">{{ r.confirmedAt | date:'dd/MM/yyyy HH:mm' }}</div>
+                  <div class="small">{{ r.confirmedAt | appDate:'datetime' }}</div>
                 </div>
               }
               @if (r.debitNoteUid) {

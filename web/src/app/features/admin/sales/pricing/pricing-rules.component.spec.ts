@@ -141,6 +141,21 @@ function makeBed(opts: {
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
+describe('PricingRulesComponent — price lists that cannot be read (W22)', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('says why the price list box is empty', async () => {
+    makeBed({ canManage: true });
+    (TestBed.inject(ProductService) as any).listPriceLists
+      .mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    const fixture = TestBed.createComponent(PricingRulesComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain("You don't have access to the selling price list");
+  });
+});
+
 describe('PricingRulesComponent — init', () => {
   beforeEach(() => { vi.useFakeTimers(); makeBed(); });
   afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });

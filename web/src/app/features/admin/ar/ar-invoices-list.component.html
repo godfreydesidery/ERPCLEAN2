@@ -111,9 +111,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty">
-            <i class="bi bi-inbox"></i> No invoices found.
-          </div>
+          <app-empty-list icon="bi-inbox" [filtered]="!!statusFilter() || !!selectedFilterCustomer()" (cleared)="clearFilters()">
+            No invoices yet.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -137,8 +137,8 @@
                   <tr>
                     <td class="mono fw-semibold">{{ inv.documentNo }}</td>
                     <td>{{ customerDisplay(inv) }}</td>
-                    <td>{{ inv.invoiceDate }}</td>
-                    <td>{{ inv.dueDate ?? '—' }}</td>
+                    <td>{{ inv.invoiceDate | appDate }}</td>
+                    <td>{{ (inv.dueDate | appDate) || '—' }}</td>
                     <td class="num">{{ fmtMoney(inv.originalAmount) }}</td>
                     <td class="num fw-semibold"
                         [class.text-danger]="+(inv.outstandingAmount) > 0">
@@ -154,7 +154,7 @@
                         {{ inv.status | enumLabel }}
                       </span>
                     </td>
-                    <td class="text-muted">{{ inv.source }}</td>
+                    <td class="text-muted">{{ inv.source | enumLabel }}</td>
                     <td class="text-end text-nowrap">
                       @if (canWriteOff() && (inv.status === 'OPEN' || inv.status === 'PARTIAL')) {
                         <button type="button"
@@ -191,7 +191,7 @@
            aria-modal="true"
            [attr.aria-labelledby]="'writeOffModalTitle'">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content">
+          <form appRequiredFields class="modal-content" (ngSubmit)="submitWriteOff()">
             <div class="modal-header">
               <h2 class="modal-title h6" id="writeOffModalTitle">
                 <i class="bi bi-x-circle me-1" aria-hidden="true"></i>
@@ -234,8 +234,7 @@
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-secondary"
                       (click)="closeWriteOff()" [disabled]="writingOff()">Cancel</button>
-              <button type="button" class="btn btn-warning"
-                      (click)="submitWriteOff()" [disabled]="writingOff()">
+              <button type="submit" class="btn btn-warning" [disabled]="writingOff()">
                 @if (writingOff()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                   Processing…
@@ -244,7 +243,7 @@
                 }
               </button>
             </div>
-          </div>
+          </form>
         </div>
         <div class="modal-backdrop show" (click)="closeWriteOff()" aria-hidden="true"></div>
       </div>
@@ -256,7 +255,7 @@
            aria-modal="true"
            [attr.aria-labelledby]="'creditNoteModalTitle'">
         <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content">
+          <form appRequiredFields class="modal-content" (ngSubmit)="submitCreditNote()">
             <div class="modal-header">
               <h2 class="modal-title h6" id="creditNoteModalTitle">
                 <i class="bi bi-file-earmark-minus me-1" aria-hidden="true"></i>
@@ -322,8 +321,7 @@
             <div class="modal-footer">
               <button type="button" class="btn btn-outline-secondary"
                       (click)="closeCreditNote()" [disabled]="raisingCreditNote()">Cancel</button>
-              <button type="button" class="btn btn-info text-white"
-                      (click)="submitCreditNote()" [disabled]="raisingCreditNote()">
+              <button type="submit" class="btn btn-info text-white" [disabled]="raisingCreditNote()">
                 @if (raisingCreditNote()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
                   Raising…
@@ -332,7 +330,7 @@
                 }
               </button>
             </div>
-          </div>
+          </form>
         </div>
         <div class="modal-backdrop show" (click)="closeCreditNote()" aria-hidden="true"></div>
       </div>

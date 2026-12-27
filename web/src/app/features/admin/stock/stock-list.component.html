@@ -17,7 +17,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Check your connection and try again.
       </p>
     }
     @default {
@@ -120,7 +120,7 @@
     <!-- Opening balance form -->
     @if (showOpeningForm()) {
       <!-- overflow-visible: same absolutely-positioned product search as the adjust form. -->
-      <form id="openingBalanceForm" class="erp-card erp-card--overflow-visible mb-3"
+      <form appRequiredFields id="openingBalanceForm" class="erp-card erp-card--overflow-visible mb-3"
             (ngSubmit)="submitOpeningBalance()" aria-label="Record opening balance">
         <div class="erp-card__head">
           <h2 class="h6 mb-0">Opening Balance</h2>
@@ -132,7 +132,7 @@
               <label class="form-label small text-muted mb-1" for="openingProductSearch">
                 Product <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="openingProductSearch" name="openingProductSearch" type="search"
+              <input id="openingProductSearch" required name="openingProductSearch" type="search"
                      class="form-control"
                      placeholder="Search by name or code…"
                      [ngModel]="openingProductQ()"
@@ -170,7 +170,7 @@
               <label class="form-label small text-muted mb-1" for="openingQty">
                 Quantity <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="openingQty" name="openingQty" type="number" min="0.001" step="any"
+              <input id="openingQty" required name="openingQty" type="number" min="0.001" step="any"
                      class="form-control"
                      [ngModel]="openingQty()" (ngModelChange)="openingQty.set($event)"
                      [disabled]="openingBusy()" />
@@ -235,7 +235,7 @@
     @if (showAdjustForm()) {
       <!-- overflow-visible: the product-search results are absolutely positioned and spill past
            the card, which `.erp-card`'s default `overflow: clip` would slice off. -->
-      <form id="adjustStockForm" class="erp-card erp-card--overflow-visible mb-3"
+      <form appRequiredFields id="adjustStockForm" class="erp-card erp-card--overflow-visible mb-3"
             (ngSubmit)="submitAdjust()" aria-label="Adjust stock">
         <div class="erp-card__head">
           <h2 class="h6 mb-0">Adjust Stock</h2>
@@ -261,7 +261,7 @@
               <label class="form-label small text-muted mb-1" for="adjustProductToolbar">
                 Product <span class="text-danger" aria-hidden="true">*</span>
               </label>
-              <input id="adjustProductToolbar" name="adjustProductToolbar" type="search"
+              <input id="adjustProductToolbar" required name="adjustProductToolbar" type="search"
                      class="form-control form-control-sm"
                      placeholder="Search by name or code…"
                      [ngModel]="adjustProductQ()"
@@ -305,7 +305,7 @@
                 <label class="form-label small text-muted mb-1" for="adjNewQtyToolbar">
                   New counted qty <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="adjNewQtyToolbar" name="adjNewQtyToolbar" type="number" min="0" step="any"
+                <input id="adjNewQtyToolbar" required name="adjNewQtyToolbar" type="number" min="0" step="any"
                        class="form-control form-control-sm"
                        [ngModel]="adjustNewQty()" (ngModelChange)="adjustNewQty.set($event)"
                        [disabled]="adjusting()" />
@@ -315,7 +315,7 @@
                 <label class="form-label small text-muted mb-1" for="adjustQtyToolbar">
                   Qty (±) <span class="text-danger" aria-hidden="true">*</span>
                 </label>
-                <input id="adjustQtyToolbar" name="adjustQtyToolbar" type="number" step="any"
+                <input id="adjustQtyToolbar" required name="adjustQtyToolbar" type="number" step="any"
                        class="form-control form-control-sm"
                        [ngModel]="adjustQty()" (ngModelChange)="adjustQty.set($event)"
                        [disabled]="adjusting()" />
@@ -421,7 +421,9 @@
       }
       @default {
         @if (isEmpty()) {
-          <div class="erp-empty"><i class="bi bi-boxes"></i> No stock records found.</div>
+          <app-empty-list icon="bi-boxes" [filtered]="!!searchQ().trim()" (cleared)="searchQ.set(''); load(0)">
+            No stock records found.
+          </app-empty-list>
         } @else {
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -523,7 +525,7 @@
                     <tr>
                       <td colspan="5">
                         <!-- overflow-visible: the in-row product search spills past this card too. -->
-                        <form class="erp-card erp-card--overflow-visible mb-0"
+                        <form appRequiredFields class="erp-card erp-card--overflow-visible mb-0"
                               (ngSubmit)="submitAdjust()"
                               aria-label="Adjust stock for {{ row.productCode }} — {{ row.productName }}">
                           <div class="erp-card__head">
@@ -548,7 +550,7 @@
                               <!-- Product picker -->
                               <div class="col-sm-4 position-relative">
                                 <label class="form-label small text-muted mb-1" for="adjustProduct">Product</label>
-                                <input id="adjustProduct" name="adjustProduct" type="search"
+                                <input id="adjustProduct" required name="adjustProduct" type="search"
                                        class="form-control form-control-sm"
                                        [ngModel]="adjustProductQ()"
                                        (ngModelChange)="onAdjustProductSearchChange($event)"
@@ -585,7 +587,7 @@
                                   <label class="form-label small text-muted mb-1" for="adjNewQty">
                                     New counted qty <span class="text-danger" aria-hidden="true">*</span>
                                   </label>
-                                  <input id="adjNewQty" name="adjNewQty" type="number" min="0" step="any"
+                                  <input id="adjNewQty" required name="adjNewQty" type="number" min="0" step="any"
                                          class="form-control form-control-sm"
                                          [ngModel]="adjustNewQty()" (ngModelChange)="adjustNewQty.set($event)"
                                          [disabled]="adjusting()" />
@@ -596,7 +598,7 @@
                                   <label class="form-label small text-muted mb-1" for="adjustQty">
                                     Qty (±) <span class="text-danger" aria-hidden="true">*</span>
                                   </label>
-                                  <input id="adjustQty" name="adjustQty" type="number" step="any"
+                                  <input id="adjustQty" required name="adjustQty" type="number" step="any"
                                          class="form-control form-control-sm"
                                          [ngModel]="adjustQty()" (ngModelChange)="adjustQty.set($event)"
                                          [disabled]="adjusting()" />
@@ -711,8 +713,8 @@
                                       <tbody>
                                         @for (m of movementRows(); track m.uid) {
                                           <tr>
-                                            <td class="small text-muted">{{ m.occurredAt | date:'dd/MM/yyyy HH:mm' }}</td>
-                                            <td class="mono small">{{ m.movementType }}</td>
+                                            <td class="small text-muted">{{ m.occurredAt | appDate:'datetime' }}</td>
+                                            <td class="mono small">{{ m.movementType | enumLabel }}</td>
                                             <td>
                                               <span class="status-tag"
                                                     [class.status-tag--ok]="m.direction === 'IN'"
@@ -723,7 +725,7 @@
                                             <td class="num">{{ m.quantity }}</td>
                                             <td class="small">{{ (m.reasonCode | enumLabel) || '—' }}</td>
                                             <td class="small text-muted">{{ m.note ?? '—' }}</td>
-                                            <td class="mono small text-muted">{{ m.sourceDocumentType ?? '—' }}</td>
+                                            <td class="mono small text-muted">{{ m.sourceDocumentType ? (m.sourceDocumentType | enumLabel) : '—' }}</td>
                                           </tr>
                                         }
                                       </tbody>

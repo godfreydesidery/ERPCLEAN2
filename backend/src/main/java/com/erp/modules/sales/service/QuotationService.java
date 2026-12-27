@@ -15,7 +15,8 @@ public interface QuotationService {
 
     QuotationDto getByUid(String uid);
 
-    Page<QuotationDto> list(Long companyId, Pageable pageable);
+    /** @param q optional: part of a quote number or customer name */
+    Page<QuotationDto> list(Long companyId, String q, Pageable pageable);
 
     QuotationLineDto addLine(String quotationUid, AddQuotationLineRequest req);
 

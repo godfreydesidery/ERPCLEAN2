@@ -260,9 +260,14 @@ class RewardsSaleIT extends PostgresIntegrationTest {
         refused(() -> saleService.processSale(null, sale(walkInId, soap, "1",
                 voucher(gift.code(), "11800"))), "VOUCHER_BALANCE_TOO_LOW");
         refused(() -> voucherService.check("ZZZZ-ZZZZ-ZZZZ"), "VOUCHER_NOT_FOUND");
+        var blind = sessionService.xRead(sessionUid);
+        assertThat(blind.expectedCashAmount()).as("a cashier counts blind (#563 P7)").isNull();
+        assertThat(blind.totalSalesAmount()).isNull();
+        assertThat(blind.vouchers().sold()).isEmpty();
+        asRoot();
         var read = sessionService.xRead(sessionUid);
-        assertThat(read.expectedCashAmount()).satisfiesAnyOf(
-                v -> assertThat(v).isNull(), v -> assertThat(v).isEqualByComparingTo("20000"));
+        asCashier();
+        assertThat(read.expectedCashAmount()).isEqualByComparingTo("20000");
         assertThat(read.totalSalesAmount()).isEqualByComparingTo("11800");
         assertThat(read.vouchers().sold()).singleElement().satisfies(s -> {
             assertThat(s.tenderType()).isEqualTo(TenderType.CASH);

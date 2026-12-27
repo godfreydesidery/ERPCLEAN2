@@ -1126,8 +1126,10 @@ public class PosSessionServiceImpl implements PosSessionService {
 
         ZReadDto z = buildZRead(session);
         var lateSales = lateSyncedSales(session);
-        // Before the shift is settled this report must not tell a cashier what they were short.
-        if (session.getStatus() != PosSessionStatus.RECONCILED && !maySettle()) {
+        // Before the shift is settled this report must not tell a cashier what they were short,
+        // nor the takings (items and waiters add up to them) it can be worked out from.
+        boolean blind = session.getStatus() != PosSessionStatus.RECONCILED && !maySettle();
+        if (blind) {
             z = z.withoutExpectedCash();
             lateSales = blind(lateSales);
         }
@@ -1137,8 +1139,8 @@ public class PosSessionServiceImpl implements PosSessionService {
                 z.openedAt(), z.closedAt(), z.reconciledAt(),
                 session.getStatus() != PosSessionStatus.RECONCILED,
                 z,
-                zReadBreakdown.items(session.getCompanyId(), session.getId()),
-                zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
+                blind ? List.of() : zReadBreakdown.items(session.getCompanyId(), session.getId()),
+                blind ? List.of() : zReadBreakdown.waiters(session.getCompanyId(), session.getId()),
                 sessionReportQuery.openBills(session.getCompanyId(), session.getBranchId(), asAt),
                 lateSales);
     }

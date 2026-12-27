@@ -3,6 +3,8 @@
  * provisional notice, download).
  */
 import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { PosService } from '../pos/pos.service';
 import { SessionReportComponent, codeLabel } from './session-report.component';
 import { SessionReportsComponent, daysBefore } from './session-reports.component';
 import { ROW, report, sessionReportBed, stubSessionReportService } from './session-report.testing';
@@ -44,9 +46,53 @@ describe('SessionReportsComponent (search)', () => {
     expect(link?.textContent).toContain(ROW.sessionNumber);
     expect(text(el)).toContain('118,000.00');
     expect(text(el)).toContain('Reconciled');
-    // Two branches and one till offered as filters.
+    // Two branches offered; the tills wait until one of them is chosen.
     expect(el.querySelector('#sr-branch')).not.toBeNull();
-    expect(el.querySelector('#sr-till')).not.toBeNull();
+    expect(el.querySelector('#sr-till')).toBeNull();
+  });
+
+  it('says Hidden for a session whose sales the server withholds (P7)', async () => {
+    const svc = stubSessionReportService();
+    svc.search.mockReturnValue(of({
+      rows: [{ ...ROW, status: 'CLOSED', salesAmount: null }],
+      meta: { page: 0, size: 20, totalElements: 1, totalPages: 1, hasNext: false },
+    }));
+    sessionReportBed(VIEW, svc);
+    const fixture = TestBed.createComponent(SessionReportsComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(text(fixture.nativeElement)).toContain('Hidden');
+  });
+
+  it('asks for the tills only once a branch is known (W9)', () => {
+    sessionReportBed([...VIEW, 'POS.TILL.VIEW'], stubSessionReportService());
+    const pos = TestBed.inject(PosService) as unknown as { listTills: ReturnType<typeof vi.fn> };
+    const fixture = TestBed.createComponent(SessionReportsComponent);
+    fixture.detectChanges();
+    expect(pos.listTills).not.toHaveBeenCalled();
+
+    fixture.componentInstance.onBranchChange('B2');
+    fixture.detectChanges();
+    expect(pos.listTills).toHaveBeenCalledWith('10', '2');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#sr-till')).not.toBeNull();
+
+    fixture.componentInstance.onBranchChange('');
+    expect(fixture.componentInstance.tillOptions()).toEqual([]);
+  });
+
+  it('offers the tills at once when there is one branch, and never asks without the permission', () => {
+    const one = [{ uid: 'B1', label: 'Cafe' }];
+    sessionReportBed([...VIEW, 'POS.TILL.VIEW'], stubSessionReportService(), one);
+    let pos = TestBed.inject(PosService) as unknown as { listTills: ReturnType<typeof vi.fn> };
+    TestBed.createComponent(SessionReportsComponent).detectChanges();
+    expect(pos.listTills).toHaveBeenCalledWith('10', '1');
+
+    TestBed.resetTestingModule();
+    sessionReportBed(VIEW, stubSessionReportService(), one);
+    pos = TestBed.inject(PosService) as unknown as { listTills: ReturnType<typeof vi.fn> };
+    TestBed.createComponent(SessionReportsComponent).detectChanges();
+    expect(pos.listTills).not.toHaveBeenCalled();
   });
 
   it('sends every filter, and refuses an end date before the start', async () => {
@@ -149,6 +195,23 @@ describe('SessionReportComponent (report)', () => {
     expect(t).toContain('Provisional');
     expect(t).toContain('Not counted yet');
     expect(t).toContain('Bills open now');
+  });
+
+  it('says the takings are hidden, never empty or zero, when the server withholds them (P7)', async () => {
+    const { el } = await open(VIEW, report({
+      status: 'CLOSED', provisional: true, reconciledAt: null, items: [], waiters: [],
+      zRead: {
+        ...report().zRead, totalSalesAmount: null, cashTenderAmount: null, expectedCashAmount: null,
+        varianceAmount: null, tenderSubtotals: [], breakdown: null,
+      },
+    }));
+    const t = text(el);
+    expect(t).toContain('hidden until the till is reconciled');
+    expect(t).toContain('Sales (2 paid sales)Hidden');
+    expect(t).toContain('Opening float');
+    for (const gone of ['Payment types', 'Cash taken', 'Waiters', 'Items sold', 'Nothing sold', 'No sales']) {
+      expect(t).not.toContain(gone);
+    }
   });
 
   it('downloads PDF and Excel', async () => {

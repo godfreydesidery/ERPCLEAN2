@@ -7,7 +7,7 @@
   </div>
 
   @if (!canReconcile()) {
-    <div class="alert alert-warning" role="alert">You do not have permission (CASH.RECONCILE).</div>
+    <div class="alert alert-warning" role="alert">You do not have permission.</div>
   } @else {
 
     <!-- Company + Account selectors -->
@@ -30,6 +30,7 @@
           <option [value]="acc.uid">{{ acc.code }} — {{ acc.name }}</option>
         }
       </select>
+      <app-lookup-notice [state]="accountsState()" what="bank account" />
 
       @if (selectedAccountUid() && !reconciliation()) {
         <button type="button" class="btn btn-primary btn-sm"
@@ -41,7 +42,7 @@
 
     <!-- Open reconciliation form -->
     @if (showOpenForm()) {
-      <div class="erp-card mb-3" aria-label="Open bank reconciliation">
+      <form appRequiredFields class="erp-card mb-3" (ngSubmit)="submitOpenRecon()" aria-label="Open bank reconciliation">
         <div class="erp-card__head">
           <h2>Open Reconciliation</h2>
         </div>
@@ -52,12 +53,12 @@
           <div class="erp-form-grid">
             <div class="erp-field">
               <label for="reconStmtDate">Statement Date <span aria-hidden="true">*</span></label>
-              <input id="reconStmtDate" type="date" class="form-control form-control-sm"
+              <input id="reconStmtDate" name="reconStmtDate" type="date" class="form-control form-control-sm"
                      [ngModel]="statementDate()" (ngModelChange)="statementDate.set($event)" required />
             </div>
             <div class="erp-field">
               <label for="reconOpeningBal">Statement Opening Balance</label>
-              <input id="reconOpeningBal" type="number" class="form-control form-control-sm" step="0.01"
+              <input id="reconOpeningBal" name="reconOpeningBal" type="number" class="form-control form-control-sm" step="0.01"
                      [ngModel]="statementOpeningBalanceInput()"
                      (ngModelChange)="statementOpeningBalanceInput.set($event)"
                      placeholder="Last reconciled balance" aria-describedby="reconOpeningHelp" />
@@ -67,7 +68,7 @@
             </div>
             <div class="erp-field">
               <label for="reconClosingBal">Statement Closing Balance <span aria-hidden="true">*</span></label>
-              <input id="reconClosingBal" type="number" class="form-control form-control-sm" step="0.01"
+              <input id="reconClosingBal" name="reconClosingBal" type="number" class="form-control form-control-sm" step="0.01"
                      [ngModel]="statementClosingBalanceInput()"
                      (ngModelChange)="statementClosingBalanceInput.set($event)"
                      placeholder="0.00" required />
@@ -75,8 +76,7 @@
           </div>
         </div>
         <div class="d-flex gap-2 px-3 pb-3" style="border-top:1px solid var(--erp-border); padding-top:0.75rem">
-          <button type="button" class="btn btn-primary btn-sm"
-                  (click)="submitOpenRecon()" [disabled]="opening()">
+          <button type="submit" class="btn btn-primary btn-sm" [disabled]="opening()">
             @if (opening()) {
               <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
             }
@@ -84,7 +84,7 @@
           </button>
           <button type="button" class="btn btn-outline-secondary btn-sm" (click)="cancelOpenRecon()">Cancel</button>
         </div>
-      </div>
+      </form>
     }
 
     <!-- Active reconciliation header -->
@@ -98,7 +98,7 @@
                 [class.status-tag--warn]="reconciliation()!.status !== 'COMPLETED'">
             {{ reconciliation()!.status | enumLabel }}
           </span>
-          <span style="font-size:0.82rem;color:var(--erp-text-2)">Statement date: {{ reconciliation()!.statementDate }}</span>
+          <span style="font-size:0.82rem;color:var(--erp-text-2)">Statement date: {{ reconciliation()!.statementDate | appDate }}</span>
         </div>
         <div class="erp-card__body">
 
@@ -212,7 +212,7 @@
                     }
                   </td>
                   <td class="mono">{{ txn.txnNumber }}</td>
-                  <td>{{ txn.txnDate }}</td>
+                  <td>{{ txn.txnDate | appDate }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--ok]="txn.direction === 'IN'"
@@ -221,7 +221,7 @@
                     </span>
                   </td>
                   <td class="num mono">{{ fmtMoney(txn.amount) }}</td>
-                  <td style="font-size:0.82rem">{{ txn.txnType }}</td>
+                  <td style="font-size:0.82rem">{{ txn.txnType | enumLabel }}</td>
                   <td style="font-size:0.82rem;color:var(--erp-text-2)">{{ txn.memo ?? '—' }}</td>
                 </tr>
               }

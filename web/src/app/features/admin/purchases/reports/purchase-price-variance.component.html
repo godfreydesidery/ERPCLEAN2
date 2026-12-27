@@ -23,12 +23,12 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ppv-from">From</label>
             <input id="ppv-from" name="ppv-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="ppv-to">To</label>
             <input id="ppv-to" name="ppv-to" type="date" class="form-control"
                    [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />
@@ -133,10 +133,10 @@
 
           <h2 class="h5">Purchase Price Variance</h2>
           <p class="text-muted small mb-1">
-            Period: {{ r.fromDate }} to {{ r.toDate }}
+            Period: {{ r.fromDate | appDate }} to {{ r.toDate | appDate }}
             @if (r.branchName) { · Branch: {{ r.branchName }} } @else { · All branches }
             @if (r.supplierName) { · Supplier: {{ r.supplierName }} }
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <p class="text-muted small mb-3">
             Variance = actual price − order price. A positive figure means you paid more than you

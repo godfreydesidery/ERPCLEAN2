@@ -14,6 +14,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
 import { serverMessage } from '../../../shared/server-message';
 import { PosSafeMoveRequest, PosSessionDto, PosTopUpDto } from './models/pos.model';
 import { PosService } from './pos.service';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 type SafeMove = 'drop' | 'topUp';
 
@@ -27,7 +28,7 @@ type SafeMove = 'drop' | 'topUp';
  */
 @Component({
   selector: 'app-pos-session-safe',
-  imports: [AppDatePipe, DecimalPipe, FormsModule, ManagerApprovalDialogComponent, ModalComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, DecimalPipe, FormsModule, ManagerApprovalDialogComponent, ModalComponent],
   templateUrl: './pos-session-safe.component.html',
 })
 export class PosSessionSafeComponent {

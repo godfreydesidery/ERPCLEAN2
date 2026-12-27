@@ -8,23 +8,24 @@ import { UidOption, UidPickerComponent } from '../../../../shared/uid-picker/uid
 import { StockLocationService } from '../locations/stock-location.service';
 import { BatchContextService } from './batch-context.service';
 import { StockBatchService } from './stock-batch.service';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 
 /** Puts a batch number on stock that has none. Stock on hand does not change. */
 @Component({
   selector: 'app-give-batch',
-  imports: [FormsModule, ModalComponent, UidPickerComponent],
+  imports: [RequiredFieldsDirective, FormsModule, ModalComponent, UidPickerComponent],
   template: `
     <app-modal title="Give a batch" size="md" [busy]="saving()" (closed)="closed.emit()">
-      <form (ngSubmit)="save()" aria-label="Give a batch to stock that has none">
+      <form appRequiredFields (ngSubmit)="save()" aria-label="Give a batch to stock that has none">
         <div class="mb-2">
           <label class="form-label" for="giveProduct">Product</label>
-          <app-uid-picker id="giveProduct" name="giveProduct" ariaLabel="Product" placeholder="Search product"
+          <app-uid-picker id="giveProduct" [required]="true" name="giveProduct" ariaLabel="Product" placeholder="Search product"
                           [ngModel]="productUid()" (ngModelChange)="onProduct($event)"
                           [search]="searchProducts" />
         </div>
         <div class="mb-2">
           <label class="form-label" for="giveLocation">Location</label>
-          <app-uid-picker id="giveLocation" name="giveLocation" placeholder="Select location"
+          <app-uid-picker id="giveLocation" [required]="true" name="giveLocation" placeholder="Select location"
                           [options]="locations()" [ngModel]="locationUid()" (ngModelChange)="onLocation($event)" />
         </div>
         <p class="small text-muted" aria-live="polite">
@@ -35,12 +36,12 @@ import { StockBatchService } from './stock-batch.service';
         <div class="row g-2">
           <div class="col-sm-6">
             <label class="form-label" for="giveLot">Batch number</label>
-            <input id="giveLot" name="giveLot" class="form-control" maxlength="60" autocomplete="off"
+            <input id="giveLot" required name="giveLot" class="form-control" maxlength="60" autocomplete="off"
                    [ngModel]="lotNumber()" (ngModelChange)="lotNumber.set($event)" />
           </div>
           <div class="col-sm-6">
             <label class="form-label" for="giveQty">Quantity</label>
-            <input id="giveQty" name="giveQty" class="form-control" inputmode="decimal" autocomplete="off"
+            <input id="giveQty" required name="giveQty" class="form-control" inputmode="decimal" autocomplete="off"
                    [ngModel]="quantity()" (ngModelChange)="quantity.set($event)" />
           </div>
           <div class="col-sm-6">

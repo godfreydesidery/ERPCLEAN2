@@ -19,14 +19,14 @@
       <div class="erp-card__head"><h2>Filters</h2></div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="dni-from">
               Delivered from <span class="text-muted small">(optional)</span>
             </label>
             <input id="dni-from" name="dni-from" type="date" class="form-control"
                    [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="dni-to">
               Delivered to <span class="text-muted small">(optional)</span>
             </label>
@@ -97,7 +97,7 @@
             @if (r.branchName) { Branch: {{ r.branchName }} } @else { All branches }
             @if (r.customerName) { · Customer: {{ r.customerName }} }
             · Uninvoiced = delivered − invoiced; quantities in each product's base unit
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
           <div class="erp-table-wrap">
             <table class="erp-table">
@@ -129,7 +129,7 @@
                     <td class="mono">
                       <a [routerLink]="['/admin/deliveries/uid', row.deliveryUid]">{{ row.deliveryNumber }}</a>
                     </td>
-                    <td class="small">{{ row.deliveryDate ?? '—' }}</td>
+                    <td class="small">{{ (row.deliveryDate | appDate) || '—' }}</td>
                     <td class="mono">
                       @if (row.orderUid) {
                         <a [routerLink]="['/admin/sales-orders/uid', row.orderUid]">{{ row.orderNumber }}</a>

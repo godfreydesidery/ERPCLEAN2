@@ -18,6 +18,9 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { UidPickerComponent, UidOption } from '../../../shared/uid-picker/uid-picker.component';
 import { todayLocal } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 
 /** Per-line entry state for the return form. */
 interface ReturnLineEntry {
@@ -49,7 +52,7 @@ type LoadState = 'idle' | 'loading' | 'error';
  */
 @Component({
   selector: 'app-sales-return-create',
-  imports: [FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './sales-return-create.component.html',
   styleUrl: './sales-return-create.component.scss',
 })
@@ -151,7 +154,7 @@ export class SalesReturnCreateComponent implements OnInit {
 
   loadDelivery(): void {
     const uid = this.deliveryUidInput().trim();
-    if (!uid) { this.deliveryError.set('Enter a delivery UID.'); return; }
+    if (!uid) { this.deliveryError.set('Choose a delivery.'); return; }
     this.lookupTrigger$.next(uid);
   }
 

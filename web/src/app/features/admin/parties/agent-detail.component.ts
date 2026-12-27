@@ -16,6 +16,8 @@ import { UserService } from '../user/user.service';
 import { AgentService } from './agent.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -25,7 +27,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-agent-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink],
   templateUrl: './agent-detail.component.html',
   styleUrl: './agent-detail.component.scss',
 })
@@ -255,7 +257,7 @@ export class AgentDetailComponent {
     const displayName = this.fDisplayName().trim();
     if (!displayName) { this.saveError.set('Display name is required.'); return; }
     if (this.isInternal() && !this.fAppUserId()) {
-      this.saveError.set('An IAM user must be selected for an internal agent.');
+      this.saveError.set('Choose the user this internal agent is.');
       return;
     }
     this.saving.set(true);

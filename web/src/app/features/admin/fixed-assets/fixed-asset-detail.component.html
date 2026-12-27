@@ -78,8 +78,8 @@
               @if (a.reducingRate) {
                 <dt class="col-sm-3">Reducing Rate</dt><dd class="col-sm-9">{{ a.reducingRate }}% per month</dd>
               }
-              <dt class="col-sm-3">Acquisition Date</dt><dd class="col-sm-9">{{ a.acquisitionDate }}</dd>
-              <dt class="col-sm-3">Dep. Start Date</dt><dd class="col-sm-9">{{ a.depreciationStartDate }}</dd>
+              <dt class="col-sm-3">Acquisition Date</dt><dd class="col-sm-9">{{ a.acquisitionDate | appDate }}</dd>
+              <dt class="col-sm-3">Dep. Start Date</dt><dd class="col-sm-9">{{ a.depreciationStartDate | appDate }}</dd>
               @if (a.salvageValue) {
                 <dt class="col-sm-3">Salvage Value</dt><dd class="col-sm-9 mono">{{ +a.salvageValue | number:'1.2-2' }}</dd>
               }
@@ -98,7 +98,7 @@
                 </dd>
               }
               @if (a.disposedAt) {
-                <dt class="col-sm-3">Disposed At</dt><dd class="col-sm-9">{{ a.disposedAt }}</dd>
+                <dt class="col-sm-3">Disposed At</dt><dd class="col-sm-9">{{ a.disposedAt | appDate }}</dd>
               }
             </dl>
           </div>
@@ -108,7 +108,7 @@
         @if (lastDisposal(); as d) {
           <div class="alert alert-info mb-4" aria-live="polite">
             <strong>Disposal recorded.</strong>
-            Type: {{ d.disposalType }} | Date: {{ d.disposalDate }} |
+            Type: {{ d.disposalType | enumLabel }} | Date: {{ d.disposalDate | appDate }} |
             Proceeds: {{ +d.proceedsAmount | number:'1.2-2' }} |
             NBV at disposal: {{ +d.nbvAtDisposal | number:'1.2-2' }} |
             <span [class.text-success]="+d.gainLossAmount >= 0" [class.text-danger]="+d.gainLossAmount < 0">
@@ -170,16 +170,16 @@
           <div class="erp-card mb-4">
             <div class="erp-card__head">
               <h2>Edit Asset</h2>
-              <span class="text-muted small ms-2">(DRAFT — financial fields locked after place-in-service)</span>
+              <span class="text-muted small ms-2">(Draft. The money fields are locked once the asset is in service.)</span>
             </div>
             <div class="erp-card__body">
-              <form (ngSubmit)="save()" aria-label="Edit fixed asset">
+              <form appRequiredFields (ngSubmit)="save()" aria-label="Edit fixed asset">
                 <div class="erp-form-grid">
                   <div class="erp-field full">
                     <label class="form-label" for="fName">Asset Name <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fName" name="fName" type="text" class="form-control"
                            [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                           [disabled]="saving()" autocomplete="off" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fLocation">Location</label>
@@ -194,10 +194,11 @@
                            [disabled]="saving()" autocomplete="off" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fCostCentreId">Cost Centre ID</label>
-                    <input id="fCostCentreId" name="fCostCentreId" type="text" class="form-control"
-                           [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
-                           [disabled]="saving()" autocomplete="off" />
+                    <label class="form-label" for="fCostCentreId">Cost centre</label>
+                    <app-reference-picker id="fCostCentreId" name="fCostCentreId" kind="costCentre" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fCostCentreId()" (ngModelChange)="fCostCentreId.set($event)"
+                                          placeholder="None" [disabled]="saving()" />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">
@@ -225,16 +226,16 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                This will generate the depreciation schedule and post the capitalisation journal (DR Fixed Asset / CR Clearing account).
-                The fiscal period for the posting date must be OPEN.
+                This will generate the depreciation schedule and post the asset to the ledger.
+                The fiscal period of the posting date must be open.
               </p>
-              <form (ngSubmit)="placeInService()" aria-label="Place asset in service">
+              <form appRequiredFields (ngSubmit)="placeInService()" aria-label="Place asset in service">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fPostingDate">Posting Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fPostingDate" name="fPostingDate" type="date" class="form-control"
                            [ngModel]="fPostingDate()" (ngModelChange)="fPostingDate.set($event)"
-                           [disabled]="placingInService()" />
+                           [disabled]="placingInService()" required />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">
@@ -268,10 +269,11 @@
               <form (ngSubmit)="transfer()" aria-label="Transfer asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
-                    <label class="form-label" for="fTransferBranchId">New Branch ID</label>
-                    <input id="fTransferBranchId" name="fTransferBranchId" type="text" class="form-control"
-                           [ngModel]="fTransferBranchId()" (ngModelChange)="fTransferBranchId.set($event)"
-                           [disabled]="transferring()" autocomplete="off" />
+                    <label class="form-label" for="fTransferBranchId">New branch</label>
+                    <app-reference-picker id="fTransferBranchId" name="fTransferBranchId" kind="branch" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fTransferBranchId()" (ngModelChange)="fTransferBranchId.set($event)"
+                                          placeholder="No change" [disabled]="transferring()" />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fTransferLocation">New Location</label>
@@ -280,10 +282,11 @@
                            [disabled]="transferring()" autocomplete="off" />
                   </div>
                   <div class="erp-field">
-                    <label class="form-label" for="fTransferCostCentreId">New Cost Centre ID</label>
-                    <input id="fTransferCostCentreId" name="fTransferCostCentreId" type="text" class="form-control"
-                           [ngModel]="fTransferCostCentreId()" (ngModelChange)="fTransferCostCentreId.set($event)"
-                           [disabled]="transferring()" autocomplete="off" />
+                    <label class="form-label" for="fTransferCostCentreId">New cost centre</label>
+                    <app-reference-picker id="fTransferCostCentreId" name="fTransferCostCentreId" kind="costCentre" valueKey="id"
+                                          [companyId]="a.companyId"
+                                          [ngModel]="fTransferCostCentreId()" (ngModelChange)="fTransferCostCentreId.set($event)"
+                                          placeholder="No change" [disabled]="transferring()" />
                   </div>
                 </div>
                 <div class="d-flex gap-2 mt-3">
@@ -312,10 +315,10 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                UP: DR Fixed Asset / CR Revaluation Reserve, carrying_cost increases.<br>
-                DOWN: DR Loss / CR Fixed Asset, carrying_cost decreases. Remaining schedule regenerated.
+                Up raises the asset value and the revaluation reserve. Down lowers the asset value and records a loss.
+                The remaining depreciation is worked out again.
               </p>
-              <form (ngSubmit)="revalue()" aria-label="Revalue asset">
+              <form appRequiredFields (ngSubmit)="revalue()" aria-label="Revalue asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fRevalDirection">Direction <span class="text-danger" aria-hidden="true">*</span></label>
@@ -323,7 +326,7 @@
                             [ngModel]="fRevalDirection()" (ngModelChange)="fRevalDirection.set($event)"
                             [disabled]="revaluing()">
                       @for (d of directionOptions; track d) {
-                        <option [value]="d">{{ d }}</option>
+                        <option [value]="d">{{ d | enumLabel }}</option>
                       }
                     </select>
                   </div>
@@ -331,13 +334,13 @@
                     <label class="form-label" for="fRevalDelta">Delta Amount <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fRevalDelta" name="fRevalDelta" type="number" step="0.01" min="0.01" class="form-control"
                            [ngModel]="fRevalDelta()" (ngModelChange)="fRevalDelta.set(coerceNumStr($event))"
-                           [disabled]="revaluing()" />
+                           [disabled]="revaluing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fRevalDate">Revaluation Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fRevalDate" name="fRevalDate" type="date" class="form-control"
                            [ngModel]="fRevalDate()" (ngModelChange)="fRevalDate.set($event)"
-                           [disabled]="revaluing()" />
+                           [disabled]="revaluing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fRevalReason">Reason</label>
@@ -375,19 +378,19 @@
                 Charges outstanding depreciation up to disposal period, then posts removal + gain/loss journal.
                 Gain/Loss = Proceeds − NBV. Asset transitions to DISPOSED status.
               </p>
-              <form (ngSubmit)="dispose()" aria-label="Dispose asset">
+              <form appRequiredFields (ngSubmit)="dispose()" aria-label="Dispose asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fDisposalDate">Disposal Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fDisposalDate" name="fDisposalDate" type="date" class="form-control"
                            [ngModel]="fDisposalDate()" (ngModelChange)="fDisposalDate.set($event)"
-                           [disabled]="disposing()" />
+                           [disabled]="disposing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fProceedsAmount">Proceeds Amount <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fProceedsAmount" name="fProceedsAmount" type="number" step="0.01" min="0" class="form-control"
                            [ngModel]="fProceedsAmount()" (ngModelChange)="fProceedsAmount.set(coerceNumStr($event))"
-                           [disabled]="disposing()" />
+                           [disabled]="disposing()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fDisposalReason">Reason</label>
@@ -422,15 +425,15 @@
             </div>
             <div class="erp-card__body">
               <p class="small text-muted mb-3">
-                Proceeds = 0, Loss = full NBV. Asset transitions to WRITTEN_OFF status.
+                Nothing is received for the asset, so its full book value is recorded as a loss. It is then marked as written off.
               </p>
-              <form (ngSubmit)="writeOff()" aria-label="Write off asset">
+              <form appRequiredFields (ngSubmit)="writeOff()" aria-label="Write off asset">
                 <div class="erp-form-grid">
                   <div class="erp-field">
                     <label class="form-label" for="fWriteOffDate">Write-off Date <span class="text-danger" aria-hidden="true">*</span></label>
                     <input id="fWriteOffDate" name="fWriteOffDate" type="date" class="form-control"
                            [ngModel]="fWriteOffDate()" (ngModelChange)="fWriteOffDate.set($event)"
-                           [disabled]="writingOff()" />
+                           [disabled]="writingOff()" required />
                   </div>
                   <div class="erp-field">
                     <label class="form-label" for="fWriteOffReason">Reason</label>
@@ -512,7 +515,7 @@
                         @for (line of schedule(); track line.uid) {
                           <tr>
                             <td class="text-muted small">{{ line.periodSeq }}</td>
-                            <td class="small">{{ line.periodDate }}</td>
+                            <td class="small">{{ line.periodDate | appDate }}</td>
                             <td class="num mono">{{ +line.plannedCharge | number:'1.2-2' }}</td>
                             <td class="num mono">{{ +line.accumulatedAfter | number:'1.2-2' }}</td>
                             <td class="num mono">{{ +line.nbvAfter | number:'1.2-2' }}</td>
@@ -564,7 +567,7 @@
                     <tbody>
                       @for (rv of revaluations(); track rv.uid) {
                         <tr>
-                          <td class="small">{{ rv.revaluationDate }}</td>
+                          <td class="small">{{ rv.revaluationDate | appDate }}</td>
                           <td>
                             <span class="status-tag"
                               [class.status-tag--ok]="rv.direction === 'UP'"

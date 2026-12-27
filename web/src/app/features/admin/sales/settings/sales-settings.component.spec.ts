@@ -81,7 +81,7 @@ describe('SalesSettingsComponent', () => {
     expect(comp.settings()).toEqual(STUB_SETTINGS);
     expect(comp.fSoApprovalEnabled()).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Sales Settings');
-    expect(fixture.nativeElement.textContent).toContain('Enable SO Approval Workflow');
+    expect(fixture.nativeElement.textContent).toContain('Sales orders need approval');
   });
 
   it('toggling enable flips the form signal', () => {

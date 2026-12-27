@@ -133,7 +133,7 @@
       <!-- Forecast -->
       <div class="col-md-6">
         <h2 class="erp-section-title">Forecast
-          <span class="text-muted small ms-2">({{ fromDate() }} — {{ toDate() }})</span>
+          <span class="text-muted small ms-2">({{ fromDate() | appDate }} — {{ toDate() | appDate }})</span>
         </h2>
         @switch (forecastState()) {
           @case ('loading') {
@@ -176,7 +176,7 @@
       <!-- KPIs -->
       <div class="col-md-6">
         <h2 class="erp-section-title">Win-Rate KPIs
-          <span class="text-muted small ms-2">({{ fromDate() }} — {{ toDate() }})</span>
+          <span class="text-muted small ms-2">({{ fromDate() | appDate }} — {{ toDate() | appDate }})</span>
         </h2>
         @switch (kpisState()) {
           @case ('loading') {

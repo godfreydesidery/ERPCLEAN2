@@ -18,10 +18,10 @@
   @if (canChange()) {
     <div class="erp-card erp-card--overflow-visible mb-3">
       <div class="erp-card__body">
-        <form class="row g-2 align-items-end" (ngSubmit)="save()" aria-label="Mark an item sold out">
+        <form appRequiredFields class="row g-2 align-items-end" (ngSubmit)="save()" aria-label="Mark an item sold out">
           <div class="col-sm-5">
             <label class="form-label" for="soldOutItem">Item</label>
-            <app-uid-picker id="soldOutItem" name="soldOutItem" placeholder="Search item" [search]="searchItems"
+            <app-uid-picker id="soldOutItem" [required]="true" name="soldOutItem" placeholder="Search item" [search]="searchItems"
                             [ngModel]="productUid()" (ngModelChange)="productUid.set($event)" />
           </div>
           <div class="col-sm-3">
@@ -35,7 +35,7 @@
           @if (kind() === 'LEFT') {
             <div class="col-sm-2">
               <label class="form-label" for="soldOutLeft">How many left</label>
-              <input id="soldOutLeft" name="soldOutLeft" type="number" min="0" step="any"
+              <input id="soldOutLeft" required name="soldOutLeft" type="number" min="0" step="any"
                      class="form-control form-control-sm"
                      [ngModel]="left()" (ngModelChange)="left.set($event)" />
             </div>

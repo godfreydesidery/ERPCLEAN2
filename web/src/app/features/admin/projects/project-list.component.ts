@@ -18,6 +18,8 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { ModalComponent } from '../../../shared/modal/modal.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -28,7 +30,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-project-list',
-  imports: [EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, ModalComponent, FormsModule, RouterLink, DecimalPipe, PaginatorComponent],
   templateUrl: './project-list.component.html',
   styleUrl: './project-list.component.scss',
 })

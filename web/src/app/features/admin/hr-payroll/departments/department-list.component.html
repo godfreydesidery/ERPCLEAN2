@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -55,7 +55,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New department" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createDepartmentForm"
+      <form appRequiredFields id="createDepartmentForm"
             (ngSubmit)="create()" aria-label="Create department">
         <div>
           <div class="erp-form-grid">
@@ -65,7 +65,7 @@
               </label>
               <input id="fCode" name="fCode" type="text" class="form-control"
                      [ngModel]="fCode()" (ngModelChange)="fCode.set($event)"
-                     [disabled]="saving()" autocomplete="off" maxlength="30" />
+                     [disabled]="saving()" autocomplete="off" maxlength="30" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="fName">
@@ -73,7 +73,7 @@
               </label>
               <input id="fName" name="fName" type="text" class="form-control"
                      [ngModel]="fName()" (ngModelChange)="fName.set($event)"
-                     [disabled]="saving()" autocomplete="off" maxlength="120" />
+                     [disabled]="saving()" autocomplete="off" maxlength="120" required />
             </div>
           </div>
 

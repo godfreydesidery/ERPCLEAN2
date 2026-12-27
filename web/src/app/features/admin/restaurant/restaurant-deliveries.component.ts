@@ -20,6 +20,7 @@ import {
   injectBranchChoice,
 } from './restaurant-page';
 import { RestaurantService } from './restaurant.service';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 
 /**
  * Deliveries and the money riders still have to bring in (ADR-0085 C-4). A rider settles at the
@@ -27,7 +28,7 @@ import { RestaurantService } from './restaurant.service';
  */
 @Component({
   selector: 'app-restaurant-deliveries',
-  imports: [FormsModule, AppDatePipe, ModalComponent, RestaurantBranchComponent, RestaurantStateComponent],
+  imports: [EmptyListComponent, FormsModule, AppDatePipe, ModalComponent, RestaurantBranchComponent, RestaurantStateComponent],
   templateUrl: './restaurant-deliveries.component.html',
 })
 export class RestaurantDeliveriesComponent {
@@ -87,6 +88,14 @@ export class RestaurantDeliveriesComponent {
       },
       error: (err: unknown) => this.state.set(failedState(err)),
     });
+  }
+
+  clearFilters(): void {
+    this.status.set('');
+    this.riderUid.set('');
+    this.from.set('');
+    this.to.set('');
+    this.load();
   }
 
   start(row: RestaurantOrderDto, kind: 'out' | 'returned'): void {

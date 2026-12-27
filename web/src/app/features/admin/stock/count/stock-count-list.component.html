@@ -33,7 +33,7 @@
     @case ('error') {
       <div class="erp-empty" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load stock counts. Is the API running?
+        Could not load stock counts. Check your connection and try again.
       </div>
     }
     @default {
@@ -60,8 +60,8 @@
               @for (row of rows(); track row.uid) {
                 <tr>
                   <td class="mono">{{ row.countNumber }}</td>
-                  <td>{{ row.countDate }}</td>
-                  <td>{{ row.countType }}</td>
+                  <td>{{ row.countDate | appDate }}</td>
+                  <td>{{ row.countType | enumLabel }}</td>
                   <td>
                     <span class="status-tag"
                           [class.status-tag--neutral]="row.status === 'DRAFT'"
@@ -71,7 +71,7 @@
                       <span class="status-tag__dot" aria-hidden="true"></span>{{ row.status | enumLabel }}
                     </span>
                   </td>
-                  <td>{{ row.lines ? row.lines.length : 0 }}</td>
+                  <td>{{ row.lineCount ?? '-' }}</td>
                   <td class="text-end">
                     <a [routerLink]="['/admin/stock-counts/uid', row.uid]"
                        class="btn btn-sm btn-outline-secondary"

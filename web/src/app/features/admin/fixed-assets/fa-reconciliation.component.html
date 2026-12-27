@@ -70,19 +70,19 @@
                 <span class="spacer"></span>
                 @if (r.costTies) {
                   <span class="status-tag status-tag--ok">
-                    <span class="status-tag__dot" aria-hidden="true"></span>TIED
+                    <span class="status-tag__dot" aria-hidden="true"></span>Agrees
                   </span>
                 } @else {
                   <span class="status-tag status-tag--danger" role="alert">
-                    <span class="status-tag__dot" aria-hidden="true"></span>MISMATCH
+                    <span class="status-tag__dot" aria-hidden="true"></span>Does not agree
                   </span>
                 }
               </div>
               <div class="erp-card__body">
                 <dl class="row small mb-0">
-                  <dt class="col-sm-5">Register: Σ carrying_cost (IN_SERVICE)</dt>
+                  <dt class="col-sm-5">Register: total cost of assets in service</dt>
                   <dd class="col-sm-7 mono fw-semibold">{{ +r.registerCostSum | number:'1.2-2' }}</dd>
-                  <dt class="col-sm-5">GL: Fixed Assets debit balance</dt>
+                  <dt class="col-sm-5">GL: Fixed assets balance</dt>
                   <dd class="col-sm-7 mono fw-semibold" [class.text-danger]="!r.costTies">{{ +r.glCostBalance | number:'1.2-2' }}</dd>
                   <dt class="col-sm-5">Difference</dt>
                   <dd class="col-sm-7 mono" [class.text-danger]="!r.costTies">
@@ -99,19 +99,19 @@
                 <span class="spacer"></span>
                 @if (r.accumDepTies) {
                   <span class="status-tag status-tag--ok">
-                    <span class="status-tag__dot" aria-hidden="true"></span>TIED
+                    <span class="status-tag__dot" aria-hidden="true"></span>Agrees
                   </span>
                 } @else {
                   <span class="status-tag status-tag--danger" role="alert">
-                    <span class="status-tag__dot" aria-hidden="true"></span>MISMATCH
+                    <span class="status-tag__dot" aria-hidden="true"></span>Does not agree
                   </span>
                 }
               </div>
               <div class="erp-card__body">
                 <dl class="row small mb-0">
-                  <dt class="col-sm-5">Register: Σ accumulated_depreciation (IN_SERVICE)</dt>
+                  <dt class="col-sm-5">Register: total depreciation of assets in service</dt>
                   <dd class="col-sm-7 mono fw-semibold">{{ +r.registerAccumDepSum | number:'1.2-2' }}</dd>
-                  <dt class="col-sm-5">GL: Accum Dep balance (negated for positive presentation)</dt>
+                  <dt class="col-sm-5">GL: Accumulated depreciation balance</dt>
                   <dd class="col-sm-7 mono fw-semibold" [class.text-danger]="!r.accumDepTies">{{ +r.glAccumDepBalance | number:'1.2-2' }}</dd>
                   <dt class="col-sm-5">Difference</dt>
                   <dd class="col-sm-7 mono" [class.text-danger]="!r.accumDepTies">

@@ -16,13 +16,15 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
 
 @Component({
   selector: 'app-supplier-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './supplier-list.component.html',
   styleUrl: './supplier-list.component.scss',
 })
@@ -168,12 +170,12 @@ export class SupplierListComponent {
     const companyId = this.selectedCompanyId();
     const displayName = this.newDisplayName().trim();
     if (!companyId || !displayName) {
-      this.formError.set('Company and display name are required.');
+      this.formError.set('Display name is required.');
       return;
     }
     // BR-PARTY-04: BUSINESS must have a TIN — client guard saves a round-trip.
     if (this.newPartyType() === 'BUSINESS' && !this.newTin().trim()) {
-      this.formError.set('A business party must have a TIN (BR-PARTY-04).');
+      this.formError.set('A business must have a TIN.');
       return;
     }
     this.saving.set(true);

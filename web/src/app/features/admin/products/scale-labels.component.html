@@ -103,11 +103,11 @@
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="useUsual('PRICE')">Price label</button>
         </div>
       }
-      <form id="scaleForm" (ngSubmit)="save()" aria-label="Scale label">
+      <form appRequiredFields id="scaleForm" (ngSubmit)="save()" aria-label="Scale label">
         <div class="row g-3">
           <div class="col-sm-8">
             <label class="form-label small text-muted mb-1" for="scaleName">Name</label>
-            <input id="scaleName" name="scaleName" type="text" class="form-control" maxlength="120" autocomplete="off"
+            <input id="scaleName" required name="scaleName" type="text" class="form-control" maxlength="120" autocomplete="off"
                    [ngModel]="f.name" (ngModelChange)="set('name', $event)" />
           </div>
           <div class="col-sm-4">

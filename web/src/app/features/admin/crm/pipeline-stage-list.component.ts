@@ -17,6 +17,7 @@ import {
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * Pipeline stage settings screen (admin). Company scope, inline create + inline edit.
  * Route: /admin/crm/settings/pipeline-stages — gated CRM.STAGE.MANAGE.
@@ -24,7 +25,7 @@ import { ModalComponent } from '../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-pipeline-stage-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe],
+  imports: [RequiredFieldsDirective, ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe],
   templateUrl: './pipeline-stage-list.component.html',
   styleUrl: './pipeline-stage-list.component.scss',
 })

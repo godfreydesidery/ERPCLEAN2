@@ -28,6 +28,8 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; status: string; page: number }
@@ -39,7 +41,7 @@ interface LoadTrigger { q: string; status: string; page: number }
  */
 @Component({
   selector: 'app-sales-invoice-list',
-  imports: [ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './sales-invoice-list.component.html',
   styleUrl: './sales-invoice-list.component.scss',
 })
@@ -71,6 +73,9 @@ export class SalesInvoiceListComponent {
   /** SAL-10: creation-date window, yyyy-MM-dd ('' = open). */
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
+
+  readonly hasFilter = computed(() =>
+    !!(this.searchQ().trim() || this.statusFilter() || this.dateFrom() || this.dateTo()));
 
   // ── Create form ────────────────────────────────────────────────────────────
   readonly showCreateForm = signal(false);
@@ -218,6 +223,15 @@ export class SalesInvoiceListComponent {
   }
 
   applySearch(): void {
+    this.load(0);
+  }
+
+  /** Clears the search, the status and the dates together. */
+  clearFilters(): void {
+    this.searchQ.set('');
+    this.statusFilter.set('');
+    this.dateFrom.set('');
+    this.dateTo.set('');
     this.load(0);
   }
 

@@ -145,9 +145,9 @@ describe('TenantSubscriptionComponent', () => {
     const cur = fixture.nativeElement.querySelector('[data-testid="sub-current"]').textContent as string;
     expect(cur).toContain('Basic');
     expect(cur).toContain('Active');
-    expect(cur).toContain('Nov 30, 2026');
-    expect(cur).toContain('Dec 8, 2026');
-    expect(cur).toContain('Dec 15, 2026');
+    expect(cur).toContain('30-Nov-2026');
+    expect(cur).toContain('08-Dec-2026');
+    expect(cur).toContain('15-Dec-2026');
     expect(fixture.nativeElement.querySelector('[data-testid="modules"]').textContent).toContain('Point of sale');
     expect(fixture.nativeElement.querySelector('[data-testid="payments"]').textContent).toContain('MPESA-1');
   });

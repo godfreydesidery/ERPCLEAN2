@@ -11,6 +11,7 @@ import { CrmService } from './crm.service';
 import { CrmKpiDto, ForecastDto, PipelineSummaryDto } from './models/crm.model';
 import { SessionStore } from '../../../core/auth/session.store';
 import { firstOfMonthLocal, localIsoDate } from '../../../shared/date.util';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
 
@@ -21,7 +22,7 @@ type LoadState = 'loading' | 'idle' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-pipeline-dashboard',
-  imports: [FormsModule, DecimalPipe],
+  imports: [AppDatePipe, FormsModule, DecimalPipe],
   templateUrl: './pipeline-dashboard.component.html',
   styleUrl: './pipeline-dashboard.component.scss',
 })
@@ -98,11 +99,14 @@ export class PipelineDashboardComponent {
   private loadBranches(companyUid: string): void {
     this.branchState.set('loading');
     this.branchService.list(companyUid).subscribe({
-      next: (list) => {
+      next: (all) => {
+        const list = all.filter((b) => b.status === 'ACTIVE');
         this.branches.set(list);
         this.branchState.set('idle');
         if (list.length > 0) {
-          this.selectedBranchId.set(list[0].id);
+          // Open on the branch the user is working in, not the first of the list (W26).
+          const working = list.find((b) => b.uid === this.session.activeBranchUid());
+          this.selectedBranchId.set((working ?? list[0]).id);
           this.runAllReports();
         }
       },

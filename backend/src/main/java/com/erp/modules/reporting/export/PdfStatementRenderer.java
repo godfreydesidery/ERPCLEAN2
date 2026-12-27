@@ -82,7 +82,7 @@ public class PdfStatementRenderer {
                 }
                 case RECONCILIATION -> {
                     Font reconFont = row.ties() ? FONT_RECON_OK : FONT_RECON_BAD;
-                    String icon = row.ties() ? "[OK] " : "[!] ";
+                    String icon = row.ties() ? "OK: " : "CHECK: ";
                     Color bg = row.ties() ? new Color(220, 255, 220) : new Color(255, 220, 220);
                     addCell(table, icon + row.label(), reconFont, Element.ALIGN_LEFT, false, false, bg);
                     addCell(table, fmt(row.current()), reconFont, Element.ALIGN_RIGHT, false, false, bg);

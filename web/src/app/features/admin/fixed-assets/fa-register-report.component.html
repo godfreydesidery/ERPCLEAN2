@@ -19,14 +19,14 @@
       </div>
       <div class="erp-card__body">
         <div class="row g-3 align-items-end">
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-asof">
               As at <span class="text-danger" aria-hidden="true">*</span>
             </label>
             <input id="far-asof" name="far-asof" type="date" class="form-control"
                    [ngModel]="asOf()" (ngModelChange)="asOf.set($event)" required />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-category">
               Category <span class="text-muted small">(optional)</span>
             </label>
@@ -35,7 +35,7 @@
                             [options]="categoryOptions()"
                             placeholder="All categories" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-status">
               Status <span class="text-muted small">(optional)</span>
             </label>
@@ -47,7 +47,7 @@
               }
             </select>
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-branch">
               Branch <span class="text-muted small">(optional)</span>
             </label>
@@ -56,14 +56,14 @@
                             [options]="branchOptions()"
                             placeholder="All branches" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-location">
               Location <span class="text-muted small">(contains)</span>
             </label>
             <input id="far-location" name="far-location" type="text" class="form-control"
                    [ngModel]="location()" (ngModelChange)="location.set($event)" autocomplete="off" />
           </div>
-          <div class="col-sm-6 col-lg-2">
+          <div class="col-sm-6 col-lg-2" style="min-width:11rem">
             <label class="form-label" for="far-cc">
               Cost centre <span class="text-muted small">(optional)</span>
             </label>
@@ -138,19 +138,19 @@
 
           <h2 class="h5">Fixed Asset Register</h2>
           <p class="text-muted small mb-3">
-            As at {{ r.asOf }}
+            As at {{ r.asOf | appDate }}
             @if (r.categoryName) { · Category: {{ r.categoryName }} }
             @if (r.branchName) { · Branch: {{ r.branchName }} }
             @if (r.status) { · Status: {{ statusLabel(r.status) }} }
             @if (r.location) { · Location contains “{{ r.location }}” }
             @if (r.costCentreName) { · Cost centre: {{ r.costCentreName }} }
             · Currency: {{ r.currency }}
-            · Generated: {{ r.generatedAt | date:'dd/MM/yyyy HH:mm' }}
+            · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
           <div class="erp-table-wrap">
             <table class="erp-table">
-              <caption class="visually-hidden">Fixed asset register as at {{ r.asOf }}</caption>
+              <caption class="visually-hidden">Fixed asset register as at {{ r.asOf | appDate }}</caption>
               <thead>
                 <tr>
                   <th scope="col">Asset No.</th>
@@ -183,7 +183,7 @@
                       <td>{{ row.categoryName }}</td>
                       <td>{{ row.branchName ?? '—' }}</td>
                       <td>{{ row.location ?? '—' }}</td>
-                      <td>{{ row.acquisitionDate }}</td>
+                      <td>{{ row.acquisitionDate | appDate }}</td>
                       <td class="num mono">{{ fmtMoney(row.cost) }}</td>
                       <td class="num mono">{{ fmtMoney(row.accumulatedDepreciation) }}</td>
                       <td class="num mono">
@@ -196,7 +196,7 @@
                       </td>
                       <td>
                         {{ statusLabel(row.status) }}
-                        @if (row.disposedAt) { <span class="text-muted small">({{ row.disposedAt }})</span> }
+                        @if (row.disposedAt) { <span class="text-muted small">({{ row.disposedAt | appDate }})</span> }
                       </td>
                     </tr>
                   }

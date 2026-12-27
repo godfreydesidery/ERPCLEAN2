@@ -139,9 +139,10 @@ class PosSessionAuthorisedReadTest {
         var report = service.xReadAuthorised("S-HOLDER", new AuthorisedReadRequest(null));
 
         // POS-04 blind cash-up: a VIEW holder who may not settle the till reads the report without
-        // the figure the drawer "should" hold.
+        // the figure the drawer "should" hold, and without the takings that give it away.
         assertThat(report.expectedCashAmount()).isNull();
-        assertThat(report.cashTenderAmount()).isNotNull();
+        assertThat(report.cashTenderAmount()).isNull();
+        assertThat(report.totalSalesAmount()).isNull();
         verify(stepUpAuth, never()).verifyAuthoriserUid(anyString(), anyString(), anyLong());
         assertThat(printedAudit(AuditActions.POS_SESSION_XREAD).detail())
                 .containsEntry("outcome", "SERVED")
@@ -161,6 +162,8 @@ class PosSessionAuthorisedReadTest {
         var report = service.xReadAuthorised("S-RECON", new AuthorisedReadRequest(null));
 
         assertThat(report.expectedCashAmount()).isEqualByComparingTo(new BigDecimal("1500.00"));
+        assertThat(report.totalSalesAmount()).isNotNull();
+        assertThat(report.cashTenderAmount()).isNotNull();
     }
 
     /** A holder is served even if a body arrives with someone else's uid in it — it is ignored. */

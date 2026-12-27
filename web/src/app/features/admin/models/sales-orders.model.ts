@@ -233,6 +233,9 @@ export interface DeliveryDto {
   confirmedAt: string | null;
   notes: string | null;
   lines: DeliveryLineDto[];
+  /** Additive: the invoice raised from this delivery. Only on the single delivery, not on lists. */
+  invoiceUid?: string | null;
+  invoiceNumber?: string | null;
 }
 
 // ── Request DTOs ───────────────────────────────────────────────────────────────────

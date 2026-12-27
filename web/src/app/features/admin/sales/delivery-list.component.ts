@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -16,6 +15,7 @@ import type { DeliveryPage } from './sales-orders.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -27,7 +27,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-delivery-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './delivery-list.component.html',
   styleUrl: './delivery-list.component.scss',
 })

@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -13,6 +12,8 @@ import {
   stageTagClass,
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 const STAGE_ORDER: SubscriptionStage[] = ['TRIAL', 'ACTIVE', 'GRACE', 'READ_ONLY', 'SUSPENDED', 'UNRESTRICTED'];
 
@@ -23,7 +24,7 @@ const STAGE_ORDER: SubscriptionStage[] = ['TRIAL', 'ACTIVE', 'GRACE', 'READ_ONLY
  */
 @Component({
   selector: 'app-subscriptions-desk',
-  imports: [FormsModule, DatePipe, RouterLink],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, RouterLink],
   templateUrl: './subscriptions-desk.component.html',
   styleUrl: './tenant-list.component.scss',
 })

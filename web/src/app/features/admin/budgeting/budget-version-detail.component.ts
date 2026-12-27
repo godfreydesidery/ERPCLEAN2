@@ -19,6 +19,9 @@ import { BudgetingService } from './budgeting.service';
 import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { formatDate } from '../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 type LoadState = 'loading' | 'idle' | 'error';
 
 /**
@@ -27,7 +30,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-budget-version-detail',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
+  imports: [LookupNoticeComponent, RequiredFieldsDirective, EnumLabelPipe, FormsModule, RouterLink, DecimalPipe, UidPickerComponent],
   templateUrl: './budget-version-detail.component.html',
   styleUrl: './budget-version-detail.component.scss',
 })
@@ -41,7 +44,11 @@ export class BudgetVersionDetailComponent {
 
   // ── Picker options ────────────────────────────────────────────────────────
   readonly accountOptions = signal<UidOption[]>([]);
+  /** Why the account list could not be loaded, or null. */
+  readonly accountsState = signal<LookupFailure | null>(null);
   readonly fiscalPeriodOptions = signal<UidOption[]>([]);
+  /** Why the fiscal period list could not be loaded, or null. */
+  readonly periodsState = signal<LookupFailure | null>(null);
   readonly budgetVersionOptions = signal<UidOption[]>([]);
 
   /** Route input bound via withComponentInputBinding. */
@@ -109,26 +116,28 @@ export class BudgetVersionDetailComponent {
             if (!company) return;
             const companyId = company.id;
             // Load accounts
+            this.accountsState.set(null);
             this.glService.listAllActiveAccounts(companyId).subscribe({
               next: (accounts) => {
                 this.accountOptions.set(
                   accounts.map((a) => ({ uid: a.uid, label: a.name, hint: a.accountCode })),
                 );
               },
-              error: () => {},
+              error: (err: unknown) => this.accountsState.set(lookupFailure(err)),
             });
             // Load fiscal periods
+            this.periodsState.set(null);
             this.glService.listPeriods(companyId).subscribe({
               next: (periods) => {
                 this.fiscalPeriodOptions.set(
                   periods.map((p) => ({
                     uid: p.uid,
-                    label: `P${p.periodNo} (${p.startDate} – ${p.endDate})`,
+                    label: `P${p.periodNo} (${formatDate(p.startDate)} – ${formatDate(p.endDate)})`,
                     hint: p.status,
                   })),
                 );
               },
-              error: () => {},
+              error: (err: unknown) => this.periodsState.set(lookupFailure(err)),
             });
           },
           error: () => {},
@@ -194,7 +203,7 @@ export class BudgetVersionDetailComponent {
       const lines = this.directLines();
       if (lines.length === 0) { this.upsertError.set('Add at least one line.'); return; }
       const invalid = lines.some((l) => !l.accountUid.trim() || !l.fiscalPeriodUid.trim() || !l.amount.trim());
-      if (invalid) { this.upsertError.set('Each line needs account UID, period UID and amount.'); return; }
+      if (invalid) { this.upsertError.set('Each line needs an account, a period and an amount.'); return; }
       const lineInputs: LineInputDto[] = lines.map((l) => ({
         accountUid: l.accountUid.trim(),
         fiscalPeriodUid: l.fiscalPeriodUid.trim(),
@@ -204,12 +213,12 @@ export class BudgetVersionDetailComponent {
       request = { mode: 'DIRECT', lines: lineInputs };
 
     } else if (mode === 'ANNUAL_SPREAD') {
-      if (!this.fSpreadAccountUid().trim()) { this.upsertError.set('Account UID is required.'); return; }
+      if (!this.fSpreadAccountUid().trim()) { this.upsertError.set('Account is required.'); return; }
       if (!this.fAnnualAmount().trim()) { this.upsertError.set('Annual amount is required.'); return; }
       request = { mode: 'ANNUAL_SPREAD', accountUid: this.fSpreadAccountUid().trim(), annualAmount: this.fAnnualAmount().trim() };
 
     } else {
-      if (!this.fSeedVersionUid().trim()) { this.upsertError.set('Seed version UID is required.'); return; }
+      if (!this.fSeedVersionUid().trim()) { this.upsertError.set('Budget version to copy from is required.'); return; }
       request = { mode: 'SEED', seedFromVersionUid: this.fSeedVersionUid().trim() };
     }
 

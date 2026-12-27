@@ -18,6 +18,7 @@ import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../sh
 import { CashbankService } from '../cashbank/cashbank.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 /**
  * POS Till management screen.
  * Lists tills for the selected company + branch.
@@ -26,7 +27,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-pos-till-list',
-  imports: [EnumLabelPipe, LookupNoticeComponent, ModalComponent, FormsModule, UidPickerComponent, TakingsAccountsComponent],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, LookupNoticeComponent, ModalComponent, FormsModule, UidPickerComponent, TakingsAccountsComponent],
   templateUrl: './pos-till-list.component.html',
   styleUrl: './pos-till-list.component.scss',
 })

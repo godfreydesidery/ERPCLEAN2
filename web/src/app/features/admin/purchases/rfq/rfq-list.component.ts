@@ -1,5 +1,4 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -15,6 +14,7 @@ import { RfqService } from './rfq.service';
 import { PaginatorComponent } from '../../../../shared/paginator/paginator.component';
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { page: number }
@@ -25,7 +25,7 @@ interface LoadTrigger { page: number }
  */
 @Component({
   selector: 'app-rfq-list',
-  imports: [EnumLabelPipe, FormsModule, RouterLink, DatePipe, PaginatorComponent],
+  imports: [AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent],
   templateUrl: './rfq-list.component.html',
   styleUrl: './rfq-list.component.scss',
 })

@@ -148,7 +148,7 @@ public class ChangesInEquityBuilder {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         ReconciliationDto recon = ReconciliationDto.of(
-                "Opening + movements == Balance Sheet equity at period end",
+                "Opening balance plus changes agrees with equity on the balance sheet",
                 AmountPairDto.of(rolled, sumOpening),
                 AmountPairDto.of(bsClosing, bsOpening));
         ReconciliationDto transfersCheck = ReconciliationDto.of(

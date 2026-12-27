@@ -20,6 +20,9 @@ import { UidPickerComponent, UidOption } from '../../../../shared/uid-picker/uid
 
 import { EnumLabelPipe } from '../../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../../shared/modal/modal.component';
+import { AppDatePipe } from '../../../../shared/app-date.pipe';
+import { formatDate, todayLocal } from '../../../../shared/date.util';
+import { RequiredFieldsDirective } from '../../../../shared/required-fields/required-fields.directive';
 /**
  * Employee Contracts screen.
  * The operator picks an employee via <app-uid-picker>; the panel then lists that
@@ -29,7 +32,7 @@ import { ModalComponent } from '../../../../shared/modal/modal.component';
  */
 @Component({
   selector: 'app-contract-list',
-  imports: [ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
+  imports: [RequiredFieldsDirective, AppDatePipe, ModalComponent, EnumLabelPipe, FormsModule, DecimalPipe, UidPickerComponent],
   templateUrl: './contract-list.component.html',
   styleUrl: './contract-list.component.scss',
 })
@@ -71,7 +74,7 @@ export class ContractListComponent {
   readonly showCreateForm = signal(false);
   readonly fContractType = signal<ContractType>('PERMANENT');
   readonly fBaseSalary = signal('');
-  readonly fStartDate = signal('');
+  readonly fStartDate = signal(todayLocal());
   readonly fEndDate = signal('');
   readonly fPayeResident = signal(true);
   readonly fNssfMember = signal(true);
@@ -154,7 +157,7 @@ export class ContractListComponent {
   private resetForm(): void {
     this.fContractType.set('PERMANENT');
     this.fBaseSalary.set('');
-    this.fStartDate.set('');
+    this.fStartDate.set(todayLocal());
     this.fEndDate.set('');
     this.fPayeResident.set(true);
     this.fNssfMember.set(true);
@@ -216,7 +219,7 @@ export class ContractListComponent {
 
   terminate(contract: ContractDto): void {
     this.terminating.set(contract);
-    this.tLastDay.set(new Date().toISOString().slice(0, 10));
+    this.tLastDay.set(todayLocal());
     this.tReason.set('');
     this.tError.set('');
   }
@@ -243,7 +246,7 @@ export class ContractListComponent {
       next: () => {
         this.tSaving.set(false);
         this.terminating.set(null);
-        this.alerts.success('Contract terminated', `Last working day ${req.terminationDate}`);
+        this.alerts.success('Contract terminated', `Last working day ${formatDate(req.terminationDate)}`);
         this.loadContracts();
       },
       error: (err: unknown) => {

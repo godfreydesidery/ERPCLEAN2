@@ -46,12 +46,12 @@
                   </select>
                 </div>
               }
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="fr-from">Period from</label>
                 <input id="fr-from" name="fr-from" type="date" class="form-control"
                        [ngModel]="fromDate()" (ngModelChange)="fromDate.set($event)" />
               </div>
-              <div class="col-sm-6 col-lg-2">
+              <div class="col-sm-6 col-lg-2" style="min-width:11rem">
                 <label class="form-label" for="fr-to">Period to</label>
                 <input id="fr-to" name="fr-to" type="date" class="form-control"
                        [ngModel]="toDate()" (ngModelChange)="toDate.set($event)" />

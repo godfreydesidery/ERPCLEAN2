@@ -46,7 +46,7 @@
           <div class="erp-card__body">
             <dl class="row small mb-0">
               <dt class="col-sm-3">Employee</dt><dd class="col-sm-3">{{ l.employeeName }}</dd>
-              <dt class="col-sm-3">Start Date</dt><dd class="col-sm-3">{{ l.startDate }}</dd>
+              <dt class="col-sm-3">Start Date</dt><dd class="col-sm-3">{{ l.startDate | appDate }}</dd>
               <dt class="col-sm-3">Principal</dt>
               <dd class="col-sm-3 mono">{{ l.currency }} {{ +l.principalAmount | number:'1.2-2' }}</dd>
               <dt class="col-sm-3">Installment / Month</dt>

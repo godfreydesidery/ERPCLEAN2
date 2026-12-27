@@ -57,7 +57,7 @@
                     [ngModel]="selectedDimensionUid()"
                     (ngModelChange)="onDimensionChange($event)">
               @for (d of dimensions(); track d.uid) {
-                <option [value]="d.uid">{{ d.name }} ({{ d.slot }})</option>
+                <option [value]="d.uid">{{ d.name }}</option>
               }
             </select>
           </div>
@@ -87,7 +87,7 @@
     <!-- Create form -->
     @if (showCreateForm()) {
       <app-modal title="New dimension value" size="md" [busy]="saving()" (closed)="toggleCreateForm()">
-      <form id="createValueForm"
+      <form appRequiredFields id="createValueForm"
             (ngSubmit)="create()" aria-label="Create dimension value">
         <div>
           <div class="erp-form-grid">
@@ -98,7 +98,7 @@
               <input id="newValCode" name="newValCode" type="text" class="form-control"
                      placeholder="e.g. CC001"
                      [ngModel]="newCode()" (ngModelChange)="newCode.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field">
               <label class="form-label" for="newValName">
@@ -107,16 +107,16 @@
               <input id="newValName" name="newValName" type="text" class="form-control"
                      placeholder="e.g. Head Office"
                      [ngModel]="newName()" (ngModelChange)="newName.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+                     [disabled]="saving()" autocomplete="off" required />
             </div>
             <div class="erp-field full">
               <label class="form-label" for="newParentUid">
-                Parent UID (optional — leave blank for root)
+                Parent (optional)
               </label>
-              <input id="newParentUid" name="newParentUid" type="text" class="form-control"
-                     placeholder="Parent value UID"
-                     [ngModel]="newParentUid()" (ngModelChange)="newParentUid.set($event)"
-                     [disabled]="saving()" autocomplete="off" />
+              <app-reference-picker id="newParentUid" name="newParentUid" kind="dimensionValue" valueKey="uid"
+                                    [companyId]="selectedCompanyId()" [parentUid]="selectedDimensionUid()"
+                                    [ngModel]="newParentUid()" (ngModelChange)="newParentUid.set($event)"
+                                    placeholder="No parent" [disabled]="saving()" />
             </div>
           </div>
           @if (formError(); as msg) {

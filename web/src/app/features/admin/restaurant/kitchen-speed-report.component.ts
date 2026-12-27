@@ -1,4 +1,3 @@
-import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -14,6 +13,7 @@ import {
 import { downloadBlob } from '../reporting/reporting.utils';
 import { KitchenSpeedService } from './kitchen-speed.service';
 import { KitchenSpeedDto, KitchenSpeedFilter, KitchenSpeedRowDto } from './models/kitchen-speed.model';
+import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -26,7 +26,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-kitchen-speed-report',
-  imports: [FormsModule, DatePipe, UidPickerComponent],
+  imports: [AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './kitchen-speed-report.component.html',
 })
 export class KitchenSpeedReportComponent implements OnInit {

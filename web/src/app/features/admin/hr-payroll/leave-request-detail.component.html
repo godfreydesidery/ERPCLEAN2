@@ -43,8 +43,8 @@
         <dl class="row small mb-4">
           <dt class="col-sm-2">Employee</dt><dd class="col-sm-4">{{ r.employeeName }}</dd>
           <dt class="col-sm-2">Leave Type</dt><dd class="col-sm-4">{{ r.leaveTypeName }}</dd>
-          <dt class="col-sm-2">From</dt><dd class="col-sm-4">{{ r.fromDate }}</dd>
-          <dt class="col-sm-2">To</dt><dd class="col-sm-4">{{ r.toDate }}</dd>
+          <dt class="col-sm-2">From</dt><dd class="col-sm-4">{{ r.fromDate | appDate }}</dd>
+          <dt class="col-sm-2">To</dt><dd class="col-sm-4">{{ r.toDate | appDate }}</dd>
           <dt class="col-sm-2">Days</dt><dd class="col-sm-4 mono">{{ r.days }}</dd>
           <dt class="col-sm-2">Reason</dt><dd class="col-sm-4">{{ r.reason || '—' }}</dd>
           @if (r.decidedBy) {

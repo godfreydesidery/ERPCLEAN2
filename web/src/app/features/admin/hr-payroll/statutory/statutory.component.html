@@ -19,7 +19,7 @@
     @case ('error') {
       <output class="d-block text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </output>
     }
     @default {
@@ -56,7 +56,7 @@
       </div>
 
       @if (showPayeForm()) {
-        <form id="createPayeForm" class="erp-card mb-3"
+        <form appRequiredFields id="createPayeForm" class="erp-card mb-3"
               (ngSubmit)="createPayeBandSet()" aria-label="Create PAYE band set">
           <div class="erp-card__head">
             <h3>New PAYE Band Set</h3>
@@ -69,7 +69,7 @@
                 </label>
                 <input id="pEffectiveFrom" name="pEffectiveFrom" type="date" class="form-control"
                        [ngModel]="pEffectiveFrom()" (ngModelChange)="pEffectiveFrom.set($event)"
-                       [disabled]="payeSaving()" />
+                       [disabled]="payeSaving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="pTaxFreeThreshold">
@@ -78,7 +78,7 @@
                 <input id="pTaxFreeThreshold" name="pTaxFreeThreshold" type="number" min="0"
                        class="form-control"
                        [ngModel]="pTaxFreeThreshold()" (ngModelChange)="pTaxFreeThreshold.set(coerceNumStr($event))"
-                       [disabled]="payeSaving()" />
+                       [disabled]="payeSaving()" required />
               </div>
               <div class="erp-field full">
                 <label class="form-label" for="pDescription">Description</label>
@@ -245,7 +245,7 @@
       </div>
 
       @if (showRateForm()) {
-        <form id="createRateForm" class="erp-card mb-3"
+        <form appRequiredFields id="createRateForm" class="erp-card mb-3"
               (ngSubmit)="createRateSet()" aria-label="Create statutory rate set">
           <div class="erp-card__head">
             <h3>New Statutory Rate Set</h3>
@@ -270,7 +270,7 @@
                 </label>
                 <input id="rEffectiveFrom" name="rEffectiveFrom" type="date" class="form-control"
                        [ngModel]="rEffectiveFrom()" (ngModelChange)="rEffectiveFrom.set($event)"
-                       [disabled]="rateSaving()" />
+                       [disabled]="rateSaving()" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="rEmployeeRate">Employee Rate (%)</label>
@@ -293,7 +293,7 @@
                 <input id="rBasis" name="rBasis" type="text" class="form-control"
                        placeholder="e.g. GROSS"
                        [ngModel]="rBasis()" (ngModelChange)="rBasis.set($event)"
-                       [disabled]="rateSaving()" autocomplete="off" />
+                       [disabled]="rateSaving()" autocomplete="off" required />
               </div>
               <div class="erp-field">
                 <label class="form-label" for="rCeiling">Ceiling Amount</label>
@@ -380,8 +380,8 @@
                       <td class="text-muted">{{ rs.effectiveFrom }}</td>
                       <td class="num mono">{{ rs.employeeRate ? rs.employeeRate + '%' : '—' }}</td>
                       <td class="num mono">{{ rs.employerRate ? rs.employerRate + '%' : '—' }}</td>
-                      <td class="text-muted">{{ rs.basis }}</td>
-                      <td class="num mono">{{ rs.ceilingAmount ?? '—' }}</td>
+                      <td class="text-muted">{{ rs.basis | enumLabel }}</td>
+                      <td class="num mono">{{ rs.ceilingAmount === null || rs.ceilingAmount === undefined ? '—' : (+rs.ceilingAmount | number:'1.2-2') }}</td>
                       <td>
                         <span class="status-tag"
                           [class.status-tag--ok]="rs.active"

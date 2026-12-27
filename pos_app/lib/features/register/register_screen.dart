@@ -10,10 +10,12 @@ import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/basket_offers.dart';
 import '../../state/cart_controller.dart';
+import '../../state/parked_sale_store.dart';
 import '../../state/sold_out_store.dart';
 import '../../widgets/ui.dart';
 import '../offline/offline_widgets.dart';
 import '../payment/pending_sale_recovery.dart';
+import '../receipt/report_text.dart' show formatQty;
 import '../restaurant/money_entry.dart';
 import '../session/session_menu.dart';
 import 'pharmacy_register.dart';
@@ -75,6 +77,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final mode = ref.watch(appControllerProvider.select((s) => s.mode));
     final offline = ref.watch(offlineControllerProvider.select((s) => s.offline));
     final main = ref.watch(offlineControllerProvider.select((s) => s.restaurantMain));
+    final over = ref.watch(appControllerProvider.select((s) => s.shift?.status.isOver ?? false));
+    // Without internet the main till runs the restaurant (ERP ADR-0085
+    // D). An older server knows no main till, and it stops as before.
+    Widget restaurant() => !offline || main == true
+        ? const RestaurantRegister()
+        : main == false
+            ? const UseMainTill()
+            : const _RestaurantOffline();
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: SafeArea(
@@ -87,18 +97,123 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             const OfflineStatusStrip(),
             Expanded(
               child: switch (mode) {
+                // The restaurant stays alive behind the cover: this till may be
+                // the one that prints the kitchen slips of every waiter.
+                BusinessMode.restaurant => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Offstage(
+                          offstage: over,
+                          child: ExcludeFocus(excluding: over, child: restaurant())),
+                      if (over) const _ShiftClosed(),
+                    ],
+                  ),
+                _ when over => const _ShiftClosed(),
                 BusinessMode.supermarket => const SupermarketRegister(),
                 BusinessMode.pharmacy => const PharmacyRegister(),
-                // Without internet the main till runs the restaurant (ERP ADR-0085
-                // D). An older server knows no main till, and it stops as before.
-                BusinessMode.restaurant => !offline || main == true
-                    ? const RestaurantRegister()
-                    : main == false
-                        ? const UseMainTill()
-                        : const _RestaurantOffline(),
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Covers the selling screen once the shift is closed, so nobody rings up a sale
+/// the server will refuse. The session menu stays: that is where the shift is
+/// reconciled. What was still in the basket or on hold is named, not dropped in
+/// silence.
+class _ShiftClosed extends ConsumerStatefulWidget {
+  const _ShiftClosed();
+  @override
+  ConsumerState<_ShiftClosed> createState() => _ShiftClosedState();
+}
+
+class _ShiftClosedState extends ConsumerState<_ShiftClosed> {
+  List<ParkedSale> _held = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHeld();
+  }
+
+  Future<void> _loadHeld() async {
+    final uid = ref.read(appControllerProvider).shift?.uid;
+    if (uid == null) return;
+    final held = await ref.read(parkedSaleStoreProvider).list(uid);
+    if (mounted) setState(() => _held = held);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.l10n;
+    final done = ref.watch(
+        appControllerProvider.select((s) => s.shift?.status.isReconciled ?? false));
+    final lines = ref.watch(cartProvider.select((c) => c.lines));
+    final notPaid = [
+      for (final l in lines) '${formatQty(l.quantity)} × ${l.product.name}',
+      for (final p in _held) t.regShiftHeldSale(p.label),
+    ];
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 520),
+          child: Column(
+            key: const Key('shift-closed'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.lock_outline, size: 46, color: AppColors.ink2),
+              const SizedBox(height: 12),
+              Text(t.regShiftClosedTitle,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Text(done ? t.regShiftDoneBody : t.regShiftClosedBody,
+                  textAlign: TextAlign.center, style: const TextStyle(color: AppColors.ink2)),
+              if (notPaid.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.warnSoft,
+                    borderRadius: AppRadii.brSm,
+                    border: Border.all(color: const Color(0xFFFDE68A)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.regShiftNotPaid,
+                          style: const TextStyle(
+                              color: AppColors.warn, fontWeight: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      for (final what in notPaid) Text(what),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (done) ...[
+                OrbixButton(
+                  label: t.regShiftNew,
+                  icon: Icons.play_arrow,
+                  large: true,
+                  onPressed: () => ref.read(appControllerProvider.notifier).endShift(),
+                ),
+                const SizedBox(height: 8),
+              ],
+              OrbixButton(
+                label: t.regSessionMenu,
+                icon: Icons.menu,
+                kind: done ? BtnKind.ghost : BtnKind.primary,
+                large: !done,
+                onPressed: () => openSessionMenu(context, ref),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -206,6 +321,8 @@ class _TopBar extends ConsumerWidget {
     final compact = width < 900;
     // A phone: the brand mark alone, and the mode switch as a dropdown.
     final phone = width < 600;
+    // On a small till the three pills only fit scaled down to nothing.
+    final menu = width < 1200;
     return Container(
       height: 60,
       padding: EdgeInsets.symmetric(horizontal: phone ? 8 : 18),
@@ -227,8 +344,10 @@ class _TopBar extends ConsumerWidget {
             InfoChip(
                 icon: Icons.receipt_long_outlined,
                 label: context.l10n.regChipSession,
-                value: shift.sessionNumber,
-                ok: true),
+                value: shift.status.isOver
+                    ? '${shift.sessionNumber} · ${shift.status.labelIn(context.l10n)}'
+                    : shift.sessionNumber,
+                ok: !shift.status.isOver),
           if (app.isWaiter && !compact)
             InfoChip(
                 icon: Icons.room_service_outlined,
@@ -242,11 +361,14 @@ class _TopBar extends ConsumerWidget {
           const Spacer(),
           // A waiter works the restaurant only; the other modes sell over a till.
           if (!app.isWaiter && !app.isKitchenOnly)
-            compact
-                ? const _ModeMenu()
-                : const Flexible(
-                    flex: 4,
-                    child: FittedBox(fit: BoxFit.scaleDown, child: _ModeSwitch())),
+            Expanded(
+              flex: 20,
+              child: Center(
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: menu ? const _ModeMenu() : const _ModeSwitch()),
+              ),
+            ),
           const Spacer(),
           IconButton(
             tooltip: context.l10n.regSessionMenu,

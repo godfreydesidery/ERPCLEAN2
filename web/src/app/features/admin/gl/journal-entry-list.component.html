@@ -24,7 +24,7 @@
     @case ('error') {
       <p class="text-danger mb-3" role="alert">
         <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
-        Could not load companies. Is the API running?
+        Could not load companies. Please try again.
       </p>
     }
     @default {
@@ -158,17 +158,17 @@
                   <tr>
                     <td class="mono small">{{ e.batchNumber }}</td>
                     <td class="small">{{ e.postingDate | appDate }}</td>
-                    <td>{{ e.description }}</td>
+                    <td>{{ e.description | withoutIds }}</td>
                     <td>
                       <span class="status-tag"
                             [class.status-tag--info]="e.sourceType === 'MANUAL'"
                             [class.status-tag--ok]="e.sourceType === 'SALES'"
                             [class.status-tag--warn]="e.sourceType === 'SALES_REVERSAL' || e.sourceType === 'PURCHASE_REVERSAL'"
                             [class.status-tag--neutral]="e.sourceType === 'PURCHASE' || e.sourceType === 'OPENING_BALANCE'">
-                        {{ e.sourceType | enumLabel }}
+                        {{ ledgerLabel(e.sourceType) }}
                       </span>
                     </td>
-                    <td class="small mono" [class.text-muted]="!e.documentRef" [attr.title]="e.sourceRef">{{ documentLabel(e) }}</td>
+                    <td class="small mono" [class.text-muted]="!e.documentRef">{{ documentLabel(e) }}</td>
                     <td class="num mono small">{{ entryTotal(e) }}</td>
                     <td>
                       <a class="btn btn-sm btn-outline-primary"
