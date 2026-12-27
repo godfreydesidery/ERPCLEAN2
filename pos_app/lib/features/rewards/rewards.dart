@@ -186,9 +186,10 @@ class _PointsDialogState extends State<_PointsDialog> {
 
   String? _problem(AppLocalizations t) {
     if (_points < 1) return t.ptsEnter;
-    if (_points > _most) return t.ptsTooMany('$_most');
+    if (_points > _most) return t.ptsTooMany(_most, '$_most');
     if (_points < widget.rewards.minPointsToUse) {
-      return t.ptsAtLeast(formatAmount(widget.rewards.minPointsToUse, decimals: 0));
+      return t.ptsAtLeast(widget.rewards.minPointsToUse.round(),
+          formatAmount(widget.rewards.minPointsToUse, decimals: 0));
     }
     return null;
   }
@@ -212,7 +213,7 @@ class _PointsDialogState extends State<_PointsDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(t.ptsHas(formatAmount(r.points, decimals: 0),
+              Text(t.ptsHas(r.points.round(), formatAmount(r.points, decimals: 0),
                   formatMoneyParts(r.points * r.pointValue, widget.currency))),
               const SizedBox(height: 12),
               TextField(

@@ -6239,13 +6239,23 @@ class AppLocalizationsSw extends AppLocalizations {
   String get ptsUse => 'Tumia pointi';
 
   @override
-  String ptsHas(String points, String amount) {
-    return 'Mteja ana pointi $points, thamani yake $amount.';
+  String ptsHas(int count, String points, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pointi',
+    );
+    return 'Mteja ana $_temp0 $points, thamani yake $amount.';
   }
 
   @override
-  String ptsHasTooFew(String points, String min) {
-    return 'Mteja ana pointi $points. Kiwango cha chini cha kutumia ni $min.';
+  String ptsHasTooFew(int count, String points, String min) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pointi',
+    );
+    return 'Mteja ana $_temp0 $points. Kiwango cha chini cha kutumia ni $min.';
   }
 
   @override
@@ -6260,13 +6270,23 @@ class AppLocalizationsSw extends AppLocalizations {
   String get ptsEnter => 'Weka idadi ya pointi.';
 
   @override
-  String ptsTooMany(String points) {
-    return 'Pointi zisizidi $points zinaweza kutumika hapa.';
+  String ptsTooMany(int count, String points) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pointi',
+    );
+    return 'Hapa zinaweza kutumika $_temp0 zisizozidi $points.';
   }
 
   @override
-  String ptsAtLeast(String points) {
-    return 'Tumia angalau pointi $points.';
+  String ptsAtLeast(int count, String points) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'pointi',
+    );
+    return 'Tumia angalau $_temp0 $points.';
   }
 
   @override

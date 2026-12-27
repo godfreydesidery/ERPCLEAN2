@@ -30,6 +30,9 @@ void main() {
     expect(t.rwdReturnConfirm(1, '500'), startsWith('Take back 1 item worth'));
     expect(t.vchReturnConfirm(2, '500'), startsWith('Take back 2 items and'));
     expect(t.regItemsNotRestored(1), startsWith('1 item could'));
+    expect(t.ptsHas(1, '1', '10.00'), 'Customer has 1 point, worth 10.00.');
+    expect(t.ptsHas(1200, '1,200', '10.00'), startsWith('Customer has 1,200 points'));
+    expect(t.ptsAtLeast(1, '1'), 'Use at least 1 point.');
   });
 
   test('the small grey notes can be read on every light background', () {

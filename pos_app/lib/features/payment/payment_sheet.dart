@@ -504,9 +504,9 @@ class _PaymentSheetState extends ConsumerState<_PaymentSheet> {
                   !named
                       ? t.ptsNeedCustomer
                       : r.points > 0 && r.points < r.minPointsToUse
-                          ? t.ptsHasTooFew(formatAmount(r.points, decimals: 0),
+                          ? t.ptsHasTooFew(r.points.round(), formatAmount(r.points, decimals: 0),
                               formatAmount(r.minPointsToUse, decimals: 0))
-                          : t.ptsHas(formatAmount(r.points, decimals: 0),
+                          : t.ptsHas(r.points.round(), formatAmount(r.points, decimals: 0),
                               formatAmount(r.points * r.pointValue)),
                   style: const TextStyle(fontSize: 11.5, color: AppColors.ink3)),
             ),
