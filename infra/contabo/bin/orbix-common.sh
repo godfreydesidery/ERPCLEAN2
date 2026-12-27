@@ -151,12 +151,25 @@ container_fresh_epoch() {
 # current_release <instance>: the version the api container runs (empty if none).
 current_release() { container_tag "$(api_container "$1")" || true; }
 
+# pull_image <image>: download it, trying 3 times. A download can fail on this server's side (network,
+# unpacking a layer) while the image is fine, so docker's own reason is shown each time. It names
+# only the public image and its layers.
+pull_image() {
+  local out try
+  for try in 1 2 3; do
+    out=$(docker pull -q "$1" 2>&1) && return 0
+    warn "download of $1 failed (try $try of 3): $(grep -v '^[[:space:]]*$' <<< "$out" | tail -n1 | cut -c1-400)"
+    (( try == 3 )) || sleep "$(( try * 5 ))"
+  done
+  return 1
+}
+
 # image_available <version>: both images present locally, or pulled now (public registry).
 image_available() {
   local img
   for img in "$ORBIX_IMAGE_API:$1" "$ORBIX_IMAGE_WEB:$1"; do
     docker image inspect "$img" >/dev/null 2>&1 && continue
-    docker pull -q "$img" >/dev/null 2>&1 || return 1
+    pull_image "$img" || return 1
   done
 }
 

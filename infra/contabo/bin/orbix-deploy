@@ -28,7 +28,7 @@ avail_kb=$(df --output=avail -k /var/lib/docker | tail -n1 | tr -d ' ')
 (( avail_kb > 2 * 1024 * 1024 )) || die "less than 2 GB free disk space - deploy aborted, nothing changed"
 db_reachable "$INSTANCE" || die "database for $INSTANCE is not reachable - deploy aborted, nothing changed"
 info "fetching images for $VERSION"
-image_available "$VERSION" || die "images for $VERSION are not in the registry (was it built?) - deploy aborted, nothing changed"
+image_available "$VERSION" || die "could not download the images for $VERSION (reason above) - deploy aborted, nothing changed"
 
 RANK_BEFORE=$(schema_rank "$INSTANCE")
 SCHEMA_BEFORE=$(schema_version "$INSTANCE")

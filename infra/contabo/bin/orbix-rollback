@@ -19,7 +19,7 @@ BACKUP=$(state_get "$INSTANCE" PREDEPLOY_BACKUP)
 
 [ -n "$PREV" ] || die "no previous version recorded for $INSTANCE - nothing to roll back to"
 [ "$CUR" != "$PREV" ] || die "$INSTANCE is already on $PREV"
-image_available "$PREV" || die "images for $PREV are no longer available"
+image_available "$PREV" || die "could not download the images for $PREV (reason above)"
 
 RANK_NOW=$(schema_rank "$INSTANCE")
 if [ "$RANK_NOW" != "$PREV_RANK" ]; then
