@@ -728,6 +728,8 @@ To use your own SMS account (Beem is the provider available now):
 
 An SMS is kept to 160 characters. Your provider takes the cost from your account with them; when that credit runs out, SMS stop and the account shows the reason.
 
+**Daily limit:** your business can send 200 SMS a day, so a fault cannot use up your credit. The SMS box shows how many were sent today. Click **Change limit** to set another number. At the limit no more SMS go out until midnight, and those held back are not sent later; the alerts still show in the app.
+
 If you change an account's details, test it again before turning it on. You may add more than one account: they are tried in order, and the next one is used only when a provider clearly refuses a message. If your own accounts stop working, sending stops; messages never move to the OrbixERP account by themselves.
 
 Passwords and keys are stored locked and are never shown again. **Archive** erases them.
@@ -744,7 +746,7 @@ Navigate to **Platform > Email and SMS usage** (`/admin/platform/notification-se
 - **Daily limit** - how many emails a tenant may send through the OrbixERP account in one day. The default is 200. Click **Limit** on a row to give one tenant a different limit; leave it empty to go back to the default. A tenant's own account has no limit here.
 - **Stop** on a row - the tenant can no longer use the OrbixERP account. Its own account keeps working.
 - **Stop all email** - for emergencies. Nothing is emailed for any tenant, including through their own accounts, and no subscription notices are sent.
-- **SMS** - choose it under **Show**. Tenants send SMS through their own accounts, so there is only the usage and **Stop all SMS**.
+- **SMS** - choose it under **Show**. Tenants send SMS through their own accounts, and set their own daily limit, so there is only the usage and **Stop all SMS**.
 
 You must give a reason to stop sending. Emails held back by a stop or a limit are not sent later, but the alerts still show in the app.
 
@@ -764,7 +766,7 @@ The delivery log shows every notification delivery attempt with its outcome and,
 | NO\_AUDIENCE | No eligible recipients found |
 | CHANNEL\_OFF | Email or SMS is turned off in Sending Accounts |
 | PLATFORM\_STOPPED | The service provider has stopped sending for now |
-| DAILY\_LIMIT | The daily limit of the OrbixERP account was reached |
+| DAILY\_LIMIT | The daily limit was reached: the OrbixERP account's, or your own for SMS |
 | NO\_ACCOUNT | No tested sending account is turned on |
 | AWAITING\_SUMMARY | This alert is not sent by email or SMS yet |
 

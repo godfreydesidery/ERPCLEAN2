@@ -1,6 +1,6 @@
 # ADR-0088: Sending accounts for email, SMS and WhatsApp
 
-Status: Accepted (owner approval 2026-12-28). Migrations V148 and V149. Issue #575. Extends ADR-0024.
+Status: Accepted (owner approval 2026-12-28). Migrations V148 to V150. Issue #575. Extends ADR-0024.
 
 Built so far: accounts, email, SMS through a tenant's own account (Beem is the first SMS provider), alert settings, and approval alerts
 by email and SMS. Prepaid SMS bundles, WhatsApp (Meta), and the till, void and daily summary alerts are later steps.
@@ -46,8 +46,8 @@ test messages are not counted. The operator may test its accounts during a stop.
 
 **SMS.** Every SMS is paid for, so the channel is off by default and an alert goes only to the roles and people chosen for it. A tenant uses its own
 account. The platform's SMS account can be set up and tested but is closed to tenants until they can buy credit. A message is kept to one
-SMS of 160 plain characters: the title, plus the text if it fits. A tenant's own account has no daily limit, but the operator's stop covers
-it. Muting an alert stops its SMS too; the per-person channel choice covers the app and email only.
+SMS of 160 plain characters: the title, plus the text if it fits. A tenant's own account has a daily limit (V150):
+200 unless the tenant sets another number, shared by its companies. It can be raised but not removed. The operator's stop covers it too. Muting an alert stops its SMS too; the per-person channel choice covers the app and email only.
 
 **Beem.** Its API has no way to recognise a repeated request, so a timeout, a server error or an unreadable answer counts as "unknown" and is
 not sent again. Accepted means accepted by Beem; delivery to the phone is not checked yet.
