@@ -217,6 +217,8 @@ public class IamTestData {
         // ADR-0075 (V120): invoices, upgrade requests and the price list.
         // V148: sending accounts and channel choices reference an organisation too.
         em.createNativeQuery("DELETE FROM notification_channel_settings").executeUpdate();
+        em.createNativeQuery("DELETE FROM notification_platform_limits").executeUpdate();
+        em.createNativeQuery("DELETE FROM notification_daily_usage").executeUpdate();
         em.createNativeQuery("UPDATE notification_deliveries SET account_id = NULL WHERE account_id IS NOT NULL")
                 .executeUpdate();
         em.createNativeQuery("DELETE FROM notification_accounts").executeUpdate();

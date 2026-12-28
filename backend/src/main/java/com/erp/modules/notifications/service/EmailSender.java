@@ -4,10 +4,12 @@ import com.erp.modules.iam.domain.entity.Company;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.notifications.domain.entity.Notification;
 import com.erp.modules.notifications.domain.entity.NotificationDelivery;
+import com.erp.modules.notifications.domain.enums.NotificationChannel;
 import com.erp.modules.notifications.repository.NotificationDeliveryRepository;
 import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMessage;
 import com.erp.modules.notifications.service.channel.EmailRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
+import com.erp.modules.notifications.service.channel.SendingLimits;
 import com.erp.modules.notifications.service.channel.SendFailure;
 import jakarta.annotation.PreDestroy;
 import java.util.Optional;
@@ -27,7 +29,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * mail server never holds up a sale, an approval or the in-app alert (ADR-0024 D-6).
  *
  * <p>The caller first saves a PENDING {@link NotificationDelivery}; this class moves it to SENT or
- * FAILED. A restart in between loses the email and leaves the row PENDING (BR-NOTIF-09).
+ * FAILED, or to SUPPRESSED when the operator's stop or daily limit holds it back. A restart in between loses the email and leaves the row PENDING (BR-NOTIF-09).
  *
  * <p>It is always present. It used to exist only when Spring's mail sender did, a condition that was
  * checked before that sender was created, so it never existed and no alert email was ever sent.
@@ -42,14 +44,17 @@ public class EmailSender {
     private final NotificationDeliveryRepository deliveries;
     private final CompanyRepository              companies;
     private final Mailer                         mailer;
+    private final SendingLimits                  limits;
     private final ExecutorService                senders;
 
     public EmailSender(NotificationDeliveryRepository deliveries,
                        CompanyRepository companies,
-                       Mailer mailer) {
+                       Mailer mailer,
+                       SendingLimits limits) {
         this.deliveries = deliveries;
         this.companies  = companies;
         this.mailer     = mailer;
+        this.limits     = limits;
         // Private, not a bean: a bean here would replace Spring Boot's own task executor.
         this.senders = new ThreadPoolExecutor(THREADS, THREADS, 0, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(QUEUE),
@@ -99,11 +104,21 @@ public class EmailSender {
             return;
         }
         NotificationDelivery delivery = found.get();
+        SendingLimits.Permit permit = limits.take(
+                route.organisationId(), NotificationChannel.EMAIL, route.platformAccounts());
+        if (permit.blocked() != null) {
+            delivery.heldBack(permit.blocked().name());
+            deliveries.save(delivery);
+            return;
+        }
         try {
             delivery.sentThrough(mailer.send(route, message(toEmail, notification)));
             delivery.complete(true, null);
         } catch (SendFailure failure) {
             delivery.complete(false, failure.getMessage());
+            if (failure.certainlyNotSent()) {
+                limits.refused(permit);
+            }
         }
         deliveries.save(delivery);
     }

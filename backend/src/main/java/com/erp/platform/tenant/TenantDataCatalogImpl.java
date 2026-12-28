@@ -82,6 +82,8 @@ class TenantDataCatalogImpl implements TenantDataCatalog {
      */
     private static final Pattern SECRET_NAME = Pattern.compile(
             "(^|_)(secret|secrets|client_secret|secret_key|api_key|private_key|access_token|refresh_token)$");
+    /** The platform operator's own notes on a tenant; deleted with it, never handed to it. */
+    private static final Set<String> OPERATOR_NOTES = Set.of("stop_reason");
     private static final Set<String> HASH_COLUMNS_THAT_ARE_NOT_SECRETS = Set.of("content_hash");
 
     private final JdbcTemplate jdbc;
@@ -233,7 +235,7 @@ class TenantDataCatalogImpl implements TenantDataCatalog {
         if (HASH_COLUMNS_THAT_ARE_NOT_SECRETS.contains(column)) {
             return false;
         }
-        return column.endsWith("_hash") || SECRET_NAME.matcher(column).find();
+        return OPERATOR_NOTES.contains(column) || column.endsWith("_hash") || SECRET_NAME.matcher(column).find();
     }
 
     static String q(String identifier) {

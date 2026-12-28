@@ -65,7 +65,7 @@ class TenantExportPurgeIT extends PostgresIntegrationTest {
     private static final Set<String> EXPECTED_REDACTED = Set.of(
             "app_users.password_hash", "app_users.mfa_secret", "app_users.pos_pin_hash",
             "refresh_tokens.token_hash", "gift_vouchers.code_hash",
-            "notification_accounts.secrets");
+            "notification_accounts.secrets", "notification_platform_limits.stop_reason");
 
     @Autowired private OrganisationRepository organisations;
     @Autowired private CompanyRepository companies;

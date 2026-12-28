@@ -119,6 +119,13 @@ public class NotificationDelivery extends UidEntity {
         this.completedAt = Instant.now();
     }
 
+    /** PENDING → SUPPRESSED: it was held back just before sending. */
+    public void heldBack(String reason) {
+        this.outcome          = "SUPPRESSED";
+        this.suppressionReason = reason;
+        this.completedAt      = Instant.now();
+    }
+
     /** Records which account the message was sent through (null = the server's own settings). */
     public void sentThrough(Long accountId) { this.accountId = accountId; }
 

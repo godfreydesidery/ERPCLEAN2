@@ -24,6 +24,7 @@ import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMess
 import com.erp.modules.notifications.service.channel.EmailRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
 import com.erp.modules.notifications.service.channel.SendFailure;
+import com.erp.modules.notifications.service.channel.SendingLimits;
 import com.erp.modules.notifications.service.channel.SmtpAdapter;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -63,6 +64,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
     private final List<ChannelAdapter> adapters;
     private final AccountSecrets secrets;
     private final EmailRoutes emailRoutes;
+    private final SendingLimits limits;
     private final Mailer mailer;
     private final ScopeGuard scopeGuard;
     private final AuditService audit;
@@ -76,6 +78,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                                           List<ChannelAdapter> adapters,
                                           AccountSecrets secrets,
                                           EmailRoutes emailRoutes,
+                                          SendingLimits limits,
                                           Mailer mailer,
                                           ScopeGuard scopeGuard,
                                           AuditService audit,
@@ -87,6 +90,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         this.adapters = adapters;
         this.secrets = secrets;
         this.emailRoutes = emailRoutes;
+        this.limits = limits;
         this.mailer = mailer;
         this.scopeGuard = scopeGuard;
         this.audit = audit;
@@ -104,7 +108,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                 : adapters.stream().map(ChannelAdapter::channel).distinct()
                         .map(channel -> new ChannelChoice(channel, mode(caller, channel),
                                 channel == NotificationChannel.EMAIL
-                                        && emailRoutes.platform().blocked() == null))
+                                        && emailRoutes.platformReady(caller.organisationId())))
                         .toList();
         List<Provider> providers = adapters.stream().map(a -> new Provider(a.channel(), a.code(),
                 a.displayName(), a.fields().stream().map(f -> new ProviderField(f.key(), f.label(),
@@ -175,6 +179,11 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
     public TestAccountResultDto test(Owner owner, String uid, String to) {
         Caller caller = caller(owner);
         NotificationAccount account = transaction.execute(status -> editable(uid, caller));
+        // The operator may still test its own accounts, to find out what is wrong.
+        if (owner == Owner.TENANT && limits.stoppedForAll(account.getChannel())) {
+            throw new ConflictException("Your system provider has paused sending for now. "
+                    + "Please try again later.");
+        }
         String address = SmtpAdapter.address(to, "Enter a valid email address for the test.");
         String error = null;
         try {

@@ -10,6 +10,8 @@ import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
 import com.erp.modules.notifications.domain.dto.NotificationAccountDto;
+import com.erp.modules.notifications.domain.dto.PlatformSendingDto.Count;
+import com.erp.modules.notifications.domain.dto.PlatformSendingDto.TenantSending;
 import com.erp.modules.notifications.domain.dto.SaveAlertSettingsRequest;
 import com.erp.modules.notifications.domain.dto.SaveNotificationAccountRequest;
 import com.erp.modules.notifications.domain.dto.SetPreferenceRequest;
@@ -57,6 +59,8 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
     @Autowired NotificationTypeSeeder seeder;
     @Autowired NotificationRaiser raiser;
     @Autowired PlatformMailer platformMailer;
+    @Autowired PlatformSendingService sending;
+    @Autowired com.erp.modules.notifications.service.channel.SendingLimits limits;
     @Autowired TenantDataCatalog catalog;
     @Autowired OrganisationRepository organisations;
     @Autowired CompanyRepository companies;
@@ -334,7 +338,146 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         assertThat(MAIL.messages()).singleElement().asString().contains("Your subscription is due");
     }
 
+    // ---- the platform operator's controls (V149) ----
+
+    @Test
+    void theDailyLimitHoldsBackTheNextEmailButNotTheAppAndOwnAccountsAreFree() {
+        emailApprovals(false, List.of());
+        turnOnPlatform(MAIL);
+        asRoot(() -> sending.limit(NotificationChannel.EMAIL, null, 5));
+        asRoot(() -> sending.limit(NotificationChannel.EMAIL, org.getUid(), 1));
+
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("EMAIL").equals(List.of("SENT")));
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("DAILY_LIMIT")));
+        assertThat(MAIL.messages()).hasSize(1);
+        assertThat(outcomes("IN_APP")).containsExactly("SENT", "SENT");
+        var row = tenantRow();
+        assertThat(row.platform()).isEqualTo(new Count(1, 0, 1));
+        assertThat(row.dailyLimit()).isOne();
+        assertThat(row.last30Days()).isOne();
+
+        turnOn(plain("Own", true, BACKUP));
+        useOwn();
+        BACKUP.clear();
+        raise("APPROVAL_PENDING");
+        await(() -> BACKUP.messages().size() == 1);
+        await(() -> tenantRow().own().equals(new Count(1, 0, 0)));
+
+        asRoot(() -> sending.limit(NotificationChannel.EMAIL, org.getUid(), null));
+        assertThat(tenantRow().dailyLimit()).as("back to the default").isEqualTo(5);
+    }
+
+    @Test
+    void aClearRefusalGivesThePlaceBackButAnUnknownOutcomeDoesNot() {
+        emailApprovals(false, List.of());
+        turnOnPlatform(MAIL);
+        MAIL.behave(Behaviour.REFUSE_RECIPIENT);
+        raise("APPROVAL_PENDING");
+        await(() -> tenantRow().platform().equals(new Count(0, 1, 0)));
+        MAIL.behave(Behaviour.VANISH_AFTER_DATA);
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("EMAIL").equals(List.of("FAILED", "FAILED")));
+        assertThat(tenantRow().platform()).isEqualTo(new Count(1, 1, 0));
+    }
+
+    @Test
+    void stoppingATenantBlocksThePlatformsAccountsOnly() {
+        emailApprovals(false, List.of());
+        turnOnPlatform(MAIL);
+        asRoot(() -> sending.stop(NotificationChannel.EMAIL, org.getUid(), true, "Too many bounces"));
+        assertThat(accounts.list(Owner.TENANT).channels()).singleElement()
+                .satisfies(c -> assertThat(c.platformReady()).isFalse());
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("PLATFORM_STOPPED")));
+        assertThat(MAIL.messages()).isEmpty();
+        assertThat(platformMailer.available()).as("the operator's own notices go on").isTrue();
+
+        turnOn(plain("Own", true, BACKUP));
+        useOwn();
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("EMAIL").equals(List.of("SENT")));
+
+        asRoot(() -> sending.limit(NotificationChannel.EMAIL, org.getUid(), 50));
+        assertThat(tenantRow().stopped()).as("a new limit does not lift the stop").isTrue();
+        assertThat(catalog.planFor(org.getId()).tables())
+                .filteredOn(t -> t.name().equals("notification_platform_limits")).singleElement()
+                .satisfies(t -> assertThat(t.redactedColumns()).containsExactly("stop_reason"));
+    }
+
+    @Test
+    void stoppingEverythingAlsoStopsOwnAccountsAndSubscriptionNotices() {
+        emailApprovals(false, List.of());
+        turnOnPlatform(MAIL);
+        NotificationAccountDto own = turnOn(plain("Own", true, BACKUP));
+        useOwn();
+        BACKUP.clear();
+        asRoot(() -> sending.stop(NotificationChannel.EMAIL, null, true, "Runaway alerts"));
+
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("PLATFORM_STOPPED")));
+        assertThat(platformMailer.available()).isFalse();
+        assertThatThrownBy(() -> accounts.test(Owner.TENANT, own.uid(), "me@a.example"))
+                .isInstanceOf(ConflictException.class);
+        assertThat(MAIL.messages()).isEmpty();
+        assertThat(BACKUP.messages()).isEmpty();
+        assertThat(outcomes("IN_APP")).containsExactly("SENT");
+
+        asRoot(() -> sending.stop(NotificationChannel.EMAIL, null, false, null));
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("EMAIL").equals(List.of("SENT")));
+        assertThat(jdbc.queryForList("SELECT action FROM audit_logs WHERE action LIKE"
+                + " 'NOTIFICATION.PLATFORM.%' ORDER BY id", String.class))
+                .containsExactly("NOTIFICATION.PLATFORM.STOP", "NOTIFICATION.PLATFORM.RESUME");
+    }
+
+    @Test
+    void manySendersAtOnceNeverPassTheLimit() throws Exception {
+        asRoot(() -> sending.limit(NotificationChannel.EMAIL, null, 10));
+        Long id = org.getId();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 60; i++) {
+                pool.submit(() -> limits.take(id, NotificationChannel.EMAIL, true));
+            }
+        }
+        assertThat(tenantRow().platform()).isEqualTo(new Count(10, 0, 50));
+    }
+
+    @Test
+    void onlyThePlatformOperatorMayUseTheControlsAndAStopNeedsAReason() {
+        String uid = org.getUid();
+        assertThatThrownBy(() -> sending.view(NotificationChannel.EMAIL, null))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> sending.stop(NotificationChannel.EMAIL, uid, false, null))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> sending.limit(NotificationChannel.EMAIL, uid, 9999))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> asRoot(() -> sending.stop(NotificationChannel.EMAIL, uid, true, " ")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> asRoot(() -> sending.view(NotificationChannel.SMS, null)))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
     // ---- helpers ----
+
+    private void asRoot(Runnable action) {
+        RequestContext.Principal before = RequestContext.get();
+        RequestContext.set(new RequestContext.Principal(admin.getId(), "root", true, first.getId(),
+                null, null, org.getId()));
+        try {
+            action.run();
+        } finally {
+            RequestContext.set(before);
+        }
+    }
+
+    private TenantSending tenantRow() {
+        List<TenantSending> found = new java.util.ArrayList<>();
+        asRoot(() -> sending.view(NotificationChannel.EMAIL, null).tenants().stream()
+                .filter(t -> t.organisationUid().equals(org.getUid())).forEach(found::add));
+        return found.getFirst();
+    }
 
     private static Map<String, String> settings(int port, String username) {
         Map<String, String> s = new java.util.HashMap<>(Map.of("host", "127.0.0.1",

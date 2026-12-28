@@ -15,5 +15,9 @@ public enum SuppressionReason {
     /** No sending account is turned on for the channel. */
     NO_ACCOUNT,
     /** This alert is not sent by email one by one; it waits for the daily summary. */
-    AWAITING_SUMMARY
+    AWAITING_SUMMARY,
+    /** The platform operator stopped sending, for everyone or for this tenant. */
+    PLATFORM_STOPPED,
+    /** The tenant used up its messages for the day on the platform's account. */
+    DAILY_LIMIT
 }
