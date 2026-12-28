@@ -685,7 +685,7 @@ Each notification type listed here can be tuned per user:
 - **Muted** — suppress all delivery for this type for you.
 - **Channels enabled** — choose which channels (IN\_APP, EMAIL) should deliver this type to you.
 
-Click a preference row, adjust the settings, and save.
+Click a preference row, adjust the settings, and save. An alert your company has marked as required cannot be muted or changed.
 
 #### Notification Type Catalogue (Admin)
 
@@ -694,6 +694,36 @@ Navigate to **Notifications > Type Catalogue** (`/admin/notification-types`). Re
 The catalogue lists all notification types registered in the system for the active company. Each type shows display name, audience permission, severity, default channels, and the company-level enabled/disabled toggle.
 
 To disable a notification type company-wide (all users in the company stop receiving it), click the row, toggle **Company enabled** to off, and save. Any delivery attempts while the type is disabled will be recorded in the delivery log with suppression reason **COMPANY\_TYPE\_OFF**.
+
+Click **Settings** on a row to choose:
+
+- **Required** - people cannot mute it.
+- **Also send it by email** - available for approval alerts. Low stock, overdue invoices and the other alerts show in the app only for now.
+- **Who gets the email** - everyone who gets it in the app, or only the roles and people you choose. Only people who may see the alert are listed. A person with no email address saved on their user record gets no email.
+
+#### Sending Accounts (Admin)
+
+Navigate to **Notifications > Sending Accounts** (`/admin/notification-accounts`). Requires `NOTIFICATION.PROVIDER.MANAGE`.
+
+First choose how email is sent for all your companies:
+
+- **Off** - no emails. Alerts still show in the app.
+- **Use the OrbixERP account** - the usual choice. Emails show your business name.
+- **Use our own account** - emails go through your own mail server.
+
+To use your own account:
+
+1. Click **Add account** and enter the mail server, port, user name, password and sender address. Your mail provider gives you these.
+2. Click **Send test**, enter your own address, and check that the email arrives.
+3. Click **Turn on**, then choose **Use our own account**.
+
+If you change the server, port, user name, password or sender address, test the account again before turning it on. You may add more than one account: they are tried in order, and the next one is used only when a mail server clearly refuses a message. If your own accounts stop working, emails stop; they never move to the OrbixERP account by themselves.
+
+The password is stored locked and is never shown again. **Archive** erases it.
+
+If your business has several companies, only someone who holds this permission in all of them can change the shared accounts and the choice above. Others can add an account for their own company only.
+
+The service provider sets up the OrbixERP account under **Platform > Platform sending accounts**.
 
 #### Notification Delivery Log (Admin)
 
@@ -708,6 +738,9 @@ The delivery log shows every notification delivery attempt with its outcome and,
 | NO\_EMAIL | The recipient has no email address configured |
 | COMPANY\_TYPE\_OFF | The type is disabled for this company |
 | NO\_AUDIENCE | No eligible recipients found |
+| CHANNEL\_OFF | Email is turned off in Sending Accounts |
+| NO\_ACCOUNT | No tested sending account is turned on |
+| AWAITING\_SUMMARY | This alert is not sent by email yet |
 
 ---
 
