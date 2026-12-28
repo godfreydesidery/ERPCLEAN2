@@ -658,6 +658,20 @@ Ask your supplier for the ${host_arch} bundle."
   # First-run setup must not re-trigger on an existing database.
   env_set ERP_BOOTSTRAP_ENABLED "false"
 
+  # Installations older than the key get one here. An existing key is never replaced: a new one
+  # cannot open the account passwords the old one locked. Not fatal: only saving those needs it.
+  if [ -z "$(env_get ERP_SECRETS_KEY)" ]; then
+    local key
+    key="$(docker run --rm --entrypoint openssl "$(env_get ERP_IMAGE orbixerp-api):${new_version}" rand -base64 64 \
+      | tr -dc 'A-Za-z0-9' | cut -c1-48)" || key=""
+    if [ "${#key}" -eq 48 ]; then
+      env_set ERP_SECRETS_KEY "$key"
+      ok "Generated ERP_SECRETS_KEY in .env. Keep a copy away from this machine and the backups."
+    else
+      warn "Could not generate ERP_SECRETS_KEY. Email and SMS account passwords cannot be saved until it is set in .env."
+    fi
+  fi
+
   step "Starting version ${new_version}"
   dc up -d
   wait_healthy

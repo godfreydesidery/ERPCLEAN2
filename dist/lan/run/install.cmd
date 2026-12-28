@@ -56,6 +56,14 @@ if not defined MJH goto :nojava
 if not exist "%MJH%\bin\java.exe" goto :nojava
 echo Java for the machine: %MJH%
 
+rem --- Key for saved email and SMS account passwords ---------------------------
+rem Adds ERP_SECRETS_KEY to .env when it has none, and never replaces one. Re-running
+rem install.cmd is enough to add it to an older installation.
+if exist "%~dp0ensure-secret-key.ps1" (
+  powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0ensure-secret-key.ps1" -EnvFile "%ENVF%"
+  if errorlevel 1 echo WARNING  ERP_SECRETS_KEY was not added. Email and SMS account passwords cannot be saved.
+)
+
 rem --- Nightly backup task ---------------------------------------------------
 rem Runs before the service step on purpose: WinSW refuses to "install" a service that
 rem already exists, and re-running install.cmd must still refresh this task. /F makes
