@@ -1,0 +1,198 @@
+<section class="admin-page">
+  <header class="page-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1>{{ platform ? 'Platform sending accounts' : 'Sending accounts' }}</h1>
+      <p class="subtitle">
+        {{ platform
+          ? 'Used for tenants that choose the OrbixERP account, and for subscription emails.'
+          : 'The email accounts your alerts are sent through.' }}
+      </p>
+    </div>
+    @if (state() === 'ready' && canAdd()) {
+      <button type="button" class="btn btn-primary" (click)="openAdd()">
+        <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>Add account
+      </button>
+    }
+  </header>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="erp-empty" aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading accounts…
+      </p>
+    }
+    @case ('error') {
+      <p class="erp-empty" role="alert">
+        Could not load the accounts. Please try again.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (data(); as d) {
+        @if (!d.secretsReady) {
+          <p class="alert alert-warning" role="note">
+            This server has no secret key yet, so passwords cannot be saved. Ask whoever runs the server to set
+            ERP_SECRETS_KEY.
+          </p>
+        }
+
+        @for (c of d.channels; track c) {
+          <div class="erp-card mb-3">
+            <div class="erp-card__body">
+              <fieldset [disabled]="busy() || !d.canManageTenant">
+                <legend class="fs-6 fw-semibold">{{ channelText(c.channel) }}</legend>
+                @for (m of modes; track m.code) {
+                  <div class="form-check form-check-inline">
+                    <input class="form-check-input" type="radio" [id]="c.channel + '-' + m.code" [name]="'mode-' + c.channel"
+                           [checked]="c.mode === m.code" (change)="choose(c.channel, m.code)" />
+                    <label class="form-check-label" [attr.for]="c.channel + '-' + m.code">{{ m.label }}</label>
+                  </div>
+                }
+              </fieldset>
+              @if (c.mode === 'PLATFORM' && !c.platformReady) {
+                <p class="small text-muted mb-0 mt-2">The OrbixERP account is not set up yet, so nothing is sent by {{ channelText(c.channel) }}.</p>
+              }
+              @if (c.mode === 'OWN') {
+                <p class="small text-muted mb-0 mt-2">If your own account stops working, nothing is sent through the OrbixERP account instead.</p>
+              }
+              @if (!d.canManageTenant) {
+                <p class="small text-muted mb-0 mt-2">Only someone who manages sending accounts in all your companies can change this.</p>
+              }
+            </div>
+          </div>
+        }
+
+        @if (d.accounts.length === 0) {
+          <div class="erp-empty"><i class="bi bi-envelope-at" aria-hidden="true"></i> No accounts added yet.</div>
+        } @else {
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Sending accounts, in the order they are tried</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Order</th>
+                  <th scope="col">Account</th>
+                  @if (!platform) { <th scope="col">Used by</th> }
+                  <th scope="col">Status</th>
+                  <th scope="col">Last sent</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (a of d.accounts; track a.uid) {
+                  <tr>
+                    <td>{{ a.priority }}</td>
+                    <td>
+                      <strong>{{ a.name }}</strong>
+                      <br /><span class="text-muted small">{{ channelText(a.channel) }}: {{ a.settings['from'] }}</span>
+                      @if (a.secretsUnreadable) {
+                        <br /><span class="text-danger small">The saved password can no longer be read. Edit the account and type it again.</span>
+                      }
+                    </td>
+                    @if (!platform) { <td>{{ a.companyOnly ? 'This company' : 'All companies' }}</td> }
+                    <td>
+                      <span class="status-tag" [class.status-tag--ok]="a.status === 'ACTIVE'"
+                            [class.status-tag--warn]="a.status === 'DRAFT'"
+                            [class.status-tag--neutral]="a.status === 'INACTIVE'">{{ statusText[a.status] }}</span>
+                    </td>
+                    <td>
+                      {{ a.lastSentAt ? (a.lastSentAt | date: 'd MMM y, HH:mm') : 'Never' }}
+                      @if (a.lastError) { <br /><span class="text-danger small">{{ a.lastError }}</span> }
+                    </td>
+                    <td>
+                      @if (a.editable) {
+                        <div class="d-flex flex-wrap gap-1">
+                          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                                  [attr.aria-label]="'Edit ' + a.name" (click)="openEdit(a)">Edit</button>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                                  [attr.aria-label]="'Send a test through ' + a.name" (click)="openTest(a)">Send test</button>
+                          @if (a.status === 'ACTIVE') {
+                            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                                    [attr.aria-label]="'Turn off ' + a.name" (click)="setStatus(a, 'INACTIVE')">Turn off</button>
+                          } @else {
+                            <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy()"
+                                    [attr.aria-label]="'Turn on ' + a.name" (click)="setStatus(a, 'ACTIVE')">Turn on</button>
+                          }
+                          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy()"
+                                  [attr.aria-label]="'Archive ' + a.name" (click)="setStatus(a, 'ARCHIVED')">Archive</button>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          <p class="small text-muted mt-2">Accounts are tried in order. The next one is used only when a mail server clearly refuses a message.</p>
+        }
+      }
+    }
+  }
+
+  @if (form(); as f) {
+    <app-modal [title]="f.uid ? 'Edit account' : 'Add account'" size="md" [busy]="busy()" (closed)="form.set(null)">
+      <form (submit)="$event.preventDefault(); save()" novalidate autocomplete="off">
+        <div class="mb-3">
+          <label class="form-label" for="acc-name">Account name</label>
+          <input id="acc-name" class="form-control" maxlength="60" [value]="f.name" (input)="patch({ name: $any($event.target).value })" />
+        </div>
+        @if (!f.uid && data()!.providers.length > 1) {
+          <div class="mb-3">
+            <label class="form-label" for="acc-provider">Provider</label>
+            <select id="acc-provider" class="form-select" (change)="patch({ provider: $any($event.target).value, values: {} })">
+              @for (p of data()!.providers; track p.code) {
+                <option [value]="p.channel + '|' + p.code" [selected]="p.channel + '|' + p.code === f.provider">{{ p.name }}</option>
+              }
+            </select>
+          </div>
+        }
+        @for (field of fields(); track field.key) {
+          <div class="mb-3">
+            <label class="form-label" [attr.for]="'acc-' + field.key">{{ field.label }}{{ field.required ? '' : ' (optional)' }}</label>
+            <input class="form-control" [id]="'acc-' + field.key" [type]="field.secret ? 'password' : 'text'"
+                   [attr.autocomplete]="field.secret ? 'new-password' : 'off'" [attr.maxlength]="field.secret ? 2000 : 255"
+                   [value]="valueOf(f, field.key)" (input)="setValue(field.key, $any($event.target).value)"
+                   [attr.aria-describedby]="f.savedSecrets[field.key] ? 'hint-' + field.key : null" />
+            @if (f.savedSecrets[field.key]; as saved) {
+              <span class="small text-muted" [id]="'hint-' + field.key">Saved: {{ saved }}. Leave empty to keep it. If you change the server, port or user name, type it again.</span>
+            }
+          </div>
+        }
+        <div class="mb-3">
+          <label class="form-label" for="acc-priority">Order (1 is tried first)</label>
+          <input id="acc-priority" class="form-control" type="number" min="1" max="99" [value]="f.priority"
+                 (input)="patch({ priority: +$any($event.target).value })" />
+        </div>
+        @if (!platform && !f.uid) {
+          <div class="form-check mb-3">
+            <input id="acc-company" class="form-check-input" type="checkbox" [checked]="f.companyOnly"
+                   [disabled]="!data()!.canManageTenant" (change)="patch({ companyOnly: !f.companyOnly })" />
+            <label class="form-check-label" for="acc-company">Use it for this company only</label>
+          </div>
+        }
+        @if (formError(); as msg) { <p class="text-danger" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="form.set(null)">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (testing(); as a) {
+    <app-modal [title]="'Send a test through ' + a.name" size="sm" [busy]="busy()" (closed)="testing.set(null)">
+      <form (submit)="$event.preventDefault(); sendTest()" novalidate>
+        <label class="form-label" for="test-to">Send it to</label>
+        <input id="test-to" class="form-control mb-3" type="email" maxlength="254" [value]="testTo()"
+               (input)="testTo.set($any($event.target).value)" />
+        @if (testResult(); as r) {
+          <p [class.text-success]="r.accepted" [class.text-danger]="!r.accepted" [attr.role]="r.accepted ? 'status' : 'alert'">{{ r.text }}</p>
+        }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="testing.set(null)">Close</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Sending…' : 'Send test' }}</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

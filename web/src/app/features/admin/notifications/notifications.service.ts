@@ -5,10 +5,12 @@ import { ApiResponse, PageMeta } from '../../../core/api/api-response.model';
 import { SKIP_UNWRAP } from '../../../core/api/http-context.tokens';
 import { environment } from '../../../../environments/environment';
 import {
+  AlertRecipientOptionsDto,
   NotificationDeliveryDto,
   NotificationDto,
   NotificationPreferenceDto,
   NotificationTypeDto,
+  SaveAlertSettingsRequest,
   SetCompanyTypeStateRequest,
   SetPreferenceRequest,
   UnreadCountDto,
@@ -91,6 +93,15 @@ export class NotificationsService {
   /** Toggle company_enabled for a type. Uses typeKey (e.g. LOW_STOCK), not uid. */
   setTypeState(typeKey: string, request: SetCompanyTypeStateRequest): Observable<NotificationTypeDto> {
     return this.http.put<NotificationTypeDto>(`${this.adminBase}/types/${typeKey}/state`, request);
+  }
+
+  saveTypeSettings(typeKey: string, request: SaveAlertSettingsRequest): Observable<NotificationTypeDto> {
+    return this.http.put<NotificationTypeDto>(`${this.adminBase}/types/${typeKey}/settings`, request);
+  }
+
+  /** The roles and people who may be chosen to get this alert by email. */
+  recipientOptions(typeKey: string): Observable<AlertRecipientOptionsDto> {
+    return this.http.get<AlertRecipientOptionsDto>(`${this.adminBase}/types/${typeKey}/recipient-options`);
   }
 
   // ── Admin: Delivery Log ───────────────────────────────────────────────────────

@@ -48,6 +48,14 @@ export const ADMIN_ROUTES: Routes = [
       import('./platform/subscription-prices.component').then((m) => m.SubscriptionPricesComponent),
   },
   {
+    // The platform's own sending accounts. Reading needs ORG.CREATE; the server lets only root save.
+    path: 'platform/notification-accounts',
+    canActivate: [requirePermission('ORG.CREATE')],
+    data: { platform: true },
+    loadComponent: () =>
+      import('./notifications/notification-accounts.component').then((m) => m.NotificationAccountsComponent),
+  },
+  {
     // The tenant administrator's own subscription. Guard == backend @perm.has('COMPANY.MANAGE').
     path: 'my-subscription',
     canActivate: [requirePermission('COMPANY.MANAGE')],
@@ -1080,6 +1088,12 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('NOTIFICATION.ADMIN')],
     loadComponent: () =>
       import('./notifications/notification-types.component').then((m) => m.NotificationTypesComponent),
+  },
+  {
+    path: 'notification-accounts',
+    canActivate: [requirePermission('NOTIFICATION.PROVIDER.MANAGE')],
+    loadComponent: () =>
+      import('./notifications/notification-accounts.component').then((m) => m.NotificationAccountsComponent),
   },
   {
     path: 'notification-deliveries',

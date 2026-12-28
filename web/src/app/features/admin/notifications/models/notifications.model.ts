@@ -64,7 +64,26 @@ export interface NotificationTypeDto {
   bodyTemplate: string;
   linkRouteTemplate: string;
   companyEnabled: boolean;
+  /** Users cannot mute it. */
+  required: boolean;
+  /** Whether this alert can be sent by email yet. */
+  emailAvailable: boolean;
+  /** Both empty: everyone who holds the alert's permission gets the email. */
+  emailRoleUids: string[];
+  emailUserUids: string[];
   status: NotificationTypeStatus;
+}
+
+export interface SaveAlertSettingsRequest {
+  email: boolean;
+  required: boolean;
+  emailRoleUids: string[];
+  emailUserUids: string[];
+}
+
+export interface AlertRecipientOptionsDto {
+  roles: { uid: string; name: string }[];
+  users: { uid: string; name: string; hasEmail: boolean }[];
 }
 
 export interface SetCompanyTypeStateRequest {
@@ -92,4 +111,66 @@ export interface NotificationDeliveryDto {
   triggerKey: string;
   attemptedAt: string;
   completedAt: string | null;
+}
+
+// ── Sending accounts ──────────────────────────────────────────────────────────
+
+export type ChannelMode = 'OFF' | 'PLATFORM' | 'OWN';
+export type NotificationAccountStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+
+export interface NotificationAccountDto {
+  uid: string;
+  channel: string;
+  provider: string;
+  name: string;
+  priority: number;
+  status: NotificationAccountStatus;
+  companyOnly: boolean;
+  editable: boolean;
+  settings: Record<string, string>;
+  /** Only the last characters of each saved secret; the server never sends the secret. */
+  savedSecrets: Record<string, string>;
+  secretsUnreadable: boolean;
+  lastTestedAt: string | null;
+  lastSentAt: string | null;
+  lastFailedAt: string | null;
+  lastError: string | null;
+}
+
+export interface ProviderField {
+  key: string;
+  label: string;
+  secret: boolean;
+  required: boolean;
+}
+
+export interface NotificationProvider {
+  channel: string;
+  code: string;
+  name: string;
+  fields: ProviderField[];
+}
+
+export interface NotificationAccountsDto {
+  canManageTenant: boolean;
+  secretsReady: boolean;
+  channels: { channel: string; mode: ChannelMode; platformReady: boolean }[];
+  providers: NotificationProvider[];
+  accounts: NotificationAccountDto[];
+}
+
+export interface SaveNotificationAccountRequest {
+  channel: string;
+  provider: string;
+  name: string;
+  priority: number;
+  companyOnly: boolean;
+  settings: Record<string, string>;
+  secrets: Record<string, string>;
+}
+
+export interface TestAccountResultDto {
+  accepted: boolean;
+  error: string | null;
+  account: NotificationAccountDto;
 }
