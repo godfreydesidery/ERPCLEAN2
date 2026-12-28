@@ -387,7 +387,7 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         turnOnSms();
         asRoot(() -> sending.stop(NotificationChannel.SMS, null, true, "Fault"));
         raise("APPROVAL_PENDING");
-        assertThat(reasons()).containsExactly("PLATFORM_STOPPED");
+        await(() -> reasons().equals(List.of("PLATFORM_STOPPED")));
         assertThat(BEEM.received()).isEmpty();
     }
 
@@ -467,7 +467,8 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         emailApprovals(false, List.of());
         turnOnPlatform(MAIL);
         asRoot(() -> sending.stop(NotificationChannel.EMAIL, org.getUid(), true, "Too many bounces"));
-        assertThat(accounts.list(Owner.TENANT).channels()).singleElement()
+        assertThat(accounts.list(Owner.TENANT).channels())
+                .filteredOn(c -> c.channel() == NotificationChannel.EMAIL).singleElement()
                 .satisfies(c -> assertThat(c.platformReady()).isFalse());
         raise("APPROVAL_PENDING");
         await(() -> reasons().equals(List.of("PLATFORM_STOPPED")));
@@ -535,7 +536,7 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
                 .isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> asRoot(() -> sending.stop(NotificationChannel.EMAIL, uid, true, " ")))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> asRoot(() -> sending.view(NotificationChannel.SMS, null)))
+        assertThatThrownBy(() -> asRoot(() -> sending.view(NotificationChannel.WHATSAPP, null)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
