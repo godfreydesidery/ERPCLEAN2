@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { ConfirmService } from '../../../core/feedback/confirm.service';
 import { ModalComponent } from '../../../shared/modal/modal.component';
@@ -15,7 +16,7 @@ interface Dialog {
 }
 
 /**
- * Email usage and limits, for the platform operator: what each tenant sent on a day, its daily
+ * Email and SMS usage and limits, for the platform operator: what each tenant sent on a day, its daily
  * limit, and the stop switches. Route: /admin/platform/notification-sending.
  */
 @Component({
@@ -31,6 +32,9 @@ export class PlatformSendingComponent implements OnInit {
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly data = signal<PlatformSendingDto | null>(null);
   readonly busy = signal(false);
+  readonly channel = signal<'EMAIL' | 'SMS'>('EMAIL');
+  /** Tenants cannot use the platform's SMS account yet, so SMS has no limits, only the stop. */
+  readonly sms = computed(() => this.channel() === 'SMS');
   readonly day = signal<string | null>(null);
   readonly search = signal('');
   readonly dialog = signal<Dialog | null>(null);
@@ -42,19 +46,28 @@ export class PlatformSendingComponent implements OnInit {
   });
   readonly isToday = computed(() => this.data()?.day === this.data()?.today);
 
+  private loading?: Subscription;
+
   ngOnInit(): void {
     this.load();
   }
 
   load(): void {
     if (!this.data()) this.state.set('loading');
-    this.service.view(this.day()).subscribe({
+    this.loading?.unsubscribe(); // an answer for an earlier choice must not show
+    this.loading = this.service.view(this.channel(), this.day()).subscribe({
       next: (data) => {
         this.data.set(data);
         this.state.set('ready');
       },
       error: () => this.state.set('error'),
     });
+  }
+
+  chooseChannel(channel: 'EMAIL' | 'SMS'): void {
+    this.channel.set(channel);
+    this.data.set(null);
+    this.load();
   }
 
   chooseDay(day: string): void {
@@ -86,7 +99,7 @@ export class PlatformSendingComponent implements OnInit {
         this.dialogError.set('Say why you are stopping it.');
         return;
       }
-      this.send(this.service.stop(uid, true, text), 'Sending stopped');
+      this.send(this.service.stop(this.channel(), uid, true, text), 'Sending stopped');
       return;
     }
     // Only the default of one tenant may be left empty.
@@ -94,17 +107,17 @@ export class PlatformSendingComponent implements OnInit {
       this.dialogError.set('Enter a whole number from 1 to 999999.');
       return;
     }
-    this.send(this.service.limit(uid, text === '' ? null : +text), 'Limit saved');
+    this.send(this.service.limit(this.channel(), uid, text === '' ? null : +text), 'Limit saved');
   }
 
   async resume(tenant: TenantSendingDto | null): Promise<void> {
     if (this.busy()) return;
     const ok = await this.confirmDialog.confirm({
       title: tenant ? `Let ${tenant.name} send again?` : 'Start sending again?',
-      message: 'New alerts are emailed again. Emails held back earlier are not sent.',
+      message: 'New alerts are sent again. Those held back earlier are not.',
       confirmLabel: 'Start sending',
     });
-    if (ok) this.send(this.service.stop(tenant?.organisationUid ?? null, false, null), 'Sending is on again');
+    if (ok) this.send(this.service.stop(this.channel(), tenant?.organisationUid ?? null, false, null), 'Sending is on again');
   }
 
   private send(call: ReturnType<PlatformSendingService['stop']>, done: string): void {

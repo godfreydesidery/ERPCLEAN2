@@ -8,21 +8,22 @@ import { PlatformSendingDto } from './models/notifications.model';
 @Injectable({ providedIn: 'root' })
 export class PlatformSendingService {
   private readonly http = inject(HttpClient);
-  private readonly base = `${environment.apiBaseUrl}/platform/notification-sending/EMAIL`;
+  private readonly base = `${environment.apiBaseUrl}/platform/notification-sending`;
 
-  view(day: string | null): Observable<PlatformSendingDto> {
-    return this.http.get<PlatformSendingDto>(this.base, { params: day ? new HttpParams().set('day', day) : undefined });
+  view(channel: string, day: string | null): Observable<PlatformSendingDto> {
+    return this.http.get<PlatformSendingDto>(`${this.base}/${channel}`, { params: day ? new HttpParams().set('day', day) : undefined });
   }
 
-  stop(tenantUid: string | null, stopped: boolean, reason: string | null): Observable<void> {
-    return this.http.put<void>(`${this.target(tenantUid)}/stop`, { stopped, reason });
+  stop(channel: string, tenantUid: string | null, stopped: boolean, reason: string | null): Observable<void> {
+    return this.http.put<void>(`${this.target(channel, tenantUid)}/stop`, { stopped, reason });
   }
 
-  limit(tenantUid: string | null, dailyLimit: number | null): Observable<void> {
-    return this.http.put<void>(`${this.target(tenantUid)}/limit`, { dailyLimit });
+  limit(channel: string, tenantUid: string | null, dailyLimit: number | null): Observable<void> {
+    return this.http.put<void>(`${this.target(channel, tenantUid)}/limit`, { dailyLimit });
   }
 
-  private target(tenantUid: string | null): string {
-    return tenantUid ? `${this.base}/tenants/uid/${tenantUid}` : this.base;
+  private target(channel: string, tenantUid: string | null): string {
+    const base = `${this.base}/${channel}`;
+    return tenantUid ? `${base}/tenants/uid/${tenantUid}` : base;
   }
 }

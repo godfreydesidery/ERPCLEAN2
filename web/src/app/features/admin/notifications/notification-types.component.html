@@ -3,7 +3,7 @@
     <h1>Notification Types</h1>
     <p class="subtitle">
       <i class="bi bi-toggles me-1" aria-hidden="true"></i>
-      Turn a notification on or off for the whole company, and choose which are also emailed.
+      Turn a notification on or off for the whole company, and choose which are also sent by email or SMS.
     </p>
   </header>
 
@@ -64,7 +64,7 @@
                     </span>
                   </td>
                   <td class="text-muted">
-                    {{ sendsEmail(t) ? 'In the app, Email' : 'In the app' }}
+                    {{ sentBy(t) }}
                     @if (t.required) {
                       <br /><span class="small">Cannot be muted</span>
                     }
@@ -148,42 +148,20 @@
               </div>
             </fieldset>
             @if (!toEveryone()) {
-              @if (options(); as o) {
-                <fieldset class="mb-3">
-                  <legend class="fs-6 fw-semibold">Roles</legend>
-                  @for (r of o.roles; track r.uid) {
-                    <div class="form-check">
-                      <input [id]="'role-' + r.uid" class="form-check-input" type="checkbox"
-                             [checked]="form().emailRoleUids.includes(r.uid)"
-                             (change)="toggleRecipient('emailRoleUids', r.uid)" />
-                      <label class="form-check-label" [attr.for]="'role-' + r.uid">{{ r.name }}</label>
-                    </div>
-                  } @empty {
-                    <p class="text-muted small mb-0">No role may get this alert yet.</p>
-                  }
-                </fieldset>
-                <fieldset class="mb-3">
-                  <legend class="fs-6 fw-semibold">People</legend>
-                  @for (u of o.users; track u.uid) {
-                    <div class="form-check">
-                      <input [id]="'user-' + u.uid" class="form-check-input" type="checkbox"
-                             [checked]="form().emailUserUids.includes(u.uid)"
-                             (change)="toggleRecipient('emailUserUids', u.uid)" />
-                      <label class="form-check-label" [attr.for]="'user-' + u.uid">
-                        {{ u.name }}{{ u.hasEmail ? '' : ' (no email address saved)' }}
-                      </label>
-                    </div>
-                  } @empty {
-                    <p class="text-muted small mb-0">Nobody may get this alert yet.</p>
-                  }
-                </fieldset>
-              } @else if (!formError()) {
-                <p class="text-muted" aria-live="polite">Loading roles and people…</p>
-              }
+              <ng-container [ngTemplateOutlet]="chooser" [ngTemplateOutletContext]="{ by: 'email' }" />
             }
           }
+          <div class="form-check mb-3">
+            <input id="set-sms" class="form-check-input" type="checkbox" [checked]="form().sms"
+                   (change)="patch({ sms: !form().sms })" aria-describedby="sms-hint" />
+            <label class="form-check-label" for="set-sms">Also send it by SMS</label>
+            <p id="sms-hint" class="small text-muted mb-0">Every SMS is paid for, so it goes only to the roles and people you choose.</p>
+          </div>
+          @if (form().sms) {
+            <ng-container [ngTemplateOutlet]="chooser" [ngTemplateOutletContext]="{ by: 'sms' }" />
+          }
         } @else {
-          <p class="text-muted small">This alert is not sent by email yet.</p>
+          <p class="text-muted small">This alert is not sent by email or SMS yet.</p>
         }
         @if (formError(); as msg) { <p class="text-danger" role="alert">{{ msg }}</p> }
         <div class="app-modal__actions">
@@ -193,4 +171,39 @@
       </form>
     </app-modal>
   }
+
+  <ng-template #chooser let-by="by">
+    @if (options(); as o) {
+      <fieldset class="mb-3">
+        <legend class="fs-6 fw-semibold">{{ by === 'sms' ? 'Roles that get the SMS' : 'Roles that get the email' }}</legend>
+        @for (r of o.roles; track r.uid) {
+          <div class="form-check">
+            <input [id]="by + '-role-' + r.uid" class="form-check-input" type="checkbox"
+                   [checked]="(by === 'sms' ? form().smsRoleUids : form().emailRoleUids).includes(r.uid)"
+                   (change)="toggleRecipient(by === 'sms' ? 'smsRoleUids' : 'emailRoleUids', r.uid)" />
+            <label class="form-check-label" [attr.for]="by + '-role-' + r.uid">{{ r.name }}</label>
+          </div>
+        } @empty {
+          <p class="text-muted small mb-0">No role may get this alert yet.</p>
+        }
+      </fieldset>
+      <fieldset class="mb-3">
+        <legend class="fs-6 fw-semibold">{{ by === 'sms' ? 'People who get the SMS' : 'People who get the email' }}</legend>
+        @for (u of o.users; track u.uid) {
+          <div class="form-check">
+            <input [id]="by + '-user-' + u.uid" class="form-check-input" type="checkbox"
+                   [checked]="(by === 'sms' ? form().smsUserUids : form().emailUserUids).includes(u.uid)"
+                   (change)="toggleRecipient(by === 'sms' ? 'smsUserUids' : 'emailUserUids', u.uid)" />
+            <label class="form-check-label" [attr.for]="by + '-user-' + u.uid">
+              {{ u.name }}{{ by === 'sms' ? (u.hasPhone ? '' : ' (no mobile number saved)') : (u.hasEmail ? '' : ' (no email address saved)') }}
+            </label>
+          </div>
+        } @empty {
+          <p class="text-muted small mb-0">Nobody may get this alert yet.</p>
+        }
+      </fieldset>
+    } @else if (!formError()) {
+      <p class="text-muted" aria-live="polite">Loading roles and people…</p>
+    }
+  </ng-template>
 </section>

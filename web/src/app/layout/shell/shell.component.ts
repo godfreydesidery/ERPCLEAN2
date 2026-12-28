@@ -226,7 +226,7 @@ export class ShellComponent {
           keywords: ['email', 'smtp', 'sms', 'notifications'],
         },
         {
-          label: 'Email usage and limits',
+          label: 'Email and SMS usage',
           route: '/admin/platform/notification-sending',
           icon: 'bi-speedometer2',
           available: true,

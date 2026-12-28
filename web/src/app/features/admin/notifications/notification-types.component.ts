@@ -8,16 +8,17 @@ import { AlertRecipientOptionsDto, NotificationTypeDto, SaveAlertSettingsRequest
 import { NotificationsService } from './notifications.service';
 
 import { ModalComponent } from '../../../shared/modal/modal.component';
+import { NgTemplateOutlet } from '@angular/common';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { channelCodes, channelText } from './notification-channels';
 /**
  * Admin: notification type catalogue — list, per-company on/off, and
- * per alert: send by email, to whom, and whether users may mute it.
+ * per alert: send by email or SMS, to whom, and whether users may mute it.
  * Route: /admin/notification-types
  */
 @Component({
   selector: 'app-notification-types',
-  imports: [EnumLabelPipe, ModalComponent],
+  imports: [EnumLabelPipe, NgTemplateOutlet, ModalComponent],
   templateUrl: './notification-types.component.html',
   styleUrl: './notification-types.component.scss',
 })
@@ -88,7 +89,8 @@ export class NotificationTypesComponent {
 
   readonly editing = signal<NotificationTypeDto | null>(null);
   readonly options = signal<AlertRecipientOptionsDto | null>(null);
-  readonly form = signal<SaveAlertSettingsRequest>({ email: false, required: false, emailRoleUids: [], emailUserUids: [] });
+  readonly form = signal<SaveAlertSettingsRequest>({ email: false, required: false, emailRoleUids: [], emailUserUids: [],
+    sms: false, smsRoleUids: [], smsUserUids: [] });
   readonly toEveryone = signal(true);
   readonly saving = signal(false);
   readonly formError = signal<string | null>(null);
@@ -99,6 +101,9 @@ export class NotificationTypesComponent {
       required: row.required,
       emailRoleUids: [...row.emailRoleUids],
       emailUserUids: [...row.emailUserUids],
+      sms: this.sendsSms(row),
+      smsRoleUids: [...row.smsRoleUids],
+      smsUserUids: [...row.smsUserUids],
     });
     this.toEveryone.set(row.emailRoleUids.length + row.emailUserUids.length === 0);
     this.formError.set(null);
@@ -118,11 +123,20 @@ export class NotificationTypesComponent {
     return row.emailAvailable && channelCodes(row.defaultChannels).includes('EMAIL');
   }
 
+  sendsSms(row: NotificationTypeDto): boolean {
+    return row.emailAvailable && channelCodes(row.defaultChannels).includes('SMS');
+  }
+
+  /** What the Channels column says; an alert that cannot leave the app yet shows only the app. */
+  sentBy(row: NotificationTypeDto): string {
+    return channelText(['IN_APP', this.sendsEmail(row) ? 'EMAIL' : '', this.sendsSms(row) ? 'SMS' : ''].join(','));
+  }
+
   patch(change: Partial<SaveAlertSettingsRequest>): void {
     this.form.update((f) => ({ ...f, ...change }));
   }
 
-  toggleRecipient(list: 'emailRoleUids' | 'emailUserUids', uid: string): void {
+  toggleRecipient(list: 'emailRoleUids' | 'emailUserUids' | 'smsRoleUids' | 'smsUserUids', uid: string): void {
     const now = this.form()[list];
     this.patch({ [list]: now.includes(uid) ? now.filter((u) => u !== uid) : [...now, uid] });
   }
@@ -133,7 +147,11 @@ export class NotificationTypesComponent {
     const form = this.form();
     const chosen = form.email && !this.toEveryone();
     if (chosen && form.emailRoleUids.length + form.emailUserUids.length === 0) {
-      this.formError.set('Choose at least one role or person, or send it to everyone.');
+      this.formError.set('Choose at least one role or person for the email, or send it to everyone.');
+      return;
+    }
+    if (form.sms && form.smsRoleUids.length + form.smsUserUids.length === 0) {
+      this.formError.set('Choose at least one role or person for the SMS.');
       return;
     }
     this.saving.set(true);
@@ -144,6 +162,9 @@ export class NotificationTypesComponent {
         required: form.required,
         emailRoleUids: chosen ? form.emailRoleUids : [],
         emailUserUids: chosen ? form.emailUserUids : [],
+        sms: form.sms,
+        smsRoleUids: form.sms ? form.smsRoleUids : [],
+        smsUserUids: form.sms ? form.smsUserUids : [],
       })
       .subscribe({
         next: (updated) => {

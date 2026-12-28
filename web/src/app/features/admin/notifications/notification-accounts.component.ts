@@ -39,7 +39,7 @@ const STATUS_TEXT: Record<NotificationAccountStatus, string> = {
 };
 
 /**
- * The accounts that emails (later SMS and WhatsApp) are sent through, and whose account each
+ * The accounts that emails and SMS (later WhatsApp) are sent through, and whose account each
  * channel uses. Routes: /admin/notification-accounts (the tenant's) and
  * /admin/platform/notification-accounts (route data `platform`: the platform's own).
  */
@@ -73,6 +73,14 @@ export class NotificationAccountsComponent implements OnInit {
     return this.data()?.providers.find((p) => `${p.channel}|${p.code}` === chosen)?.fields ?? [];
   });
 
+  /** Email, SMS and so on: what this server can send. */
+  readonly channels = computed(() => [...new Set((this.data()?.providers ?? []).map((p) => p.channel))]);
+  /** The providers of the channel being added. */
+  readonly providers = computed(() => {
+    const channel = this.form()?.provider.split('|')[0];
+    return (this.data()?.providers ?? []).filter((p) => p.channel === channel);
+  });
+
   readonly guide = computed<ProviderGuide | null>(
     () => PROVIDER_GUIDES[this.form()?.provider.split('|')[1] ?? ''] ?? null,
   );
@@ -88,6 +96,8 @@ export class NotificationAccountsComponent implements OnInit {
   readonly testing = signal<NotificationAccountDto | null>(null);
   readonly testTo = signal('');
   readonly testResult = signal<{ accepted: boolean; text: string } | null>(null);
+
+  readonly testBySms = computed(() => this.testing()?.channel === 'SMS');
 
   /** The platform screen has no company accounts, so it needs the wider right to add one. */
   readonly canAdd = computed(() => !this.platform || this.data()?.canManageTenant === true);
@@ -180,6 +190,15 @@ export class NotificationAccountsComponent implements OnInit {
     this.form.update((f) => f && { ...f, ...change });
   }
 
+  chooseSendBy(channel: string): void {
+    const first = this.data()?.providers.find((p) => p.channel === channel);
+    if (first) this.chooseProvider(`${first.channel}|${first.code}`);
+  }
+
+  chooseProvider(provider: string): void {
+    this.patch({ provider, preset: '', typed: [], values: {} });
+  }
+
   /** Fills in the server and port of a well-known provider; what was typed elsewhere stays. */
   choosePreset(code: string): void {
     const preset = this.guide()?.presets.find((p) => p.code === code);
@@ -258,6 +277,7 @@ export class NotificationAccountsComponent implements OnInit {
   // ── Test ───────────────────────────────────────────────────────────────────
 
   openTest(a: NotificationAccountDto): void {
+    this.testTo.set('');
     this.testResult.set(null);
     this.testing.set(a);
   }
@@ -278,7 +298,7 @@ export class NotificationAccountsComponent implements OnInit {
         this.testResult.set({
           accepted: r.accepted,
           text: r.accepted
-            ? 'The mail server accepted it. Check that it arrived, then turn the account on.'
+            ? 'It was accepted. Check that it arrived, then turn the account on.'
             : (r.error ?? 'It could not be sent.'),
         });
       },
@@ -295,7 +315,7 @@ export class NotificationAccountsComponent implements OnInit {
     if (this.busy()) return;
     if (status === 'ARCHIVED' && !(await this.confirmDialog.confirm({
       title: `Archive ${a.name}?`,
-      message: 'Nothing more is sent through it, and its saved password is erased. This cannot be undone.',
+      message: 'Nothing more is sent through it, and its saved passwords and keys are erased. This cannot be undone.',
       confirmLabel: 'Archive',
       tone: 'danger',
     }))) return;

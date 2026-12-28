@@ -66,11 +66,14 @@ export interface NotificationTypeDto {
   companyEnabled: boolean;
   /** Users cannot mute it. */
   required: boolean;
-  /** Whether this alert can be sent by email yet. */
+  /** Whether this alert can be sent by email or SMS yet. */
   emailAvailable: boolean;
   /** Both empty: everyone who holds the alert's permission gets the email. */
   emailRoleUids: string[];
   emailUserUids: string[];
+  /** SMS goes only to these. */
+  smsRoleUids: string[];
+  smsUserUids: string[];
   status: NotificationTypeStatus;
 }
 
@@ -79,11 +82,14 @@ export interface SaveAlertSettingsRequest {
   required: boolean;
   emailRoleUids: string[];
   emailUserUids: string[];
+  sms: boolean;
+  smsRoleUids: string[];
+  smsUserUids: string[];
 }
 
 export interface AlertRecipientOptionsDto {
   roles: { uid: string; name: string }[];
-  users: { uid: string; name: string; hasEmail: boolean }[];
+  users: { uid: string; name: string; hasEmail: boolean; hasPhone: boolean }[];
 }
 
 export interface SetCompanyTypeStateRequest {
@@ -154,7 +160,7 @@ export interface NotificationProvider {
 export interface NotificationAccountsDto {
   canManageTenant: boolean;
   secretsReady: boolean;
-  channels: { channel: string; mode: ChannelMode; platformReady: boolean }[];
+  channels: { channel: string; mode: ChannelMode; platformReady: boolean; platformOffered: boolean }[];
   providers: NotificationProvider[];
   accounts: NotificationAccountDto[];
 }

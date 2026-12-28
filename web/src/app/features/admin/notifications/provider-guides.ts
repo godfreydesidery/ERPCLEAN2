@@ -19,6 +19,10 @@ export interface FieldGuide {
 export interface ProviderGuide {
   fields: Record<string, FieldGuide>;
   presets: ProviderPreset[];
+  /** Always shown for this provider. */
+  note?: string;
+  /** When a saved secret must be typed again. */
+  reenter?: string;
 }
 
 export const PROVIDER_GUIDES: Readonly<Record<string, ProviderGuide>> = {
@@ -53,6 +57,16 @@ export const PROVIDER_GUIDES: Readonly<Record<string, ProviderGuide>> = {
       },
       { code: 'other', label: 'Another provider', values: {} },
     ],
+    reenter: 'If you change the server, port or user name, type it again.',
+  },
+  beem: {
+    fields: {
+      senderId: { placeholder: 'MYSHOP', hint: 'Up to 11 characters, exactly as approved in your Beem account.' },
+      apiKey: { placeholder: 'Copy it from your Beem account' },
+      secretKey: { placeholder: 'Copy it from your Beem account' },
+    },
+    presets: [],
+    note: 'Beem charges your Beem account for every SMS, including the test.',
   },
 };
 

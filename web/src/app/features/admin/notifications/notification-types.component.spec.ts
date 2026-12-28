@@ -12,7 +12,8 @@ const type = (over: Partial<NotificationTypeDto> = {}): NotificationTypeDto => (
   id: '1', uid: 'T1', companyId: '1', typeKey: 'APPROVAL_PENDING', displayName: 'Approval required', description: '',
   audiencePermission: 'APPROVAL.DECIDE', branchScoped: false, defaultChannels: 'IN_APP,EMAIL', severity: 'HIGH',
   titleTemplate: '', bodyTemplate: '', linkRouteTemplate: '', companyEnabled: true, required: false,
-  emailAvailable: true, emailRoleUids: [], emailUserUids: [], status: 'ACTIVE', ...over,
+  emailAvailable: true, emailRoleUids: [], emailUserUids: [],
+  smsRoleUids: [], smsUserUids: [], status: 'ACTIVE', ...over,
 });
 
 describe('NotificationTypesComponent', () => {
@@ -44,7 +45,7 @@ describe('NotificationTypesComponent', () => {
     comp.openSettings(comp.rows()[0]);
     http.expectOne(`${url}/APPROVAL_PENDING/recipient-options`).flush({
       roles: [{ uid: 'R1', name: 'Manager' }],
-      users: [{ uid: 'U1', name: 'Asha', hasEmail: false }],
+      users: [{ uid: 'U1', name: 'Asha', hasEmail: false, hasPhone: false }],
     });
     comp.toEveryone.set(false);
     fixture.detectChanges();
@@ -58,11 +59,34 @@ describe('NotificationTypesComponent', () => {
     comp.patch({ required: true });
     comp.saveSettings();
     const put = http.expectOne(`${url}/APPROVAL_PENDING/settings`);
-    expect(put.request.body).toEqual({ email: true, required: true, emailRoleUids: ['R1'], emailUserUids: [] });
+    expect(put.request.body).toEqual({ email: true, required: true, emailRoleUids: ['R1'], emailUserUids: [],
+      sms: false, smsRoleUids: [], smsUserUids: [] });
     put.flush(type({ required: true, emailRoleUids: ['R1'] }));
     fixture.detectChanges();
     expect(comp.editing()).toBeNull();
     expect(el().textContent).toContain('Cannot be muted');
+  });
+
+  it('SMS goes only to chosen people and says who has no mobile number', async () => {
+    await setup([type({ defaultChannels: 'IN_APP' })]);
+    comp.openSettings(comp.rows()[0]);
+    http.expectOne(`${url}/APPROVAL_PENDING/recipient-options`).flush({
+      roles: [], users: [{ uid: 'U1', name: 'Asha', hasEmail: true, hasPhone: false }],
+    });
+    comp.patch({ sms: true });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('no mobile number saved');
+    await assertA11y(fixture);
+
+    comp.saveSettings();
+    expect(comp.formError()).toContain('for the SMS');
+    comp.toggleRecipient('smsUserUids', 'U1');
+    comp.saveSettings();
+    const put = http.expectOne(`${url}/APPROVAL_PENDING/settings`);
+    expect(put.request.body).toMatchObject({ email: false, sms: true, smsUserUids: ['U1'] });
+    put.flush(type({ defaultChannels: 'IN_APP,SMS', smsUserUids: ['U1'] }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('In the app, SMS');
   });
 
   it('an alert that cannot be emailed yet says so and shows as in the app only', async () => {
@@ -70,7 +94,7 @@ describe('NotificationTypesComponent', () => {
     expect(el().textContent).not.toContain('In the app, Email');
     comp.openSettings(comp.rows()[0]);
     fixture.detectChanges();
-    expect(el().textContent).toContain('not sent by email yet');
+    expect(el().textContent).toContain('not sent by email or SMS yet');
     comp.saveSettings();
     expect(http.expectOne(`${url}/LOW_STOCK/settings`).request.body.email).toBe(false);
   });

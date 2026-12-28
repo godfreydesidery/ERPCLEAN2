@@ -48,6 +48,19 @@ describe('PlatformSendingComponent', () => {
     await assertA11y(fixture);
   });
 
+  it('SMS shows what went through own accounts, without limits', async () => {
+    show(screen());
+    comp.chooseChannel('SMS');
+    http.expectOne(url.replace('EMAIL', 'SMS')).flush(screen({
+      tenants: [tenant({ own: { used: 37, refused: 1, heldBack: 0 } })] }));
+    fixture.detectChanges();
+    const text = el().textContent ?? '';
+    expect(text).toContain('37');
+    expect(text).toContain('Stop all SMS');
+    expect(text).not.toContain('Change default limit');
+    await assertA11y(fixture);
+  });
+
   it('does not warn about the limit on a past day, and finds a tenant by name', () => {
     show(screen());
     comp.chooseDay('2026-12-20');

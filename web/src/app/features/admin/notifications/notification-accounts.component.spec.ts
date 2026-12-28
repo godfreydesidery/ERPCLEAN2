@@ -16,7 +16,7 @@ const account = (over: Partial<NotificationAccountDto> = {}): NotificationAccoun
 
 const screen = (over: Partial<NotificationAccountsDto> = {}): NotificationAccountsDto => ({
   canManageTenant: true, secretsReady: true,
-  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true }],
+  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true, platformOffered: true }],
   providers: [{ channel: 'EMAIL', code: 'smtp', name: 'Email (SMTP)', fields: [
     { key: 'host', label: 'Mail server', secret: false, required: true },
     { key: 'port', label: 'Port', secret: false, required: true },
@@ -57,6 +57,40 @@ describe('NotificationAccountsComponent', () => {
     expect(el().textContent).toContain('Not tested');
     expect(radio('PLATFORM').checked).toBe(true);
     await assertA11y(fixture);
+  });
+
+  it('adds an SMS account: provider, keys, no platform choice, and a phone number for the test', async () => {
+    const sms = account({ uid: 'S1', channel: 'SMS', provider: 'beem', name: 'Our SMS', settings: { senderId: 'MYSHOP' }, savedSecrets: {} });
+    setup(screen({
+      channels: [{ channel: 'SMS', mode: 'OFF', platformReady: false, platformOffered: false }],
+      providers: [...screen().providers, { channel: 'SMS', code: 'beem', name: 'Beem', fields: [
+        { key: 'senderId', label: 'Sender name', secret: false, required: true },
+        { key: 'apiKey', label: 'API key', secret: true, required: true },
+      ] }],
+      accounts: [sms],
+    }));
+    expect(el().querySelector('#SMS-PLATFORM')).toBeNull();
+    expect(el().querySelector('#SMS-OWN')).not.toBeNull();
+    expect(el().textContent).toContain('MYSHOP');
+
+    comp.openAdd();
+    comp.chooseSendBy('SMS');
+    fixture.detectChanges();
+    expect(el().querySelector<HTMLSelectElement>('#acc-provider')!.selectedOptions[0].textContent).toContain('Beem');
+    expect(el().querySelector<HTMLInputElement>('#acc-senderId')!.placeholder).toBe('MYSHOP');
+    expect(el().querySelector('#acc-host')).toBeNull();
+    await assertA11y(fixture);
+    comp.patch({ name: 'Second' });
+    comp.setValue('senderId', 'MYSHOP');
+    comp.setValue('apiKey', 'k');
+    comp.save();
+    const post = http.expectOne(url);
+    expect(post.request.body).toMatchObject({ channel: 'SMS', provider: 'beem', settings: { senderId: 'MYSHOP' }, secrets: { apiKey: 'k' } });
+    post.flush(account({ uid: 'S2', channel: 'SMS', provider: 'beem', name: 'Second' }));
+
+    comp.openTest(sms);
+    fixture.detectChanges();
+    expect(el().querySelector<HTMLInputElement>('#test-to')!.type).toBe('tel');
   });
 
   it('a refused choice goes back to the saved one', async () => {

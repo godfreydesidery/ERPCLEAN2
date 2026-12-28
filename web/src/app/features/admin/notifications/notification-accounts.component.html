@@ -5,7 +5,7 @@
       <p class="subtitle">
         {{ platform
           ? 'Used for tenants that choose the OrbixERP account, and for subscription emails.'
-          : 'The email accounts your alerts are sent through.' }}
+          : 'The email and SMS accounts your alerts are sent through.' }}
       </p>
     </div>
     @if (state() === 'ready' && canAdd()) {
@@ -42,17 +42,19 @@
               <fieldset [disabled]="busy() || !d.canManageTenant">
                 <legend class="fs-6 fw-semibold">{{ channelText(c.channel) }}</legend>
                 @for (m of modes; track m.code) {
+                  @if (m.code !== 'PLATFORM' || c.platformOffered) {
                   <div class="form-check form-check-inline">
                     <input class="form-check-input" type="radio" [id]="c.channel + '-' + m.code" [name]="'mode-' + c.channel"
                            [checked]="c.mode === m.code" (change)="choose(c.channel, m.code)" />
                     <label class="form-check-label" [attr.for]="c.channel + '-' + m.code">{{ m.label }}</label>
                   </div>
+                  }
                 }
               </fieldset>
               @if (c.mode === 'PLATFORM' && !c.platformReady) {
                 <p class="small text-muted mb-0 mt-2">The OrbixERP account is not available now, so nothing is sent by {{ channelText(c.channel) }}.</p>
               }
-              @if (c.mode === 'OWN') {
+              @if (c.mode === 'OWN' && c.platformOffered) {
                 <p class="small text-muted mb-0 mt-2">If your own account stops working, nothing is sent through the OrbixERP account instead.</p>
               }
               @if (!d.canManageTenant) {
@@ -84,7 +86,7 @@
                     <td>{{ a.priority }}</td>
                     <td>
                       <strong>{{ a.name }}</strong>
-                      <br /><span class="text-muted small">{{ channelText(a.channel) }}: {{ a.settings['from'] }}</span>
+                      <br /><span class="text-muted small">{{ channelText(a.channel) }}: {{ a.settings['from'] || a.settings['senderId'] }}</span>
                       @if (a.secretsUnreadable) {
                         <br /><span class="text-danger small">The saved password can no longer be read. Edit the account and type it again.</span>
                       }
@@ -123,7 +125,7 @@
               </tbody>
             </table>
           </div>
-          <p class="small text-muted mt-2">Accounts are tried in order. The next one is used only when a mail server clearly refuses a message.</p>
+          <p class="small text-muted mt-2">Accounts are tried in order. The next one is used only when a provider clearly refuses a message.</p>
         }
       }
     }
@@ -134,19 +136,30 @@
       <form (submit)="$event.preventDefault(); save()" novalidate autocomplete="off">
         <div class="mb-3">
           <label class="form-label" for="acc-name">Account name</label>
-          <input id="acc-name" class="form-control" maxlength="60" placeholder="Main mail" [value]="f.name" (input)="patch({ name: $any($event.target).value })" />
+          <input id="acc-name" class="form-control" maxlength="60" placeholder="Main account" [value]="f.name" (input)="patch({ name: $any($event.target).value })" />
         </div>
-        @if (!f.uid && data()!.providers.length > 1) {
+        @if (!f.uid && channels().length > 1) {
+          <div class="mb-3">
+            <label class="form-label" for="acc-channel">Send by</label>
+            <select id="acc-channel" class="form-select" (change)="chooseSendBy($any($event.target).value)">
+              @for (c of channels(); track c) {
+                <option [value]="c" [selected]="f.provider.startsWith(c + '|')">{{ channelText(c) }}</option>
+              }
+            </select>
+          </div>
+        }
+        @if (!f.uid && (providers().length > 1 || !guide()?.presets?.length)) {
           <div class="mb-3">
             <label class="form-label" for="acc-provider">Provider</label>
-            <select id="acc-provider" class="form-select" (change)="patch({ provider: $any($event.target).value, preset: '', typed: [], values: {} })">
-              @for (p of data()!.providers; track p.code) {
+            <select id="acc-provider" class="form-select" (change)="chooseProvider($any($event.target).value)">
+              @for (p of providers(); track p.code) {
                 <option [value]="p.channel + '|' + p.code" [selected]="p.channel + '|' + p.code === f.provider">{{ p.name }}</option>
               }
             </select>
           </div>
         }
         @if (guide(); as g) {
+          @if (g.note) { <p class="alert alert-info small">{{ g.note }}</p> }
           @if (!f.uid) {
             @if (g.presets.length > 0) {
               <div class="mb-3">
@@ -187,7 +200,7 @@
                      [attr.aria-describedby]="f.savedSecrets[field.key] || fieldGuide(field.key).hint ? 'hint-' + field.key : null" />
             }
             @if (f.savedSecrets[field.key]; as saved) {
-              <span class="small text-muted" [id]="'hint-' + field.key">Saved: {{ saved }}. Leave empty to keep it. If you change the server, port or user name, type it again.</span>
+              <span class="small text-muted" [id]="'hint-' + field.key">Saved: {{ saved }}. Leave empty to keep it. {{ guide()?.reenter }}</span>
             } @else if (fieldGuide(field.key).hint; as hint) {
               <span class="small text-muted" [id]="'hint-' + field.key">{{ hint }}</span>
             }
@@ -221,7 +234,8 @@
     <app-modal [title]="'Send a test through ' + a.name" size="sm" [busy]="busy()" (closed)="testing.set(null)">
       <form (submit)="$event.preventDefault(); sendTest()" novalidate>
         <label class="form-label" for="test-to">Send it to</label>
-        <input id="test-to" class="form-control mb-3" type="email" maxlength="254" placeholder="you@yourcompany.com" [value]="testTo()"
+        <input id="test-to" class="form-control mb-3" [type]="testBySms() ? 'tel' : 'email'" maxlength="254"
+               [placeholder]="testBySms() ? '0712345678' : 'you@yourcompany.com'" [value]="testTo()"
                (input)="testTo.set($any($event.target).value)" />
         @if (testResult(); as r) {
           <p [class.text-success]="r.accepted" [class.text-danger]="!r.accepted" [attr.role]="r.accepted ? 'status' : 'alert'">{{ r.text }}</p>
