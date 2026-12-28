@@ -304,6 +304,13 @@ function Set-Secrets {
         Set-EnvValue 'ERP_BOOTSTRAP_ADMIN_PASSWORD' (New-Secret 20)
         Write-Ok 'Generated the first administrator password (shown at the end, and stored in .env)'
     }
+
+    # Locks the email and SMS account passwords kept in the database. Never replaced once set:
+    # a new key cannot open what the old one locked.
+    if ([string]::IsNullOrWhiteSpace((Get-EnvValue 'ERP_SECRETS_KEY'))) {
+        Set-EnvValue 'ERP_SECRETS_KEY' (New-Secret 48)
+        Write-Ok 'Generated the key that protects saved account passwords (stored in .env)'
+    }
 }
 
 # backups\ was created by install.sh on Linux but never here, so on Windows the folder
@@ -497,6 +504,9 @@ function Show-Summary {
     Write-Host ''
     Write-Host '  Change that password after your first sign-in.' -ForegroundColor Yellow
     Write-Host '  It is also saved in .env, which you should keep private.'
+    Write-Host ''
+    Write-Host '  Copy ERP_SECRETS_KEY from .env to a safe place away from this machine and away from'
+    Write-Host '  the backups. It protects saved email and SMS account passwords.'
     Write-Host ''
     Write-Host '  From now on, double-click' -NoNewline
     Write-Host '  OrbixERP.cmd' -ForegroundColor White -NoNewline

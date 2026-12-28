@@ -121,6 +121,19 @@ erp:
     access-token-ttl-minutes: 15
     refresh-token-ttl-days: 7
     issuer: erp-api
+  # Encrypts the passwords and keys kept in the database (sending accounts). At least 32 characters:
+  # openssl rand -base64 32. Without it such passwords cannot be saved. Keep a copy away from the
+  # database backups: if it is lost, the saved passwords must be typed again.
+  secrets:
+    key: ${ERP_SECRETS_KEY:}
+    key-id: ${ERP_SECRETS_KEY_ID:k1}
+    previous-keys: ${ERP_SECRETS_PREVIOUS_KEYS:}      # old keys still needed to read: id=key,id=key
+  mail:
+    from: ${ERP_MAIL_FROM:}
+    # Only on a customer's own server: allow a mail server on the local network.
+    allow-private-hosts: ${ERP_MAIL_ALLOW_PRIVATE_HOSTS:false}
+  sms:
+    beem-url: ${ERP_BEEM_URL:https://apisms.beem.africa/v1/send}   # changed only for tests
   # Tenant subscription billing (ADR-0075).
   subscriptions:
     vat-rate: ${ERP_SUBSCRIPTIONS_VAT_RATE:18.00}            # percent, added on top of prices

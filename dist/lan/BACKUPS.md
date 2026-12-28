@@ -49,6 +49,13 @@ drive, or at a folder synced by a cloud client (OneDrive, Google Drive, Dropbox)
 note SYSTEM must be able to write there - or copy `backups\` to another PC/drive
 weekly. Keep at least one copy that is not in the building.
 
+## Keep the secret key too
+
+`run\install.cmd` adds `ERP_SECRETS_KEY` to `resources\.env`. It locks the email and SMS
+account passwords stored in the database. Copy it once to a safe place that is not with
+the backups. A backup restored on another machine needs the same key; without it only
+those account passwords must be typed again, nothing else is lost.
+
 ## Restore (manual - there is no restore script on purpose)
 
 Restoring REPLACES data. Do it with the service stopped and, if the current database

@@ -297,6 +297,9 @@ class TenantScopedRepositoryRulesTest {
         a("LeaveBalanceRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("LeaveRequestRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("LeaveTypeRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
+        a("NotificationAccountRepository#findByUid", "uid lookup; the service compares the loaded account's organisation with the caller's before use");
+        a("NotificationAccountRepository#noteFailed", "UPDATE by id of an account already resolved for the sending tenant or loaded and scope-checked");
+        a("NotificationAccountRepository#noteSent", "UPDATE by id of an account already resolved for the sending tenant");
         a("NotificationDeliveryRepository#findByNotificationId", "child/detail rows keyed on a parent or account id already resolved and scope-checked in the caller tenant");
         a("NotificationDeliveryRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");
         a("NotificationPreferenceRepository#findByUid", "uid lookup; service scope-checks the loaded entity (tenant-isolation model), swept by TenantIsolationSweepIT");

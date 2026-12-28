@@ -56,6 +56,10 @@ public class NotificationType extends UidEntity {
     @Column(name = "company_enabled", nullable = false)
     private boolean companyEnabled = true;
 
+    /** True = users cannot mute this alert or turn off its channels. */
+    @Column(name = "required", nullable = false)
+    private boolean required = false;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 32)
     private MasterStatus status = MasterStatus.ACTIVE;
@@ -87,6 +91,7 @@ public class NotificationType extends UidEntity {
     public String     getLinkRouteTemplate()  { return linkRouteTemplate; }
     public String     getAttachmentRef()      { return attachmentRef; }
     public boolean    isCompanyEnabled()      { return companyEnabled; }
+    public boolean    isRequired()            { return required; }
     public MasterStatus getStatus()           { return status; }
     public Instant    getCreatedAt()          { return createdAt; }
     public Long       getCreatedBy()          { return createdBy; }
@@ -107,6 +112,7 @@ public class NotificationType extends UidEntity {
     public void setLinkRouteTemplate(String t)             { this.linkRouteTemplate = t; }
     public void setAttachmentRef(String attachmentRef)     { this.attachmentRef = attachmentRef; }
     public void setCompanyEnabled(boolean companyEnabled)  { this.companyEnabled = companyEnabled; }
+    public void setRequired(boolean required)              { this.required = required; }
     public void setStatus(MasterStatus status)             { this.status = status; }
     public void setCreatedAt(Instant createdAt)            { this.createdAt = createdAt; }
     public void setCreatedBy(Long createdBy)               { this.createdBy = createdBy; }

@@ -12,6 +12,11 @@ public interface NotificationDeliveryRepository extends JpaRepository<Notificati
 
     Optional<NotificationDelivery> findByUid(String uid);
 
+    @Query("SELECT d FROM NotificationDelivery d "
+            + "WHERE d.id = :id AND d.companyId = :companyId AND d.outcome = 'PENDING'")
+    Optional<NotificationDelivery> findPendingByIdAndCompanyId(@Param("id") Long id,
+                                                               @Param("companyId") Long companyId);
+
     /** Paged delivery log for admin (FR-NOTIF-12). */
     Page<NotificationDelivery> findByCompanyId(Long companyId, Pageable pageable);
 
