@@ -970,6 +970,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get payTxnRefRequired => 'Transaction reference (required)';
 
   @override
+  String get payTxnRef => 'Transaction reference';
+
+  @override
+  String get payRefNotAvailable => 'Not available';
+
+  @override
   String get payApprovalOptional => 'Approval number (optional)';
 
   @override

@@ -759,6 +759,24 @@ void main() {
       await _tap(t, find.text('Record'));
     }
 
+    testWidgets('a mobile tip with no number is recorded as NA', (t) async {
+      final api = _Api();
+      await _run(t, api,
+          (c, r) => showPaidBillTips(c, r, order: order, total: 11000, sessionUid: 'S1'));
+      expect(find.text('Not available'), findsNothing);
+      await _tap(t, find.byType(MoneyTenderField));
+      await _tap(t, find.text(TenderType.mobileMoney.labelIn(L10n.en)).last);
+      await t.enterText(_field(0), '1000');
+      await _tap(t, find.text('Record'));
+      expect(api.sent('POST', tips), isEmpty);
+      await _tap(t, find.text('Not available'));
+      await _tap(t, find.text('Record'));
+      final body = api.sent('POST', tips).single.body;
+      expect(body['tenderType'], 'MOBILE_MONEY');
+      expect(body.values, contains('NA'));
+      await _end(t);
+    });
+
     testWidgets('a tip goes again under the same key and body', (t) async {
       final api = _Api()..failures['POST $tips'] = [_lost];
       await tip(t, api);

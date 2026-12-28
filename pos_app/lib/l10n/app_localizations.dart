@@ -1668,6 +1668,18 @@ abstract class AppLocalizations {
   /// **'Transaction reference (required)'**
   String get payTxnRefRequired;
 
+  /// where: Tender reference dialog (mobile money) > field label
+  ///
+  /// In en, this message translates to:
+  /// **'Transaction reference'**
+  String get payTxnRef;
+
+  /// where: Tender reference dialog and tips > button: the customer has no mobile money reference; saves NA
+  ///
+  /// In en, this message translates to:
+  /// **'Not available'**
+  String get payRefNotAvailable;
+
   /// where: Tender reference dialog > field label (card)
   ///
   /// In en, this message translates to:

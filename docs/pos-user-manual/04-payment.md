@@ -102,7 +102,7 @@ These appear only for some shops and customers:
 
 When a payment is **Mobile** or **Card**, the till asks for its number before it completes the sale. The number helps the office to find the payment later.
 
-- **Mobile:** the **Mobile money reference** box opens. Type the transaction number from the message on the phone. It is **required**. Check that the message is new and the amount is right.
+- **Mobile:** the **Mobile money reference** box opens. Type the transaction number from the message on the phone. Check that the message is new and the amount is right. If the customer has no number, press **Not available**: the sale goes on and the payment is saved with the reference **NA**. Tills on version 1.18.3 or older insist on the number.
 - **Card:** the **Card approval number** box opens. Type the approval number from the card machine's slip, or press **Skip** if there is none.
 
 If you close the mobile money box, you see *Sale not completed — no payment reference. Press Complete sale when you have it.* Nothing was charged.
