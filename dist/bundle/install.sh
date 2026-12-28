@@ -375,6 +375,13 @@ of the login role on your own PostgreSQL server."
     env_set ERP_BOOTSTRAP_ADMIN_PASSWORD "$(gen_secret 20)"
     ok "Generated the first administrator password (shown at the end, and stored in .env)"
   fi
+
+  # Locks the email and SMS account passwords kept in the database. Never replaced once set:
+  # a new key cannot open what the old one locked.
+  if [ -z "$(env_get ERP_SECRETS_KEY)" ]; then
+    env_set ERP_SECRETS_KEY "$(gen_secret 48)"
+    ok "Generated the key that protects saved account passwords (stored in .env)"
+  fi
 }
 
 ensure_jwt_keys() {
@@ -623,6 +630,8 @@ print_summary() {
   printf '      password          %s%s%s\n\n' "$C_BLD" "$pass" "$C_OFF"
   printf '  %sChange that password after your first sign-in.%s\n' "$C_YEL" "$C_OFF"
   printf '  It is also saved in .env, which you should keep private.\n\n'
+  printf '  Copy ERP_SECRETS_KEY from .env to a safe place away from this machine and away from\n'
+  printf '  the backups. It protects saved email and SMS account passwords.\n\n'
   printf '  Everyday commands, from %s\n' "$INSTALL_DIR"
   printf '      ./orbixerp.sh status       is it running?\n'
   printf '      ./orbixerp.sh backup       back up the database now\n'

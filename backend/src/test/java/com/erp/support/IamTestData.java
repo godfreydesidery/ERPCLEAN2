@@ -215,6 +215,13 @@ public class IamTestData {
         em.createNativeQuery("DELETE FROM roles WHERE organisation_id IS NOT NULL").executeUpdate();
         // ADR-0069 (V115): subscriptions and their payments reference an organisation too.
         // ADR-0075 (V120): invoices, upgrade requests and the price list.
+        // V148: sending accounts and channel choices reference an organisation too.
+        em.createNativeQuery("DELETE FROM notification_channel_settings").executeUpdate();
+        em.createNativeQuery("DELETE FROM notification_platform_limits").executeUpdate();
+        em.createNativeQuery("DELETE FROM notification_daily_usage").executeUpdate();
+        em.createNativeQuery("UPDATE notification_deliveries SET account_id = NULL WHERE account_id IS NOT NULL")
+                .executeUpdate();
+        em.createNativeQuery("DELETE FROM notification_accounts").executeUpdate();
         em.createNativeQuery("TRUNCATE subscription_payments, subscription_invoice_lines, subscription_invoices, "
                 + "subscription_upgrade_requests, subscription_prices, organisation_subscriptions "
                 + "RESTART IDENTITY").executeUpdate();

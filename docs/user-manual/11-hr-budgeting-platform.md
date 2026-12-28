@@ -660,7 +660,7 @@ Changes take effect on all subsequent document renders. Previously generated doc
 ### Notifications
 
 **What is the Notifications module, and how does it work?**
-The Notifications module is the system's alerting spine. It listens for events that other modules emit — a payment received, an approval submitted, a payroll posted — and delivers an in-app message (and optionally an email) to the users who need to know. It also runs a scheduled background scanner for time-based conditions that have no single event trigger (such as an invoice becoming overdue overnight, or stock falling below its reorder level). Without notifications, users must actively poll every module to find out what has happened; notifications inverts this by pushing relevant information to the right person at the right time. Each notification type has an audience defined by permission (for example, an approval-submitted notification goes to all users who hold the approver role), and each user can customise their preferences — muting types they do not need, or disabling email delivery for types they prefer to see only in-app (ADR-0024).
+The Notifications module is the system's alerting spine. It listens for events that other modules emit — a payment received, an approval submitted, a payroll posted — and delivers an in-app message (and optionally an email or SMS) to the users who need to know. It also runs a scheduled background scanner for time-based conditions that have no single event trigger (such as an invoice becoming overdue overnight, or stock falling below its reorder level). Without notifications, users must actively poll every module to find out what has happened; notifications inverts this by pushing relevant information to the right person at the right time. Each notification type has an audience defined by permission (for example, an approval-submitted notification goes to all users who hold the approver role), and each user can customise their preferences — muting types they do not need, or disabling email delivery for types they prefer to see only in-app (ADR-0024).
 
 #### Notification Inbox
 
@@ -685,7 +685,7 @@ Each notification type listed here can be tuned per user:
 - **Muted** — suppress all delivery for this type for you.
 - **Channels enabled** — choose which channels (IN\_APP, EMAIL) should deliver this type to you.
 
-Click a preference row, adjust the settings, and save.
+Click a preference row, adjust the settings, and save. An alert your company has marked as required cannot be muted or changed.
 
 #### Notification Type Catalogue (Admin)
 
@@ -694,6 +694,61 @@ Navigate to **Notifications > Type Catalogue** (`/admin/notification-types`). Re
 The catalogue lists all notification types registered in the system for the active company. Each type shows display name, audience permission, severity, default channels, and the company-level enabled/disabled toggle.
 
 To disable a notification type company-wide (all users in the company stop receiving it), click the row, toggle **Company enabled** to off, and save. Any delivery attempts while the type is disabled will be recorded in the delivery log with suppression reason **COMPANY\_TYPE\_OFF**.
+
+Click **Settings** on a row to choose:
+
+- **Required** - people cannot mute it.
+- **Also send it by email** and **Also send it by SMS** - available for approval alerts. Low stock, overdue invoices and the other alerts show in the app only for now.
+- **Who gets the email** - everyone who gets it in the app, or only the roles and people you choose. Only people who may see the alert are listed. A person with no email address saved on their user record gets no email.
+- **Who gets the SMS** - only the roles and people you choose, because every SMS is paid for. A person with no mobile number saved gets no SMS.
+
+#### Sending Accounts (Admin)
+
+Navigate to **Notifications > Sending Accounts** (`/admin/notification-accounts`). Requires `NOTIFICATION.PROVIDER.MANAGE`.
+
+First choose how email and SMS are sent for all your companies:
+
+- **Off** - nothing is sent that way. Alerts still show in the app. SMS is off until you change it.
+- **Use the OrbixERP account** - the usual choice for email. Emails show your business name. Not available for SMS yet.
+- **Use our own account** - messages go through your own mail server or your own SMS provider.
+
+To use your own email account:
+
+1. Click **Add account**, choose your mail provider (Gmail, Microsoft 365 or another) and enter the user name, password and sender address. For Gmail, use an app password. For another provider, also enter its mail server and port.
+2. Click **Send test**, enter your own address, and check that the email arrives.
+3. Click **Turn on**, then choose **Use our own account**.
+
+To use your own SMS account (Beem is the provider available now):
+
+1. In your Beem account, have your sender name approved and copy the API key and secret key.
+2. Click **Add account**, choose **SMS** and the provider, and enter the sender name and the two keys.
+3. Click **Send test** and enter your own mobile number, such as 0712345678. The test costs one SMS.
+4. Click **Turn on**, then choose **Use our own account** under SMS.
+5. In **Notifications > Type Catalogue**, open an alert's **Settings**, tick **Also send it by SMS** and choose who gets it.
+
+An SMS is kept to 160 characters. Your provider takes the cost from your account with them; when that credit runs out, SMS stop and the account shows the reason.
+
+**Daily limit:** your business can send 200 SMS a day, so a fault cannot use up your credit. The SMS box shows how many were sent today. Click **Change limit** to set another number. At the limit no more SMS go out until midnight, and those held back are not sent later; the alerts still show in the app.
+
+If you change an account's details, test it again before turning it on. You may add more than one account: they are tried in order, and the next one is used only when a provider clearly refuses a message. If your own accounts stop working, sending stops; messages never move to the OrbixERP account by themselves.
+
+Passwords and keys are stored locked and are never shown again. **Archive** erases them.
+
+If your business has several companies, only someone who holds this permission in all of them can change the shared accounts and the choice above. Others can add an account for their own company only.
+
+The service provider sets up the OrbixERP account under **Platform > Platform sending accounts**.
+
+#### Email and SMS Usage (Service Provider)
+
+Navigate to **Platform > Email and SMS usage** (`/admin/platform/notification-sending`). Only the platform administrator can open it.
+
+- **Usage** - emails sent, refused by the mail server and not sent, per tenant and day. Choose a day at the top.
+- **Daily limit** - how many emails a tenant may send through the OrbixERP account in one day. The default is 200. Click **Limit** on a row to give one tenant a different limit; leave it empty to go back to the default. A tenant's own account has no limit here.
+- **Stop** on a row - the tenant can no longer use the OrbixERP account. Its own account keeps working.
+- **Stop all email** - for emergencies. Nothing is emailed for any tenant, including through their own accounts, and no subscription notices are sent.
+- **SMS** - choose it under **Show**. Tenants send SMS through their own accounts, and set their own daily limit, so there is only the usage and **Stop all SMS**.
+
+You must give a reason to stop sending. Emails held back by a stop or a limit are not sent later, but the alerts still show in the app.
 
 #### Notification Delivery Log (Admin)
 
@@ -706,8 +761,14 @@ The delivery log shows every notification delivery attempt with its outcome and,
 | MUTED | The recipient muted this type |
 | CHANNEL\_DISABLED | The channel (EMAIL/SMS) is not active |
 | NO\_EMAIL | The recipient has no email address configured |
+| NO\_PHONE | The recipient has no mobile number that can get an SMS |
 | COMPANY\_TYPE\_OFF | The type is disabled for this company |
 | NO\_AUDIENCE | No eligible recipients found |
+| CHANNEL\_OFF | Email or SMS is turned off in Sending Accounts |
+| PLATFORM\_STOPPED | The service provider has stopped sending for now |
+| DAILY\_LIMIT | The daily limit was reached: the OrbixERP account's, or your own for SMS |
+| NO\_ACCOUNT | No tested sending account is turned on |
+| AWAITING\_SUMMARY | This alert is not sent by email or SMS yet |
 
 ---
 

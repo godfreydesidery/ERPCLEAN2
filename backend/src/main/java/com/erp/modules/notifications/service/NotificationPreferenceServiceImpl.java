@@ -3,8 +3,10 @@ package com.erp.modules.notifications.service;
 import com.erp.modules.notifications.domain.dto.NotificationPreferenceDto;
 import com.erp.modules.notifications.domain.dto.SetPreferenceRequest;
 import com.erp.modules.notifications.domain.entity.NotificationPreference;
+import com.erp.modules.notifications.domain.entity.NotificationType;
 import com.erp.modules.notifications.repository.NotificationPreferenceRepository;
 import com.erp.modules.notifications.repository.NotificationTypeRepository;
+import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import java.time.Instant;
 import java.util.List;
@@ -40,9 +42,13 @@ public class NotificationPreferenceServiceImpl implements NotificationPreference
     public NotificationPreferenceDto setPreference(Long userId, Long companyId,
                                                     String typeKey, SetPreferenceRequest req) {
         // Defect 1: guard against unknown typeKey — reject before creating an orphan row.
-        if (types.findByCompanyIdAndTypeKey(companyId, typeKey).isEmpty()) {
-            // companyId and typeKey intentionally not surfaced (error-hygiene rule)
-            throw new NotFoundException("The specified notification type was not found.");
+        // companyId and typeKey intentionally not surfaced (error-hygiene rule)
+        NotificationType type = types.findByCompanyIdAndTypeKey(companyId, typeKey)
+                .orElseThrow(() -> new NotFoundException(
+                        "The specified notification type was not found."));
+        if (type.isRequired()) {
+            throw new ConflictException(
+                    "Your company requires this alert, so it cannot be muted or changed.");
         }
         // Defect 2: both fields are boolean primitives; an empty body {} deserialises to
         // muted=false/channelsEnabled=null — treat a null channelsEnabled as an ambiguous body.

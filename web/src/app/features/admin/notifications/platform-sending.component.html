@@ -1,0 +1,185 @@
+<section class="admin-page">
+  <header class="page-head">
+    <h1>Email and SMS usage</h1>
+    <p class="subtitle">What each tenant sends, how much it may send in a day, and stopping it. Alerts always show in the app.</p>
+  </header>
+
+  <div class="mb-3">
+    <label class="form-label" for="sending-channel">Show</label>
+    <select id="sending-channel" class="form-select w-auto" [disabled]="busy()" (change)="chooseChannel($any($event.target).value)">
+      <option value="EMAIL">Email</option>
+      <option value="SMS">SMS</option>
+    </select>
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="erp-empty" aria-live="polite">
+        <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading usage…
+      </p>
+    }
+    @case ('error') {
+      <p class="erp-empty" role="alert">
+        Could not load the usage. Please try again.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (data(); as d) {
+        @if (d.stopped) {
+          <div class="alert alert-danger d-flex justify-content-between align-items-center flex-wrap gap-2" role="alert">
+            <span><strong>All {{ sms() ? 'SMS' : 'email' }} is stopped.</strong> {{ d.stopReason }}</span>
+            <button type="button" class="btn btn-sm btn-danger" [disabled]="busy()" (click)="resume(null)">Start sending again</button>
+          </div>
+        }
+
+        <div class="erp-card mb-3">
+          <div class="erp-card__body d-flex justify-content-between align-items-center flex-wrap gap-3">
+            <div>
+              @if (sms()) {
+              Tenants send SMS through their own accounts and set their own daily limit.
+              } @else {
+              <strong>{{ d.defaultDailyLimit }} emails a day</strong> for each tenant, unless it has its own limit.
+              <br /><span class="small text-muted">Counts only what goes through the OrbixERP account. The day starts at midnight.</span>
+              }
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+              @if (!sms()) {
+                <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="open('limit', null)">Change default limit</button>
+              }
+              @if (!d.stopped) {
+                <button type="button" class="btn btn-outline-danger" [disabled]="busy()" (click)="open('stop', null)">Stop all {{ sms() ? 'SMS' : 'email' }}</button>
+              }
+            </div>
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-3 mb-3">
+          <div>
+            <label class="form-label" for="sending-day">Day</label>
+            <input id="sending-day" type="date" class="form-control" [max]="d.today" [value]="d.day"
+                   (change)="chooseDay($any($event.target).value)" />
+          </div>
+          <div>
+            <label class="form-label" for="sending-search">Find a tenant</label>
+            <input id="sending-search" type="search" class="form-control" placeholder="Tenant name" [value]="search()"
+                   (input)="search.set($any($event.target).value)" />
+          </div>
+        </div>
+
+        @if (tenants().length === 0) {
+          <div class="erp-empty">No tenant found.</div>
+        } @else {
+          <div class="erp-table-wrap">
+            <table class="erp-table">
+              <caption class="visually-hidden">Messages per tenant on {{ d.day | date: 'd MMM y' }}</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Tenant</th>
+                  @if (sms()) {
+                  <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
+                  <th scope="col">Daily limit</th>
+                  <th scope="col">Refused</th>
+                  <th scope="col">Not sent</th>
+                  } @else {
+                  <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
+                  <th scope="col">Daily limit</th>
+                  <th scope="col">Refused</th>
+                  <th scope="col">Not sent</th>
+                  <th scope="col">Last 30 days</th>
+                  <th scope="col">Own account</th>
+                  <th scope="col"><span class="visually-hidden">Actions</span></th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (t of tenants(); track t.organisationUid) {
+                  <tr>
+                    <td>
+                      <strong>{{ t.name }}</strong>
+                      @if (t.stopped && !sms()) {
+                        <br /><span class="status-tag status-tag--danger">Stopped</span>
+                        <span class="small text-muted ms-1">{{ t.stopReason }}</span>
+                      }
+                    </td>
+                    @if (sms()) {
+                    <td>{{ t.own.used }}</td>
+                    <td>{{ t.ownAccountLimit }}</td>
+                    <td>{{ t.own.refused }}</td>
+                    <td>{{ t.own.heldBack }}</td>
+                    } @else {
+                    <td>
+                      {{ t.platform.used }}
+                      @if (nearLimit(t)) {
+                        <br /><span class="status-tag status-tag--warn">{{ t.platform.used >= t.dailyLimit ? 'Limit reached' : 'Near the limit' }}</span>
+                      }
+                    </td>
+                    <td>{{ t.dailyLimit }}@if (t.ownDailyLimit === null) { <span class="small text-muted"> (default)</span> }</td>
+                    <td>{{ t.platform.refused }}</td>
+                    <td>{{ t.platform.heldBack }}</td>
+                    <td>{{ t.last30Days }}</td>
+                    <td>{{ t.own.used }}</td>
+                    <td>
+                      <div class="d-flex flex-wrap gap-1">
+                        <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                                [attr.aria-label]="'Change the limit of ' + t.name" (click)="open('limit', t)">Limit</button>
+                        @if (t.stopped) {
+                          <button type="button" class="btn btn-sm btn-outline-primary" [disabled]="busy()"
+                                  [attr.aria-label]="'Let ' + t.name + ' send again'" (click)="resume(t)">Start again</button>
+                        } @else {
+                          <button type="button" class="btn btn-sm btn-outline-danger" [disabled]="busy()"
+                                  [attr.aria-label]="'Stop ' + t.name" (click)="open('stop', t)">Stop</button>
+                        }
+                      </div>
+                    </td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+          @if (!sms()) {
+          <p class="small text-muted mt-2">
+            Sent, refused, not sent and last 30 days are for the OrbixERP account. Not sent means the daily limit was reached or
+            sending was stopped. Own account is what the tenant sent through its own account that day.
+          </p>
+          }
+        }
+      }
+    }
+  }
+
+  @if (dialog(); as g) {
+    <app-modal [title]="(g.kind === 'stop' ? 'Stop ' : 'Daily limit for ') + (g.tenant?.name ?? (g.kind === 'stop' ? (sms() ? 'all SMS' : 'all email') : 'every tenant'))"
+               size="sm" [busy]="busy()" (closed)="dialog.set(null)">
+      <form (submit)="$event.preventDefault(); save()" novalidate>
+        @if (g.kind === 'stop') {
+          <p>
+            {{ g.tenant
+              ? 'It can no longer send through the OrbixERP account. Its own account keeps working.'
+              : sms() ? 'No SMS is sent for any tenant, not even through their own accounts.'
+              : 'No email is sent for any tenant, not even through their own accounts, and no subscription notices.' }}
+            Messages already waiting are not sent.
+          </p>
+          <label class="form-label" for="sending-reason">Why?</label>
+          <input id="sending-reason" class="form-control mb-3" maxlength="200" placeholder="Too many messages are failing" [value]="g.text"
+                 (input)="setText($any($event.target).value)" />
+        } @else {
+          <label class="form-label" for="sending-limit">Emails a day</label>
+          <input id="sending-limit" class="form-control mb-1" type="number" min="1" max="999999" [placeholder]="data()!.defaultDailyLimit" [value]="g.text"
+                 (input)="setText($any($event.target).value)" [attr.aria-describedby]="g.tenant ? 'sending-limit-hint' : null" />
+          @if (g.tenant) {
+            <p id="sending-limit-hint" class="small text-muted">Leave empty to use the default ({{ data()!.defaultDailyLimit }}).</p>
+          }
+        }
+        @if (dialogError(); as msg) { <p class="text-danger" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="dialog.set(null)">Cancel</button>
+          <button type="submit" class="btn" [class.btn-danger]="g.kind === 'stop'" [class.btn-primary]="g.kind === 'limit'" [disabled]="busy()">
+            {{ busy() ? 'Saving…' : g.kind === 'stop' ? 'Stop sending' : 'Save' }}
+          </button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

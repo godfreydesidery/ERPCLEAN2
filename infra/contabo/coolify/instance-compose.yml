@@ -9,7 +9,7 @@
 #     /data/coolify/services/<uuid>/.env and passes all of them to the containers):
 #     ORBIX_VERSION (set by deploys - do not edit by hand), ERP_DB_URL, ERP_DB_USER,
 #     ERP_DB_PASSWORD, JAVA_OPTS, SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE, ERP_SWAGGER_ENABLED,
-#     ERP_BOOTSTRAP_*.
+#     ERP_BOOTSTRAP_*, ERP_SECRETS_KEY (locks saved email/SMS account passwords; never change it).
 #   - The database is PostgreSQL on the host, reached as host.docker.internal (10.0.0.1).
 #   - Ports are published on 127.0.0.1 only; the host nginx is the only way in from outside.
 #

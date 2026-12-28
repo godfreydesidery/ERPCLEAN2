@@ -143,6 +143,7 @@ INSERT INTO permissions (code, module, description) VALUES
     ('MANUFACTURING.VIEW', 'manufacturing', 'View and list work orders, cost report, WIP recon'),
     ('NOTIFICATION.ADMIN', 'notifications', 'View notification type catalogue, delivery log; enable/disable types per company'),
     ('NOTIFICATION.PREFERENCE.MANAGE', 'notifications', 'Read and set own per-type notification preferences'),
+    ('NOTIFICATION.PROVIDER.MANAGE', 'notifications', 'Set up the email, SMS and WhatsApp accounts, and choose which account each channel uses'),
     ('NOTIFICATION.VIEW', 'notifications', 'Read own in-app inbox, unread count, mark-read'),
     ('OTHERPARTY.MANAGE', 'parties', 'Create, update and archive other/misc parties'),
     ('OTHERPARTY.VIEW', 'parties', 'View and select other/misc parties'),

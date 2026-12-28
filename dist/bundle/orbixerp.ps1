@@ -639,6 +639,19 @@ function Invoke-Update {
     # First-run setup must not re-trigger on an existing database.
     Set-EnvValue 'ERP_BOOTSTRAP_ENABLED' 'false'
 
+    # Installations older than the key get one here. An existing key is never replaced: a new one
+    # cannot open the account passwords the old one locked. Not fatal: only saving those needs it.
+    if ([string]::IsNullOrWhiteSpace((Get-EnvValue 'ERP_SECRETS_KEY'))) {
+        $raw = & docker run --rm --entrypoint openssl "$(Get-EnvValue 'ERP_IMAGE' 'orbixerp-api'):$newVersion" rand -base64 64
+        $key = ($raw -join '') -replace '[^A-Za-z0-9]', ''
+        if ($LASTEXITCODE -eq 0 -and $key.Length -ge 48) {
+            Set-EnvValue 'ERP_SECRETS_KEY' $key.Substring(0, 48)
+            Write-Ok 'Generated ERP_SECRETS_KEY in .env. Keep a copy away from this machine and the backups.'
+        } else {
+            Write-Warn 'Could not generate ERP_SECRETS_KEY. Email and SMS account passwords cannot be saved until it is set in .env.'
+        }
+    }
+
     Write-Step "Starting version $newVersion"
     [void](Invoke-Compose @('up', '-d'))
     Wait-Healthy

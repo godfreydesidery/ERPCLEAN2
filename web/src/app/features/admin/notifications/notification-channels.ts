@@ -5,6 +5,7 @@ export const CHANNELS: ReadonlyArray<{ code: string; label: string }> = [
   { code: 'IN_APP', label: 'In the app' },
   { code: 'EMAIL', label: 'Email' },
   { code: 'SMS', label: 'SMS' },
+  { code: 'WHATSAPP', label: 'WhatsApp' },
   { code: 'PUSH', label: 'Phone notification' },
 ];
 

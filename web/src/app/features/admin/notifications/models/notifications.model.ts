@@ -64,7 +64,32 @@ export interface NotificationTypeDto {
   bodyTemplate: string;
   linkRouteTemplate: string;
   companyEnabled: boolean;
+  /** Users cannot mute it. */
+  required: boolean;
+  /** Whether this alert can be sent by email or SMS yet. */
+  emailAvailable: boolean;
+  /** Both empty: everyone who holds the alert's permission gets the email. */
+  emailRoleUids: string[];
+  emailUserUids: string[];
+  /** SMS goes only to these. */
+  smsRoleUids: string[];
+  smsUserUids: string[];
   status: NotificationTypeStatus;
+}
+
+export interface SaveAlertSettingsRequest {
+  email: boolean;
+  required: boolean;
+  emailRoleUids: string[];
+  emailUserUids: string[];
+  sms: boolean;
+  smsRoleUids: string[];
+  smsUserUids: string[];
+}
+
+export interface AlertRecipientOptionsDto {
+  roles: { uid: string; name: string }[];
+  users: { uid: string; name: string; hasEmail: boolean; hasPhone: boolean }[];
 }
 
 export interface SetCompanyTypeStateRequest {
@@ -92,4 +117,100 @@ export interface NotificationDeliveryDto {
   triggerKey: string;
   attemptedAt: string;
   completedAt: string | null;
+}
+
+// ── Sending accounts ──────────────────────────────────────────────────────────
+
+export type ChannelMode = 'OFF' | 'PLATFORM' | 'OWN';
+export type NotificationAccountStatus = 'DRAFT' | 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
+
+export interface NotificationAccountDto {
+  uid: string;
+  channel: string;
+  provider: string;
+  name: string;
+  priority: number;
+  status: NotificationAccountStatus;
+  companyOnly: boolean;
+  editable: boolean;
+  settings: Record<string, string>;
+  /** Only the last characters of each saved secret; the server never sends the secret. */
+  savedSecrets: Record<string, string>;
+  secretsUnreadable: boolean;
+  lastTestedAt: string | null;
+  lastSentAt: string | null;
+  lastFailedAt: string | null;
+  lastError: string | null;
+}
+
+export interface ProviderField {
+  key: string;
+  label: string;
+  secret: boolean;
+  required: boolean;
+}
+
+export interface NotificationProvider {
+  channel: string;
+  code: string;
+  name: string;
+  fields: ProviderField[];
+}
+
+export interface NotificationAccountsDto {
+  canManageTenant: boolean;
+  secretsReady: boolean;
+  channels: { channel: string; mode: ChannelMode; platformReady: boolean; platformOffered: boolean;
+    /** Messages a day through the tenant's own accounts; null: no limit. */
+    ownDailyLimit: number | null; ownSentToday: number }[];
+  providers: NotificationProvider[];
+  accounts: NotificationAccountDto[];
+}
+
+export interface SaveNotificationAccountRequest {
+  channel: string;
+  provider: string;
+  name: string;
+  priority: number;
+  companyOnly: boolean;
+  settings: Record<string, string>;
+  secrets: Record<string, string>;
+}
+
+export interface TestAccountResultDto {
+  accepted: boolean;
+  error: string | null;
+  account: NotificationAccountDto;
+}
+
+/** Messages on one day: sent (or possibly sent), refused by the mail server, not sent. */
+export interface SendingCount {
+  used: number;
+  refused: number;
+  heldBack: number;
+}
+
+export interface TenantSendingDto {
+  organisationUid: string;
+  name: string;
+  stopped: boolean;
+  stopReason: string | null;
+  /** Null: the default applies. */
+  ownDailyLimit: number | null;
+  dailyLimit: number;
+  platform: SendingCount;
+  own: SendingCount;
+  /** Set by the tenant for its own accounts; null: no limit. */
+  ownAccountLimit: number | null;
+  last30Days: number;
+}
+
+/** One channel as the platform operator sees it. */
+export interface PlatformSendingDto {
+  day: string;
+  today: string;
+  stopped: boolean;
+  stopReason: string | null;
+  defaultDailyLimit: number;
+  tenants: TenantSendingDto[];
 }

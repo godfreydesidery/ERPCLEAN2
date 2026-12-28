@@ -28,6 +28,10 @@ public interface CompanyRepository extends JpaRepository<Company, Long> {
     @Query("SELECT c FROM Company c WHERE c.id = :id")
     Optional<Company> findScopedById(@Param("id") Long id);
 
+    /** A company with its organisation loaded, for work outside a request (alert emails). */
+    @Query("SELECT c FROM Company c JOIN FETCH c.organisation WHERE c.id = :companyId")
+    Optional<Company> findWithOrganisationByCompanyId(@Param("companyId") Long companyId);
+
     /**
      * The organisation owning a company, without hydrating the company (ADR-0062 P3-11).
      *
