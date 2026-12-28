@@ -16,7 +16,7 @@ const account = (over: Partial<NotificationAccountDto> = {}): NotificationAccoun
 
 const screen = (over: Partial<NotificationAccountsDto> = {}): NotificationAccountsDto => ({
   canManageTenant: true, secretsReady: true,
-  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true, platformOffered: true }],
+  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true, platformOffered: true, ownDailyLimit: null, ownSentToday: 0 }],
   providers: [{ channel: 'EMAIL', code: 'smtp', name: 'Email (SMTP)', fields: [
     { key: 'host', label: 'Mail server', secret: false, required: true },
     { key: 'port', label: 'Port', secret: false, required: true },
@@ -62,7 +62,7 @@ describe('NotificationAccountsComponent', () => {
   it('adds an SMS account: provider, keys, no platform choice, and a phone number for the test', async () => {
     const sms = account({ uid: 'S1', channel: 'SMS', provider: 'beem', name: 'Our SMS', settings: { senderId: 'MYSHOP' }, savedSecrets: {} });
     setup(screen({
-      channels: [{ channel: 'SMS', mode: 'OFF', platformReady: false, platformOffered: false }],
+      channels: [{ channel: 'SMS', mode: 'OFF', platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 0 }],
       providers: [...screen().providers, { channel: 'SMS', code: 'beem', name: 'Beem', fields: [
         { key: 'senderId', label: 'Sender name', secret: false, required: true },
         { key: 'apiKey', label: 'API key', secret: true, required: true },
@@ -91,6 +91,27 @@ describe('NotificationAccountsComponent', () => {
     comp.openTest(sms);
     fixture.detectChanges();
     expect(el().querySelector<HTMLInputElement>('#test-to')!.type).toBe('tel');
+  });
+
+  it('shows and changes the daily limit of the own SMS account', async () => {
+    const sms = { channel: 'SMS', mode: 'OWN' as const, platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 200 };
+    setup(screen({ channels: [sms] }));
+    expect(el().textContent).toContain('200 of 200 sent today');
+    expect(el().textContent).toContain('Limit reached');
+    comp.openLimit('SMS', 200);
+    fixture.detectChanges();
+    await assertA11y(fixture);
+    comp.setLimitText('0');
+    comp.saveLimit();
+    expect(comp.limitError()).toContain('whole number');
+    comp.setLimitText('500');
+    comp.saveLimit();
+    const put = http.expectOne(`${url}/channels/SMS/limit`);
+    expect(put.request.body).toEqual({ dailyLimit: 500 });
+    put.flush(screen({ channels: [{ ...sms, ownDailyLimit: 500 }] }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('200 of 500 sent today');
+    expect(el().textContent).not.toContain('Limit reached');
   });
 
   it('a refused choice goes back to the saved one', async () => {

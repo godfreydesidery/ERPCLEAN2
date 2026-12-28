@@ -57,6 +57,17 @@
               @if (c.mode === 'OWN' && c.platformOffered) {
                 <p class="small text-muted mb-0 mt-2">If your own account stops working, nothing is sent through the OrbixERP account instead.</p>
               }
+              @if (c.mode === 'OWN' && c.ownDailyLimit !== null) {
+                <p class="mb-0 mt-2 d-flex align-items-center flex-wrap gap-2">
+                  <span>{{ c.ownSentToday }} of {{ c.ownDailyLimit }} sent today</span>
+                  @if (c.ownSentToday >= c.ownDailyLimit) { <span class="status-tag status-tag--warn">Limit reached</span> }
+                  @if (d.canManageTenant) {
+                    <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
+                            [attr.aria-label]="'Change the daily limit for ' + channelText(c.channel)"
+                            (click)="openLimit(c.channel, c.ownDailyLimit)">Change limit</button>
+                  }
+                </p>
+              }
               @if (!d.canManageTenant) {
                 <p class="small text-muted mb-0 mt-2">Only someone who manages sending accounts in all your companies can change this.</p>
               }
@@ -224,6 +235,24 @@
         @if (formError(); as msg) { <p class="text-danger" role="alert">{{ msg }}</p> }
         <div class="app-modal__actions">
           <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="form.set(null)">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+
+  @if (limiting(); as l) {
+    <app-modal [title]="'Daily limit for ' + channelText(l.channel)" size="sm" [busy]="busy()" (closed)="limiting.set(null)">
+      <form (submit)="$event.preventDefault(); saveLimit()" novalidate>
+        <label class="form-label" for="own-limit">Messages a day, for all your companies together</label>
+        <input id="own-limit" class="form-control mb-1" type="number" min="1" max="999999" placeholder="200" [value]="l.text"
+               (input)="setLimitText($any($event.target).value)" aria-describedby="own-limit-hint" />
+        <p id="own-limit-hint" class="small text-muted">
+          Leave empty to use the default (200). At the limit nothing more is sent until midnight; alerts still show in the app.
+        </p>
+        @if (limitError(); as msg) { <p class="text-danger" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="limiting.set(null)">Cancel</button>
           <button type="submit" class="btn btn-primary" [disabled]="busy()">{{ busy() ? 'Saving…' : 'Save' }}</button>
         </div>
       </form>

@@ -160,7 +160,9 @@ export interface NotificationProvider {
 export interface NotificationAccountsDto {
   canManageTenant: boolean;
   secretsReady: boolean;
-  channels: { channel: string; mode: ChannelMode; platformReady: boolean; platformOffered: boolean }[];
+  channels: { channel: string; mode: ChannelMode; platformReady: boolean; platformOffered: boolean;
+    /** Messages a day through the tenant's own accounts; null: no limit. */
+    ownDailyLimit: number | null; ownSentToday: number }[];
   providers: NotificationProvider[];
   accounts: NotificationAccountDto[];
 }
@@ -198,6 +200,8 @@ export interface TenantSendingDto {
   dailyLimit: number;
   platform: SendingCount;
   own: SendingCount;
+  /** Set by the tenant for its own accounts; null: no limit. */
+  ownAccountLimit: number | null;
   last30Days: number;
 }
 

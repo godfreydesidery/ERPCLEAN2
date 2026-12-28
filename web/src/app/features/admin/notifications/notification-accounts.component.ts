@@ -146,6 +146,44 @@ export class NotificationAccountsComponent implements OnInit {
     });
   }
 
+  // ── Daily limit of the tenant's own accounts ───────────────────────────────
+
+  readonly limiting = signal<{ channel: string; text: string } | null>(null);
+  readonly limitError = signal<string | null>(null);
+
+  openLimit(channel: string, now: number | null): void {
+    this.limitError.set(null);
+    this.limiting.set({ channel, text: `${now ?? ''}` });
+  }
+
+  setLimitText(text: string): void {
+    this.limiting.update((l) => l && { ...l, text });
+  }
+
+  saveLimit(): void {
+    const l = this.limiting();
+    if (!l || this.busy()) return;
+    const text = l.text.trim();
+    if (text !== '' && !/^[1-9]\d{0,5}$/.test(text)) {
+      this.limitError.set('Enter a whole number from 1 to 999999.');
+      return;
+    }
+    this.busy.set(true);
+    this.limitError.set(null);
+    this.service.limitOwn(l.channel, text === '' ? null : +text).subscribe({
+      next: (data) => {
+        this.busy.set(false);
+        this.limiting.set(null);
+        this.data.set(data);
+        this.alerts.success('Limit saved', channelText(l.channel));
+      },
+      error: (err: unknown) => {
+        this.busy.set(false);
+        this.limitError.set(this.messageFrom(err));
+      },
+    });
+  }
+
   /** New channel objects redraw the radio buttons, so the saved choice shows again. */
   private refreshChoices(): void {
     this.data.update((d) => d && { ...d, channels: d.channels.map((c) => ({ ...c })) });

@@ -37,7 +37,7 @@
           <div class="erp-card__body d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
               @if (sms()) {
-              Tenants send SMS through their own SMS accounts, so there is no daily limit here.
+              Tenants send SMS through their own accounts and set their own daily limit.
               } @else {
               <strong>{{ d.defaultDailyLimit }} emails a day</strong> for each tenant, unless it has its own limit.
               <br /><span class="small text-muted">Counts only what goes through the OrbixERP account. The day starts at midnight.</span>
@@ -78,7 +78,9 @@
                   <th scope="col">Tenant</th>
                   @if (sms()) {
                   <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
+                  <th scope="col">Daily limit</th>
                   <th scope="col">Refused</th>
+                  <th scope="col">Not sent</th>
                   } @else {
                   <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
                   <th scope="col">Daily limit</th>
@@ -102,7 +104,9 @@
                     </td>
                     @if (sms()) {
                     <td>{{ t.own.used }}</td>
+                    <td>{{ t.ownAccountLimit }}</td>
                     <td>{{ t.own.refused }}</td>
+                    <td>{{ t.own.heldBack }}</td>
                     } @else {
                     <td>
                       {{ t.platform.used }}

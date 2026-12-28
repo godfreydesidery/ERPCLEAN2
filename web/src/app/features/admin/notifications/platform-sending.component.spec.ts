@@ -9,7 +9,7 @@ import { PlatformSendingComponent } from './platform-sending.component';
 const none = { used: 0, refused: 0, heldBack: 0 };
 const tenant = (over: Partial<TenantSendingDto> = {}): TenantSendingDto => ({
   organisationUid: 'T1', name: 'Duka One', stopped: false, stopReason: null, ownDailyLimit: null, dailyLimit: 200,
-  platform: { used: 170, refused: 2, heldBack: 3 }, own: none, last30Days: 900, ...over,
+  platform: { used: 170, refused: 2, heldBack: 3 }, own: none, ownAccountLimit: null, last30Days: 900, ...over,
 });
 const screen = (over: Partial<PlatformSendingDto> = {}): PlatformSendingDto => ({
   day: '2026-12-28', today: '2026-12-28', stopped: false, stopReason: null, defaultDailyLimit: 200,
@@ -48,14 +48,15 @@ describe('PlatformSendingComponent', () => {
     await assertA11y(fixture);
   });
 
-  it('SMS shows what went through own accounts, without limits', async () => {
+  it('SMS shows what went through own accounts and the limit each tenant set', async () => {
     show(screen());
     comp.chooseChannel('SMS');
     http.expectOne(url.replace('EMAIL', 'SMS')).flush(screen({
-      tenants: [tenant({ own: { used: 37, refused: 1, heldBack: 0 } })] }));
+      tenants: [tenant({ own: { used: 37, refused: 1, heldBack: 0 }, ownAccountLimit: 450 })] }));
     fixture.detectChanges();
     const text = el().textContent ?? '';
     expect(text).toContain('37');
+    expect(text).toContain('450');
     expect(text).toContain('Stop all SMS');
     expect(text).not.toContain('Change default limit');
     await assertA11y(fixture);

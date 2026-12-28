@@ -42,4 +42,9 @@ export class NotificationAccountsService {
   chooseChannel(channel: string, mode: ChannelMode): Observable<NotificationAccountsDto> {
     return this.http.put<NotificationAccountsDto>(`${this.base(false)}/channels/${channel}`, { mode });
   }
+
+  /** Null goes back to the default. */
+  limitOwn(channel: string, dailyLimit: number | null): Observable<NotificationAccountsDto> {
+    return this.http.put<NotificationAccountsDto>(`${this.base(false)}/channels/${channel}/limit`, { dailyLimit });
+  }
 }

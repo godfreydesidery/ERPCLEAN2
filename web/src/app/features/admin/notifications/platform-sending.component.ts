@@ -33,7 +33,7 @@ export class PlatformSendingComponent implements OnInit {
   readonly data = signal<PlatformSendingDto | null>(null);
   readonly busy = signal(false);
   readonly channel = signal<'EMAIL' | 'SMS'>('EMAIL');
-  /** Tenants cannot use the platform's SMS account yet, so SMS has no limits, only the stop. */
+  /** Tenants cannot use the platform's SMS account yet, and set the limit of their own, so here SMS has only the stop. */
   readonly sms = computed(() => this.channel() === 'SMS');
   readonly day = signal<string | null>(null);
   readonly search = signal('');
