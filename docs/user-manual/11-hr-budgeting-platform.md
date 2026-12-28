@@ -713,7 +713,7 @@ First choose how email is sent for all your companies:
 
 To use your own account:
 
-1. Click **Add account** and enter the mail server, port, user name, password and sender address. Your mail provider gives you these.
+1. Click **Add account**, choose your mail provider (Gmail, Microsoft 365 or another) and enter the user name, password and sender address. For Gmail, use an app password. For another provider, also enter its mail server and port.
 2. Click **Send test**, enter your own address, and check that the email arrives.
 3. Click **Turn on**, then choose **Use our own account**.
 

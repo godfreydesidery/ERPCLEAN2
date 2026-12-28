@@ -48,7 +48,7 @@
           </div>
           <div>
             <label class="form-label" for="sending-search">Find a tenant</label>
-            <input id="sending-search" type="search" class="form-control" [value]="search()"
+            <input id="sending-search" type="search" class="form-control" placeholder="Tenant name" [value]="search()"
                    (input)="search.set($any($event.target).value)" />
           </div>
         </div>
@@ -131,11 +131,11 @@
             Emails already waiting are not sent.
           </p>
           <label class="form-label" for="sending-reason">Why?</label>
-          <input id="sending-reason" class="form-control mb-3" maxlength="200" [value]="g.text"
+          <input id="sending-reason" class="form-control mb-3" maxlength="200" placeholder="Too many emails are bouncing" [value]="g.text"
                  (input)="setText($any($event.target).value)" />
         } @else {
           <label class="form-label" for="sending-limit">Emails a day</label>
-          <input id="sending-limit" class="form-control mb-1" type="number" min="1" max="999999" [value]="g.text"
+          <input id="sending-limit" class="form-control mb-1" type="number" min="1" max="999999" [placeholder]="data()!.defaultDailyLimit" [value]="g.text"
                  (input)="setText($any($event.target).value)" [attr.aria-describedby]="g.tenant ? 'sending-limit-hint' : null" />
           @if (g.tenant) {
             <p id="sending-limit-hint" class="small text-muted">Leave empty to use the default ({{ data()!.defaultDailyLimit }}).</p>

@@ -134,34 +134,72 @@
       <form (submit)="$event.preventDefault(); save()" novalidate autocomplete="off">
         <div class="mb-3">
           <label class="form-label" for="acc-name">Account name</label>
-          <input id="acc-name" class="form-control" maxlength="60" [value]="f.name" (input)="patch({ name: $any($event.target).value })" />
+          <input id="acc-name" class="form-control" maxlength="60" placeholder="Main mail" [value]="f.name" (input)="patch({ name: $any($event.target).value })" />
         </div>
         @if (!f.uid && data()!.providers.length > 1) {
           <div class="mb-3">
             <label class="form-label" for="acc-provider">Provider</label>
-            <select id="acc-provider" class="form-select" (change)="patch({ provider: $any($event.target).value, values: {} })">
+            <select id="acc-provider" class="form-select" (change)="patch({ provider: $any($event.target).value, preset: '', typed: [], values: {} })">
               @for (p of data()!.providers; track p.code) {
                 <option [value]="p.channel + '|' + p.code" [selected]="p.channel + '|' + p.code === f.provider">{{ p.name }}</option>
               }
             </select>
           </div>
         }
+        @if (guide(); as g) {
+          @if (!f.uid) {
+            @if (g.presets.length > 0) {
+              <div class="mb-3">
+                <label class="form-label" for="acc-preset">Who is your provider?</label>
+                <select id="acc-preset" class="form-select" (change)="choosePreset($any($event.target).value)"
+                        [attr.aria-describedby]="presetNote() ? 'preset-note' : null">
+                  <option value="" disabled [selected]="f.preset === ''">Choose one</option>
+                  @for (p of g.presets; track p.code) {
+                    <option [value]="p.code" [selected]="p.code === f.preset">{{ p.label }}</option>
+                  }
+                </select>
+                @if (presetNote(); as note) { <p id="preset-note" class="alert alert-info small mt-2 mb-0">{{ note }}</p> }
+              </div>
+            }
+          }
+        }
         @for (field of fields(); track field.key) {
           <div class="mb-3">
             <label class="form-label" [attr.for]="'acc-' + field.key">{{ field.label }}{{ field.required ? '' : ' (optional)' }}</label>
-            <input class="form-control" [id]="'acc-' + field.key" [type]="field.secret ? 'password' : 'text'"
-                   [attr.autocomplete]="field.secret ? 'new-password' : 'off'" [attr.maxlength]="field.secret ? 2000 : 255"
-                   [value]="valueOf(f, field.key)" (input)="setValue(field.key, $any($event.target).value)"
-                   [attr.aria-describedby]="f.savedSecrets[field.key] ? 'hint-' + field.key : null" />
+            @if (fieldGuide(field.key).options; as options) {
+              <select class="form-select" [id]="'acc-' + field.key" (change)="chooseOption(field.key, $any($event.target).value)">
+                <option value="" disabled [selected]="optionOf(f, field.key) === ''">Choose one</option>
+                @for (o of options; track o.value) {
+                  <option [value]="o.value" [selected]="optionOf(f, field.key) === o.value">{{ o.label }}</option>
+                }
+                <option value="other" [selected]="optionOf(f, field.key) === 'other'">Other</option>
+              </select>
+              @if (optionOf(f, field.key) === 'other') {
+                <input class="form-control mt-2" type="text" maxlength="255" [id]="'acc-' + field.key + '-other'"
+                       [attr.aria-label]="'Other ' + field.label.toLowerCase()" [placeholder]="fieldGuide(field.key).placeholder ?? ''"
+                       [value]="valueOf(f, field.key)" (input)="setValue(field.key, $any($event.target).value)" />
+              }
+            } @else {
+              <input class="form-control" [id]="'acc-' + field.key" [type]="field.secret ? 'password' : 'text'"
+                     [attr.autocomplete]="field.secret ? 'new-password' : 'off'" [attr.maxlength]="field.secret ? 2000 : 255"
+                     [placeholder]="f.savedSecrets[field.key] ? '' : (fieldGuide(field.key).placeholder ?? '')"
+                     [value]="valueOf(f, field.key)" (input)="setValue(field.key, $any($event.target).value)"
+                     [attr.aria-describedby]="f.savedSecrets[field.key] || fieldGuide(field.key).hint ? 'hint-' + field.key : null" />
+            }
             @if (f.savedSecrets[field.key]; as saved) {
               <span class="small text-muted" [id]="'hint-' + field.key">Saved: {{ saved }}. Leave empty to keep it. If you change the server, port or user name, type it again.</span>
+            } @else if (fieldGuide(field.key).hint; as hint) {
+              <span class="small text-muted" [id]="'hint-' + field.key">{{ hint }}</span>
             }
           </div>
         }
         <div class="mb-3">
-          <label class="form-label" for="acc-priority">Order (1 is tried first)</label>
-          <input id="acc-priority" class="form-control" type="number" min="1" max="99" [value]="f.priority"
-                 (input)="patch({ priority: +$any($event.target).value })" />
+          <label class="form-label" for="acc-priority">Order</label>
+          <select id="acc-priority" class="form-select" (change)="patch({ priority: +$any($event.target).value })">
+            @for (o of orders(); track o) {
+              <option [value]="o" [selected]="o === f.priority">{{ o }}{{ o === 1 ? ' (tried first)' : o === 2 ? ' (backup)' : '' }}</option>
+            }
+          </select>
         </div>
         @if (!platform && !f.uid) {
           <div class="form-check mb-3">
@@ -183,7 +221,7 @@
     <app-modal [title]="'Send a test through ' + a.name" size="sm" [busy]="busy()" (closed)="testing.set(null)">
       <form (submit)="$event.preventDefault(); sendTest()" novalidate>
         <label class="form-label" for="test-to">Send it to</label>
-        <input id="test-to" class="form-control mb-3" type="email" maxlength="254" [value]="testTo()"
+        <input id="test-to" class="form-control mb-3" type="email" maxlength="254" placeholder="you@yourcompany.com" [value]="testTo()"
                (input)="testTo.set($any($event.target).value)" />
         @if (testResult(); as r) {
           <p [class.text-success]="r.accepted" [class.text-danger]="!r.accepted" [attr.role]="r.accepted ? 'status' : 'alert'">{{ r.text }}</p>

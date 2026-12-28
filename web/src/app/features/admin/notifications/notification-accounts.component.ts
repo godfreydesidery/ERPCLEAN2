@@ -14,11 +14,16 @@ import {
 } from './models/notifications.model';
 import { NotificationAccountsService } from './notification-accounts.service';
 import { channelText } from './notification-channels';
+import { FieldGuide, OTHER, PROVIDER_GUIDES, ProviderGuide } from './provider-guides';
 
 interface AccountForm {
   uid: string | null;
   /** `channel|provider` */
   provider: string;
+  /** The chosen ready-made setup, such as Gmail; empty until one is chosen. */
+  preset: string;
+  /** Fields where "Other" was chosen in the dropdown, so the value is typed. */
+  typed: string[];
   name: string;
   priority: number;
   companyOnly: boolean;
@@ -66,6 +71,18 @@ export class NotificationAccountsComponent implements OnInit {
   readonly fields = computed<ProviderField[]>(() => {
     const chosen = this.form()?.provider;
     return this.data()?.providers.find((p) => `${p.channel}|${p.code}` === chosen)?.fields ?? [];
+  });
+
+  readonly guide = computed<ProviderGuide | null>(
+    () => PROVIDER_GUIDES[this.form()?.provider.split('|')[1] ?? ''] ?? null,
+  );
+  readonly presetNote = computed(
+    () => this.guide()?.presets.find((p) => p.code === this.form()?.preset)?.note ?? null,
+  );
+  /** 1 is tried first; enough places for every account and one more. */
+  readonly orders = computed(() => {
+    const last = Math.max(5, (this.data()?.accounts.length ?? 0) + 1, this.form()?.priority ?? 1);
+    return Array.from({ length: last }, (_, i) => i + 1);
   });
 
   readonly testing = signal<NotificationAccountDto | null>(null);
@@ -134,6 +151,8 @@ export class NotificationAccountsComponent implements OnInit {
     this.form.set({
       uid: null,
       provider: `${first.channel}|${first.code}`,
+      preset: '',
+      typed: [],
       name: '',
       priority: 1,
       companyOnly: !this.platform && !data.canManageTenant,
@@ -147,6 +166,8 @@ export class NotificationAccountsComponent implements OnInit {
     this.form.set({
       uid: a.uid,
       provider: `${a.channel}|${a.provider}`,
+      preset: '',
+      typed: [],
       name: a.name,
       priority: a.priority,
       companyOnly: a.companyOnly,
@@ -157,6 +178,32 @@ export class NotificationAccountsComponent implements OnInit {
 
   patch(change: Partial<AccountForm>): void {
     this.form.update((f) => f && { ...f, ...change });
+  }
+
+  /** Fills in the server and port of a well-known provider; what was typed elsewhere stays. */
+  choosePreset(code: string): void {
+    const preset = this.guide()?.presets.find((p) => p.code === code);
+    this.form.update((f) => f && { ...f, preset: code, typed: [], values: { ...f.values, ...preset?.values } });
+  }
+
+  fieldGuide(key: string): FieldGuide {
+    return this.guide()?.fields[key] ?? {};
+  }
+
+  /** What the dropdown of a field shows: a listed value, "Other", or nothing chosen yet. */
+  optionOf(form: AccountForm, key: string): string {
+    const value = this.valueOf(form, key);
+    const listed = this.fieldGuide(key).options?.some((o) => o.value === value) ?? false;
+    if (form.typed.includes(key) || (value !== '' && !listed)) return OTHER;
+    return value;
+  }
+
+  chooseOption(key: string, value: string): void {
+    this.form.update((f) => f && {
+      ...f,
+      typed: value === OTHER ? [...f.typed, key] : f.typed.filter((k) => k !== key),
+      values: { ...f.values, [key]: value === OTHER ? '' : value },
+    });
   }
 
   valueOf(form: AccountForm, key: string): string {

@@ -19,6 +19,7 @@ const screen = (over: Partial<NotificationAccountsDto> = {}): NotificationAccoun
   channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true }],
   providers: [{ channel: 'EMAIL', code: 'smtp', name: 'Email (SMTP)', fields: [
     { key: 'host', label: 'Mail server', secret: false, required: true },
+    { key: 'port', label: 'Port', secret: false, required: true },
     { key: 'password', label: 'Password', secret: true, required: false },
     { key: 'from', label: 'Sender address', secret: false, required: true },
   ] }],
@@ -78,11 +79,44 @@ describe('NotificationAccountsComponent', () => {
     comp.save();
     const put = http.expectOne(`${url}/uid/A1`);
     expect(put.request.body.secrets).toEqual({});
-    expect(put.request.body.settings).toEqual({ host: 'smtp.example.com', from: 'shop@example.com' });
+    expect(put.request.body.settings).toEqual({ host: 'smtp.example.com', port: '587', from: 'shop@example.com' });
     put.flush(account({ name: 'Renamed' }));
     fixture.detectChanges();
     expect(el().textContent).toContain('Renamed');
     expect(comp.form()).toBeNull();
+  });
+
+  it('shows examples in the empty boxes and lets another port be typed', async () => {
+    setup(screen({ accounts: [] }));
+    comp.openAdd();
+    fixture.detectChanges();
+    expect((el().querySelector('#acc-host') as HTMLInputElement).placeholder).toBe('smtp.example.com');
+    const port = el().querySelector('#acc-port') as HTMLSelectElement;
+    port.value = '465';
+    port.dispatchEvent(new Event('change'));
+    expect(comp.form()!.values['port']).toBe('465');
+    comp.chooseOption('port', 'other');
+    fixture.detectChanges();
+    const other = el().querySelector('#acc-port-other') as HTMLInputElement;
+    other.value = '1027';
+    other.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(comp.form()!.values['port']).toBe('1027');
+    expect(el().querySelector('#acc-port-other')).not.toBeNull();
+    await assertA11y(fixture);
+  });
+
+  it('choosing Gmail fills in the server and port and explains the app password', async () => {
+    setup(screen({ accounts: [] }));
+    comp.openAdd();
+    comp.setValue('from', 'shop@example.com');
+    comp.choosePreset('gmail');
+    fixture.detectChanges();
+    expect((el().querySelector('#acc-host') as HTMLInputElement).value).toBe('smtp.gmail.com');
+    expect((el().querySelector('#acc-from') as HTMLInputElement).value).toBe('shop@example.com');
+    expect(comp.form()!.values['port']).toBe('587');
+    expect(el().querySelector('#preset-note')?.textContent).toContain('app password');
+    await assertA11y(fixture);
   });
 
   it('asks for what is missing before sending anything', () => {
