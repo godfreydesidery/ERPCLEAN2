@@ -20,7 +20,7 @@ public record NotificationAccountsDto(
 
     /** @param platformReady whether the platform has an account turned on for this channel */
     public record ChannelChoice(NotificationChannel channel, ChannelMode mode,
-                                boolean platformReady) {
+                                boolean platformReady, boolean platformOffered) {
     }
 
     public record Provider(NotificationChannel channel, String code, String name,

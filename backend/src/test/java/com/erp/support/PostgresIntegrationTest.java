@@ -104,7 +104,7 @@ public abstract class PostgresIntegrationTest {
 
     /**
      * No-op JavaMailSender stub. The notifications module requires a JavaMailSender bean but SMTP
-     * is not configured in the IT environment. EmailSender degrades gracefully at runtime (ADR-0024
+     * is not configured in the IT environment. AlertSender degrades gracefully at runtime (ADR-0024
      * D-6); this stub satisfies the dependency graph so the context loads without an SMTP server.
      */
     @TestConfiguration

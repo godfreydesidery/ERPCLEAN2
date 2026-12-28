@@ -90,16 +90,16 @@ public class NotificationDelivery extends UidEntity {
         return d;
     }
 
-    /** Factory for a PENDING email delivery. */
+    /** Factory for a PENDING email or SMS delivery. */
     public static NotificationDelivery pending(Long notificationId, Long companyId,
                                                 String typeKey, Long recipientUserId,
-                                                String triggerKey) {
+                                                String channel, String triggerKey) {
         NotificationDelivery d = new NotificationDelivery();
         d.notificationId  = notificationId;
         d.companyId       = companyId;
         d.typeKey         = typeKey;
         d.recipientUserId = recipientUserId;
-        d.channel         = "EMAIL";
+        d.channel         = channel;
         d.outcome         = "PENDING";
         d.triggerKey      = triggerKey;
         d.attemptedAt     = Instant.now();

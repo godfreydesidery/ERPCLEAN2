@@ -17,6 +17,7 @@ import com.erp.modules.notifications.domain.entity.NotificationTypeRecipient;
 import com.erp.modules.notifications.domain.enums.NotificationChannel;
 import com.erp.modules.notifications.repository.NotificationTypeRecipientRepository;
 import com.erp.modules.notifications.repository.NotificationTypeRepository;
+import com.erp.modules.notifications.service.channel.PhoneNumbers;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
@@ -92,33 +93,30 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
     public NotificationTypeDto saveSettings(String typeKey, Long companyId,
                                             SaveAlertSettingsRequest req, Long actorId) {
         NotificationType type = type(typeKey, companyId);
-        if (req.email() && !EmailAlerts.sentAtOnce(typeKey)) {
-            throw new IllegalArgumentException("This alert cannot be sent by email yet.");
+        boolean sms = Boolean.TRUE.equals(req.sms());
+        if ((req.email() || sms) && !OutsideAlerts.sentAtOnce(typeKey)) {
+            throw new IllegalArgumentException("This alert cannot be sent by email or SMS yet.");
         }
         AlertRecipientOptionsDto options = recipientOptions(typeKey, companyId);
-        Set<String> roleUids = allowed(req.emailRoleUids(),
-                options.roles().stream().map(RoleOption::uid).toList());
-        Set<String> userUids = allowed(req.emailUserUids(),
-                options.users().stream().map(UserOption::uid).toList());
+        List<String> roleOptions = options.roles().stream().map(RoleOption::uid).toList();
+        List<String> userOptions = options.users().stream().map(UserOption::uid).toList();
+        Set<String> emailRoles = allowed(req.emailRoleUids(), roleOptions);
+        Set<String> emailUsers = allowed(req.emailUserUids(), userOptions);
+        Set<String> smsRoles = allowed(sms ? req.smsRoleUids() : null, roleOptions);
+        Set<String> smsUsers = allowed(sms ? req.smsUserUids() : null, userOptions);
+        if (sms && smsRoles.isEmpty() && smsUsers.isEmpty()) {
+            throw new IllegalArgumentException("Choose who gets the SMS.");
+        }
 
         type.setRequired(req.required());
-        type.setDefaultChannels(req.email()
-                ? NotificationChannel.IN_APP.name() + "," + NotificationChannel.EMAIL.name()
-                : NotificationChannel.IN_APP.name());
+        type.setDefaultChannels(NotificationChannel.IN_APP.name()
+                + (req.email() ? "," + NotificationChannel.EMAIL.name() : "")
+                + (sms ? "," + NotificationChannel.SMS.name() : ""));
         type.touch(Instant.now(), actorId);
         types.save(type);
 
-        recipients.deleteFor(type.getId(), NotificationChannel.EMAIL);
-        if (!roleUids.isEmpty()) {
-            possibleRoles(type).stream().filter(r -> roleUids.contains(r.getUid()))
-                    .forEach(r -> recipients.save(NotificationTypeRecipient.role(
-                            type.getId(), NotificationChannel.EMAIL, r.getId(), actorId)));
-        }
-        if (!userUids.isEmpty()) {
-            possibleUsers(type).stream().filter(u -> userUids.contains(u.getUid()))
-                    .forEach(u -> recipients.save(NotificationTypeRecipient.user(
-                            type.getId(), NotificationChannel.EMAIL, u.getId(), actorId)));
-        }
+        saveRecipients(type, NotificationChannel.EMAIL, emailRoles, emailUsers, actorId);
+        saveRecipients(type, NotificationChannel.SMS, smsRoles, smsUsers, actorId);
         recipients.flush();
 
         audit.record(AuditEvent.of(AuditActions.NOTIFICATION_TYPE_SETTINGS,
@@ -127,8 +125,11 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
                                "companyId", String.valueOf(companyId),
                                "email", String.valueOf(req.email()),
                                "required", String.valueOf(req.required()),
-                               "roles", String.valueOf(roleUids.size()),
-                               "users", String.valueOf(userUids.size()))));
+                               "roles", String.valueOf(emailRoles.size()),
+                               "users", String.valueOf(emailUsers.size()),
+                               "sms", String.valueOf(sms),
+                               "smsRoles", String.valueOf(smsRoles.size()),
+                               "smsUsers", String.valueOf(smsUsers.size()))));
         return toDto(type);
     }
 
@@ -141,7 +142,23 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
                         .map(r -> new RoleOption(r.getUid(), r.getName())).toList(),
                 possibleUsers(type).stream()
                         .map(u -> new UserOption(u.getUid(), u.getDisplayName(),
-                                u.getEmail() != null && !u.getEmail().isBlank())).toList());
+                                u.getEmail() != null && !u.getEmail().isBlank(),
+                                PhoneNumbers.international(u.getPhone()).isPresent())).toList());
+    }
+
+    private void saveRecipients(NotificationType type, NotificationChannel channel,
+                                Set<String> roleUids, Set<String> userUids, Long actorId) {
+        recipients.deleteFor(type.getId(), channel);
+        if (!roleUids.isEmpty()) {
+            possibleRoles(type).stream().filter(r -> roleUids.contains(r.getUid()))
+                    .forEach(r -> recipients.save(NotificationTypeRecipient.role(
+                            type.getId(), channel, r.getId(), actorId)));
+        }
+        if (!userUids.isEmpty()) {
+            possibleUsers(type).stream().filter(u -> userUids.contains(u.getUid()))
+                    .forEach(u -> recipients.save(NotificationTypeRecipient.user(
+                            type.getId(), channel, u.getId(), actorId)));
+        }
     }
 
     private NotificationType type(String typeKey, Long companyId) {
@@ -179,8 +196,7 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
     private List<NotificationTypeDto> toDtos(List<NotificationType> rows) {
         List<NotificationTypeRecipient> chosen = rows.isEmpty() ? List.of()
                 : recipients.findByNotificationTypeIdIn(
-                        rows.stream().map(NotificationType::getId).toList()).stream()
-                .filter(r -> r.getChannel() == NotificationChannel.EMAIL).toList();
+                        rows.stream().map(NotificationType::getId).toList());
         Map<Long, String> roleUids = roles.findAllById(ids(chosen, NotificationTypeRecipient::getRoleId))
                 .stream().collect(Collectors.toMap(Role::getId, Role::getUid));
         Map<Long, String> userUids = users.findAllById(ids(chosen, NotificationTypeRecipient::getUserId))
@@ -191,9 +207,12 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
                 t.isBranchScoped(), t.getDefaultChannels(), t.getSeverity(),
                 t.getTitleTemplate(), t.getBodyTemplate(), t.getLinkRouteTemplate(),
                 t.isCompanyEnabled(), t.getStatus().name(), t.isRequired(),
-                EmailAlerts.sentAtOnce(t.getTypeKey()),
-                uidsOf(t, chosen, NotificationTypeRecipient::getRoleId, roleUids),
-                uidsOf(t, chosen, NotificationTypeRecipient::getUserId, userUids))).toList();
+                OutsideAlerts.sentAtOnce(t.getTypeKey()),
+                uidsOf(t, NotificationChannel.EMAIL, chosen, NotificationTypeRecipient::getRoleId, roleUids),
+                uidsOf(t, NotificationChannel.EMAIL, chosen, NotificationTypeRecipient::getUserId, userUids),
+                uidsOf(t, NotificationChannel.SMS, chosen, NotificationTypeRecipient::getRoleId, roleUids),
+                uidsOf(t, NotificationChannel.SMS, chosen, NotificationTypeRecipient::getUserId, userUids)))
+                .toList();
     }
 
     private static List<Long> ids(List<NotificationTypeRecipient> rows,
@@ -201,10 +220,12 @@ public class NotificationTypeServiceImpl implements NotificationTypeService {
         return rows.stream().map(id).filter(Objects::nonNull).distinct().toList();
     }
 
-    private static List<String> uidsOf(NotificationType type, List<NotificationTypeRecipient> rows,
+    private static List<String> uidsOf(NotificationType type, NotificationChannel channel,
+                                       List<NotificationTypeRecipient> rows,
                                        Function<NotificationTypeRecipient, Long> id,
                                        Map<Long, String> uids) {
-        return rows.stream().filter(r -> r.getNotificationTypeId().equals(type.getId()))
+        return rows.stream().filter(r -> r.getChannel() == channel
+                        && r.getNotificationTypeId().equals(type.getId()))
                 .map(id).filter(Objects::nonNull).map(uids::get).filter(Objects::nonNull).toList();
     }
 }

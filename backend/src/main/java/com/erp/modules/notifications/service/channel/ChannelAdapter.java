@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Sends messages through one kind of provider ("smtp", and later "beem" and "meta"). A new provider
+ * Sends messages through one kind of provider ("smtp", "beem", and later "meta"). A new provider
  * is one new implementation: the accounts table and the settings screen follow {@link #fields()}.
  */
 public interface ChannelAdapter {
@@ -29,6 +29,9 @@ public interface ChannelAdapter {
 
     /** Whether saved secrets may stay when these settings change (false = they must be typed again). */
     boolean keepsSecrets(Map<String, String> before, Map<String, String> after);
+
+    /** The address in the form the provider wants, or an {@link IllegalArgumentException}. */
+    String recipient(String typed);
 
     /** Sends the message, or throws {@link SendFailure}. */
     void send(Connection connection, OutboundMessage message) throws SendFailure;

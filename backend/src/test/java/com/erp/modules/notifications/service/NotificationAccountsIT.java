@@ -24,6 +24,7 @@ import com.erp.platform.common.api.ForbiddenException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.tenant.TenantDataCatalog;
+import com.erp.support.FakeBeem;
 import com.erp.support.FakeSmtpServer;
 import com.erp.support.FakeSmtpServer.Behaviour;
 import com.erp.support.IamTestData;
@@ -42,15 +43,17 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Sending accounts, the channel choice, alert settings and real sending over SMTP (V148). */
+/** Sending accounts, the channel choice, alert settings and real sending over SMTP and Beem. */
 class NotificationAccountsIT extends PostgresIntegrationTest {
 
     private static final FakeSmtpServer MAIL = new FakeSmtpServer();
     private static final FakeSmtpServer BACKUP = new FakeSmtpServer();
+    private static final FakeBeem BEEM = new FakeBeem();
 
     @DynamicPropertySource
     static void localMailServer(DynamicPropertyRegistry registry) {
         registry.add("erp.mail.allow-private-hosts", () -> "true");
+        registry.add("erp.sms.beem-url", BEEM::url);
     }
 
     @Autowired NotificationAccountService accounts;
@@ -81,6 +84,7 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         clean();
         MAIL.clear();
         BACKUP.clear();
+        BEEM.clear();
         org = organisations.save(new Organisation("Tenant A"));
         first = companies.save(new Company(org, "A1", "First"));
         second = companies.save(new Company(org, "A2", "Second"));
@@ -326,7 +330,7 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         assertThatThrownBy(() -> emailApprovals(false, List.of(outsider.getUid())))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> types.saveSettings("LOW_STOCK", first.getId(),
-                new SaveAlertSettingsRequest(true, false, List.of(), List.of()), admin.getId()))
+                new SaveAlertSettingsRequest(true, false, List.of(), List.of(), false, null, null), admin.getId()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -336,6 +340,82 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         MAIL.clear();
         platformMailer.send(List.of("owner@a.example"), "Your subscription is due", "Pay soon.");
         assertThat(MAIL.messages()).singleElement().asString().contains("Your subscription is due");
+    }
+
+    // ---- SMS through the tenant's own Beem account ----
+
+    @Test
+    void anApprovalAlertGoesBySmsOnlyToTheChosenPeople() {
+        AppUser asha = user("asha", org, "asha@a.example");
+        AppUser noPhone = user("nophone", org, "n@a.example");
+        grant(asha, first);
+        grant(noPhone, first);
+        phone(admin, "0755000111");
+        phone(asha, "0712 345 678");
+        smsApprovals(asha, noPhone);
+        turnOnSms();
+
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("SENT")));
+        assertThat(BEEM.received()).singleElement().satisfies(r -> assertThat(r.body())
+                .contains("255712345678").contains("MYSHOP"));
+        assertThat(reasons()).containsExactly("NO_PHONE");
+        assertThat(outcomes("IN_APP")).hasSize(3);
+        assertThat(outcomes("EMAIL")).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT used FROM notification_daily_usage"
+                + " WHERE channel='SMS' AND account_owner='OWN'", Integer.class)).isOne();
+    }
+
+    @Test
+    void smsStaysOffUntilTheTenantTurnsOnItsOwnAccount() {
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        raise("APPROVAL_PENDING");
+        assertThat(reasons()).containsExactly("CHANNEL_OFF");
+        grant(admin, second);
+        assertThatThrownBy(() -> accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.PLATFORM))
+                .as("not before tenants can buy credit").isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OWN))
+                .isInstanceOf(ConflictException.class);
+        assertThat(BEEM.received()).isEmpty();
+    }
+
+    @Test
+    void aStopFromTheOperatorAlsoStopsSmsThroughTheTenantsOwnAccount() {
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        turnOnSms();
+        asRoot(() -> sending.stop(NotificationChannel.SMS, null, true, "Fault"));
+        raise("APPROVAL_PENDING");
+        assertThat(reasons()).containsExactly("PLATFORM_STOPPED");
+        assertThat(BEEM.received()).isEmpty();
+    }
+
+    @Test
+    void smsNeedsSomebodyChosenAndAnUnclearAnswerIsNotSentAgain() {
+        assertThatThrownBy(() -> smsApprovals()).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Choose who");
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        turnOnSms();
+        turnOnBeem("Backup");
+        BEEM.clear();
+        BEEM.answer(500, "oops");
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("FAILED")));
+        assertThat(BEEM.received()).hasSize(1);
+    }
+
+    @Test
+    void aBeemTestNeedsAMobileNumberAndItsKeysStaySecret() {
+        NotificationAccountDto a = accounts.add(Owner.TENANT, beem("Beem"));
+        assertThat(a.toString()).doesNotContain("beem-api-key").doesNotContain("beem-secret-key");
+        assertThat(jdbc.queryForObject("SELECT secrets||settings::text FROM notification_accounts",
+                String.class)).doesNotContain("beem-api-key").doesNotContain("beem-secret-key");
+        assertThatThrownBy(() -> accounts.test(Owner.TENANT, a.uid(), "me@a.example"))
+                .isInstanceOf(IllegalArgumentException.class);
+        BEEM.answer(400, "{\"code\":111}");
+        assertThat(accounts.test(Owner.TENANT, a.uid(), "0712345678").error()).contains("sender name");
     }
 
     // ---- the platform operator's controls (V149) ----
@@ -528,7 +608,38 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         jdbc.update("UPDATE notification_types SET audience_permission='NOTIFICATION.PROVIDER.MANAGE'"
                 + " WHERE type_key='APPROVAL_PENDING'");
         types.saveSettings("APPROVAL_PENDING", first.getId(),
-                new SaveAlertSettingsRequest(true, required, List.of(), userUids), admin.getId());
+                new SaveAlertSettingsRequest(true, required, List.of(), userUids, null, null, null), admin.getId());
+    }
+
+    private void phone(AppUser user, String phone) {
+        jdbc.update("UPDATE app_users SET phone=? WHERE id=?", phone, user.getId());
+    }
+
+    private void smsApprovals(AppUser... people) {
+        jdbc.update("UPDATE notification_types SET audience_permission='NOTIFICATION.PROVIDER.MANAGE'"
+                + " WHERE type_key='APPROVAL_PENDING'");
+        types.saveSettings("APPROVAL_PENDING", first.getId(), new SaveAlertSettingsRequest(false, false,
+                null, null, true, List.of(), java.util.Arrays.stream(people).map(AppUser::getUid).toList()),
+                admin.getId());
+    }
+
+    private static SaveNotificationAccountRequest beem(String name) {
+        return new SaveNotificationAccountRequest(NotificationChannel.SMS, "beem", name, 1, true,
+                Map.of("senderId", "MYSHOP"),
+                Map.of("apiKey", "beem-api-key", "secretKey", "beem-secret-key"));
+    }
+
+    private void turnOnBeem(String name) {
+        NotificationAccountDto a = accounts.add(Owner.TENANT, beem(name));
+        assertThat(accounts.test(Owner.TENANT, a.uid(), "0712345678").accepted()).isTrue();
+        status(a, NotificationAccountStatus.ACTIVE);
+    }
+
+    private void turnOnSms() {
+        turnOnBeem("Beem");
+        grant(admin, second);
+        accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OWN);
+        BEEM.clear();
     }
 
     private NotificationTrigger trigger(String typeKey) {

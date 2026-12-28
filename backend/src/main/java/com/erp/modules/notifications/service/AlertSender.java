@@ -7,7 +7,7 @@ import com.erp.modules.notifications.domain.entity.NotificationDelivery;
 import com.erp.modules.notifications.domain.enums.NotificationChannel;
 import com.erp.modules.notifications.repository.NotificationDeliveryRepository;
 import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMessage;
-import com.erp.modules.notifications.service.channel.EmailRoutes;
+import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
 import com.erp.modules.notifications.service.channel.SendingLimits;
 import com.erp.modules.notifications.service.channel.SendFailure;
@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * Sends alert emails after the business transaction has committed, on its own threads, so a slow
+ * Sends alert emails and SMS after the business transaction has committed, on its own threads, so a slow
  * mail server never holds up a sale, an approval or the in-app alert (ADR-0024 D-6).
  *
  * <p>The caller first saves a PENDING {@link NotificationDelivery}; this class moves it to SENT or
@@ -35,9 +35,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * checked before that sender was created, so it never existed and no alert email was ever sent.
  */
 @Component
-public class EmailSender {
+public class AlertSender {
 
-    private static final Logger log = LoggerFactory.getLogger(EmailSender.class);
+    private static final Logger log = LoggerFactory.getLogger(AlertSender.class);
     private static final int THREADS = 2;
     private static final int QUEUE = 2000;
 
@@ -47,7 +47,7 @@ public class EmailSender {
     private final SendingLimits                  limits;
     private final ExecutorService                senders;
 
-    public EmailSender(NotificationDeliveryRepository deliveries,
+    public AlertSender(NotificationDeliveryRepository deliveries,
                        CompanyRepository companies,
                        Mailer mailer,
                        SendingLimits limits) {
@@ -58,61 +58,62 @@ public class EmailSender {
         // Private, not a bean: a bean here would replace Spring Boot's own task executor.
         this.senders = new ThreadPoolExecutor(THREADS, THREADS, 0, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(QUEUE),
-                Thread.ofPlatform().name("alert-email-", 1).daemon(true).factory());
+                Thread.ofPlatform().name("alert-sender-", 1).daemon(true).factory());
     }
 
-    /** Queues the email for when the current transaction commits; nothing is sent if it rolls back. */
-    public void sendAfterCommit(Long deliveryId, String toEmail, Notification notification,
-                                EmailRoutes.Route route) {
+    /** Queues the message for when the current transaction commits; nothing is sent if it rolls back. */
+    public void sendAfterCommit(Long deliveryId, String to, Notification notification,
+                                SendingRoutes.Route route) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            queue(deliveryId, toEmail, notification, route);
+            queue(deliveryId, to, notification, route);
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
-                queue(deliveryId, toEmail, notification, route);
+                queue(deliveryId, to, notification, route);
             }
         });
     }
 
-    private void queue(Long deliveryId, String toEmail, Notification notification,
-                       EmailRoutes.Route route) {
+    private void queue(Long deliveryId, String to, Notification notification,
+                       SendingRoutes.Route route) {
         try {
-            senders.execute(() -> sendQuietly(deliveryId, toEmail, notification, route));
+            senders.execute(() -> sendQuietly(deliveryId, to, notification, route));
         } catch (RejectedExecutionException full) {
-            log.error("EmailSender: too many emails waiting; delivery id={} stays pending", deliveryId);
+            log.error("AlertSender: too many messages waiting; delivery id={} stays pending", deliveryId);
         }
     }
 
-    private void sendQuietly(Long deliveryId, String toEmail, Notification notification,
-                             EmailRoutes.Route route) {
+    private void sendQuietly(Long deliveryId, String to, Notification notification,
+                             SendingRoutes.Route route) {
         try {
-            sendNow(deliveryId, toEmail, notification, route);
+            sendNow(deliveryId, to, notification, route);
         } catch (RuntimeException e) {
-            log.error("EmailSender: delivery id={} could not be completed", deliveryId, e);
+            log.error("AlertSender: delivery id={} could not be completed", deliveryId, e);
         }
     }
 
-    /** Sends and records the outcome. No transaction is open while the mail server is contacted. */
-    void sendNow(Long deliveryId, String toEmail, Notification notification,
-                 EmailRoutes.Route route) {
+    /** Sends and records the outcome. No transaction is open while the provider is contacted. */
+    void sendNow(Long deliveryId, String to, Notification notification,
+                 SendingRoutes.Route route) {
         Optional<NotificationDelivery> found = deliveries.findPendingByIdAndCompanyId(
                 deliveryId, notification.getCompanyId());
         if (found.isEmpty()) {
-            log.warn("EmailSender: delivery id={} not found or already done", deliveryId);
+            log.warn("AlertSender: delivery id={} not found or already done", deliveryId);
             return;
         }
         NotificationDelivery delivery = found.get();
         SendingLimits.Permit permit = limits.take(
-                route.organisationId(), NotificationChannel.EMAIL, route.platformAccounts());
+                route.organisationId(), NotificationChannel.valueOf(delivery.getChannel()),
+                route.platformAccounts());
         if (permit.blocked() != null) {
             delivery.heldBack(permit.blocked().name());
             deliveries.save(delivery);
             return;
         }
         try {
-            delivery.sentThrough(mailer.send(route, message(toEmail, notification)));
+            delivery.sentThrough(mailer.send(route, message(to, notification)));
             delivery.complete(true, null);
         } catch (SendFailure failure) {
             delivery.complete(false, failure.getMessage());
@@ -124,14 +125,14 @@ public class EmailSender {
     }
 
     /** The tenant's name as the sender's name, and replies to the company's contact address. */
-    OutboundMessage message(String toEmail, Notification notification) {
+    OutboundMessage message(String to, Notification notification) {
         Optional<Company> company = notification.getCompanyId() == null ? Optional.empty()
                 : companies.findWithOrganisationByCompanyId(notification.getCompanyId());
         String senderName = company
                 .map(c -> c.getOrganisation() != null ? c.getOrganisation().getName() : c.getName())
                 .orElse(null);
         String replyTo = company.map(Company::getContactEmail).orElse(null);
-        return new OutboundMessage(toEmail, notification.getTitle(), notification.getBody(),
+        return new OutboundMessage(to, notification.getTitle(), notification.getBody(),
                 senderName, replyTo);
     }
 
@@ -140,7 +141,7 @@ public class EmailSender {
         senders.shutdown();
         try {
             if (!senders.awaitTermination(15, TimeUnit.SECONDS)) {
-                log.warn("EmailSender: stopped with emails still waiting; they stay pending.");
+                log.warn("AlertSender: stopped with messages still waiting; they stay pending.");
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

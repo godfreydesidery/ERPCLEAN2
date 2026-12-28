@@ -54,7 +54,7 @@ public class SmtpAdapter implements ChannelAdapter {
 
     @Override
     public String displayName() {
-        return "Email server (SMTP)";
+        return "Mail server (SMTP)";
     }
 
     @Override
@@ -79,6 +79,11 @@ public class SmtpAdapter implements ChannelAdapter {
         return Objects.equals(before.get("host"), after.get("host"))
                 && Objects.equals(before.get("port"), after.get("port"))
                 && Objects.equals(before.get("username"), after.get("username"));
+    }
+
+    @Override
+    public String recipient(String typed) {
+        return address(typed, "Enter a valid email address.");
     }
 
     @Override

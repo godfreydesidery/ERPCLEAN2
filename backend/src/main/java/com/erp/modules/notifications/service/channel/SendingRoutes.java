@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Which accounts a company's email goes through, in the order to try them. The tenant's choice
+ * Which accounts a company's messages go through, in the order to try them. The tenant's choice
  * decides: off, the platform's accounts, or its own. The two are never mixed, because that would
  * change who pays. The operator's stops and limits are checked later, just before each message
  * ({@link SendingLimits}). Among its own, a company's own accounts are used instead of the tenant's.
@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
  * while no platform account is turned on, which is how email was set up before V148.
  */
 @Component
-public class EmailRoutes {
+public class SendingRoutes {
 
     private final NotificationAccountRepository accounts;
     private final NotificationChannelSettingRepository channels;
@@ -33,7 +33,7 @@ public class EmailRoutes {
     private final ObjectProvider<JavaMailSender> serverMail;
     private final SendingLimits limits;
 
-    public EmailRoutes(NotificationAccountRepository accounts,
+    public SendingRoutes(NotificationAccountRepository accounts,
                        NotificationChannelSettingRepository channels,
                        CompanyRepository companies,
                        ObjectProvider<JavaMailSender> serverMail,
@@ -59,19 +59,20 @@ public class EmailRoutes {
     }
 
     @Transactional(readOnly = true)
-    public Route forCompany(Long companyId) {
+    public Route forCompany(Long companyId, NotificationChannel channel) {
         Long organisationId = companies.findOrganisationIdById(companyId).orElse(null);
         if (organisationId == null) {
             return blocked(null, false, SuppressionReason.NO_ACCOUNT);
         }
         ChannelMode mode = channels
-                .findByOrganisationIdAndChannel(organisationId, NotificationChannel.EMAIL)
+                .findByOrganisationIdAndChannel(organisationId, channel)
                 .map(NotificationChannelSetting::getMode)
-                .orElse(NotificationChannelSetting.defaultMode(NotificationChannel.EMAIL));
+                .orElse(NotificationChannelSetting.defaultMode(channel));
         return switch (mode) {
             case OFF -> blocked(organisationId, false, SuppressionReason.CHANNEL_OFF);
-            case PLATFORM -> platformAccounts(organisationId);
-            case OWN -> own(organisationId, companyId);
+            case PLATFORM -> opensToTenants(channel) ? platformAccounts(organisationId, channel)
+                    : blocked(organisationId, true, SuppressionReason.NO_ACCOUNT);
+            case OWN -> own(organisationId, companyId, channel);
         };
     }
 
@@ -80,32 +81,40 @@ public class EmailRoutes {
     public Route platform() {
         return limits.stoppedForAll(NotificationChannel.EMAIL)
                 ? blocked(null, true, SuppressionReason.PLATFORM_STOPPED)
-                : platformAccounts(null);
+                : platformAccounts(null, NotificationChannel.EMAIL);
     }
 
-    /** Whether this tenant's email can go through the platform's accounts now. */
+    /** Whether this tenant's messages can go through the platform's accounts now. */
     @Transactional(readOnly = true)
-    public boolean platformReady(Long organisationId) {
-        return !limits.platformStoppedFor(organisationId, NotificationChannel.EMAIL)
-                && platformAccounts(organisationId).blocked() == null;
+    public boolean platformReady(Long organisationId, NotificationChannel channel) {
+        return opensToTenants(channel) && !limits.platformStoppedFor(organisationId, channel)
+                && platformAccounts(organisationId, channel).blocked() == null;
     }
 
-    private Route platformAccounts(Long organisationId) {
+    /**
+     * Only email is free to share. Tenants may use the platform's SMS account once they can buy
+     * credit for it; until then the platform would pay for them.
+     */
+    public static boolean opensToTenants(NotificationChannel channel) {
+        return channel == NotificationChannel.EMAIL;
+    }
+
+    private Route platformAccounts(Long organisationId, NotificationChannel channel) {
         List<NotificationAccount> active = accounts
                 .findByOrganisationIdIsNullAndChannelAndStatusOrderByPriorityAscIdAsc(
-                        NotificationChannel.EMAIL, NotificationAccountStatus.ACTIVE);
+                        channel, NotificationAccountStatus.ACTIVE);
         if (!active.isEmpty()) {
             return new Route(organisationId, true, active, false, null);
         }
-        return serverMail.getIfAvailable() != null
+        return channel == NotificationChannel.EMAIL && serverMail.getIfAvailable() != null
                 ? new Route(organisationId, true, List.of(), true, null)
                 : blocked(organisationId, true, SuppressionReason.NO_ACCOUNT);
     }
 
-    private Route own(Long organisationId, Long companyId) {
+    private Route own(Long organisationId, Long companyId, NotificationChannel channel) {
         List<NotificationAccount> active = accounts
                 .findByOrganisationIdAndChannelAndStatusOrderByPriorityAscIdAsc(
-                        organisationId, NotificationChannel.EMAIL, NotificationAccountStatus.ACTIVE);
+                        organisationId, channel, NotificationAccountStatus.ACTIVE);
         List<NotificationAccount> forCompany = active.stream()
                 .filter(a -> companyId.equals(a.getCompanyId())).toList();
         List<NotificationAccount> chosen = forCompany.isEmpty()

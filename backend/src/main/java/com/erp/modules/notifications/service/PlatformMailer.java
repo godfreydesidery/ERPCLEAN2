@@ -1,7 +1,7 @@
 package com.erp.modules.notifications.service;
 
 import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMessage;
-import com.erp.modules.notifications.service.channel.EmailRoutes;
+import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
 import com.erp.modules.notifications.service.channel.SendFailure;
 import java.util.Collection;
@@ -14,10 +14,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class PlatformMailer {
 
-    private final EmailRoutes routes;
+    private final SendingRoutes routes;
     private final Mailer mailer;
 
-    public PlatformMailer(EmailRoutes routes, Mailer mailer) {
+    public PlatformMailer(SendingRoutes routes, Mailer mailer) {
         this.routes = routes;
         this.mailer = mailer;
     }
@@ -29,7 +29,7 @@ public class PlatformMailer {
 
     /** One message per address, so recipients do not see each other. Every address is tried; the last failure is thrown. */
     public void send(Collection<String> to, String subject, String text) throws SendFailure {
-        EmailRoutes.Route route = routes.platform();
+        SendingRoutes.Route route = routes.platform();
         SendFailure failed = null;
         for (String address : to) {
             try {

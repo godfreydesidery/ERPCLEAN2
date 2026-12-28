@@ -8,6 +8,8 @@ public enum SuppressionReason {
     MUTED,
     CHANNEL_DISABLED,
     NO_EMAIL,
+    /** No mobile number that can get an SMS is saved for this person. */
+    NO_PHONE,
     COMPANY_TYPE_OFF,
     NO_AUDIENCE,
     /** The tenant has the channel turned off. */

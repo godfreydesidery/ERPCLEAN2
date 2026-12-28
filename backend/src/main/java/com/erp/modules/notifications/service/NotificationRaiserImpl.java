@@ -11,9 +11,11 @@ import com.erp.modules.notifications.repository.NotificationDeliveryRepository;
 import com.erp.modules.notifications.repository.NotificationPreferenceRepository;
 import com.erp.modules.notifications.repository.NotificationRepository;
 import com.erp.modules.notifications.repository.NotificationTypeRepository;
-import com.erp.modules.notifications.service.channel.EmailRoutes;
+import com.erp.modules.notifications.service.channel.PhoneNumbers;
+import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.platform.common.domain.MasterStatus;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  *    - muted / channel-disabled → SUPPRESSED delivery log.
  *    - idempotent insert of the notification row (ON CONFLICT DO NOTHING via unique constraint).
  *    - IN_APP → SENT immediately.
- *    - EMAIL → PENDING delivery row, sent after the commit by {@link EmailSender}.
+ *    - EMAIL → PENDING delivery row, sent after the commit by {@link AlertSender}.
  * 4. Render title/body/link via {@link TemplateRenderer} (D-5).
  */
 @Service
@@ -46,7 +48,9 @@ public class NotificationRaiserImpl implements NotificationRaiser {
     private static final Logger log = LoggerFactory.getLogger(NotificationRaiserImpl.class);
 
     private static final String CHANNEL_IN_APP = "IN_APP";
-    private static final String CHANNEL_EMAIL  = "EMAIL";
+    private static final String CHANNEL_SMS    = "SMS";
+    private static final List<NotificationChannel> OUTSIDE_CHANNELS =
+            List.of(NotificationChannel.EMAIL, NotificationChannel.SMS);
 
     private final NotificationTypeRepository        types;
     private final NotificationRepository            notifications;
@@ -55,8 +59,8 @@ public class NotificationRaiserImpl implements NotificationRaiser {
     private final AppUserRepository                 users;
     private final AudienceResolver                  audienceResolver;
     private final TemplateRenderer                  templateRenderer;
-    private final EmailSender                       emailSender;
-    private final EmailRoutes                       emailRoutes;
+    private final AlertSender                       alertSender;
+    private final SendingRoutes                       routes;
     private final AlertRecipients                   alertRecipients;
 
     public NotificationRaiserImpl(NotificationTypeRepository types,
@@ -66,8 +70,8 @@ public class NotificationRaiserImpl implements NotificationRaiser {
                                    AppUserRepository users,
                                    AudienceResolver audienceResolver,
                                    TemplateRenderer templateRenderer,
-                                   EmailSender emailSender,
-                                   EmailRoutes emailRoutes,
+                                   AlertSender alertSender,
+                                   SendingRoutes routes,
                                    AlertRecipients alertRecipients) {
         this.types            = types;
         this.notifications    = notifications;
@@ -76,8 +80,8 @@ public class NotificationRaiserImpl implements NotificationRaiser {
         this.users            = users;
         this.audienceResolver = audienceResolver;
         this.templateRenderer = templateRenderer;
-        this.emailSender      = emailSender;
-        this.emailRoutes      = emailRoutes;
+        this.alertSender      = alertSender;
+        this.routes      = routes;
         this.alertRecipients  = alertRecipients;
     }
 
@@ -127,23 +131,28 @@ public class NotificationRaiserImpl implements NotificationRaiser {
         // Determine effective channels from the type's default_channels
         List<String> typeChannels = parseChannels(type.getDefaultChannels());
 
-        // Email: only alerts that are sent one by one, only when an account can send, and only to
-        // the people the company chose. Decided once here, so a blocked channel is one log row.
-        EmailRoutes.Route emailRoute = null;
-        Set<Long> emailRecipients = Set.of();
-        if (typeChannels.contains(CHANNEL_EMAIL)) {
+        // Email and SMS: only alerts that are sent one by one, only when an account can send, and only
+        // to the people the company chose. Decided once here, so a blocked channel is one log row.
+        Map<String, SendingRoutes.Route> channelRoutes = new HashMap<>();
+        Map<String, Set<Long>> channelRecipients = new HashMap<>();
+        for (NotificationChannel outside : OUTSIDE_CHANNELS) {
+            String name = outside.name();
+            if (!typeChannels.contains(name)) {
+                continue;
+            }
             SuppressionReason blocked = SuppressionReason.AWAITING_SUMMARY;
-            if (EmailAlerts.sentAtOnce(trigger.typeKey())) {
-                emailRoute = emailRoutes.forCompany(trigger.companyId());
-                blocked = emailRoute.blocked();
+            if (OutsideAlerts.sentAtOnce(trigger.typeKey())) {
+                SendingRoutes.Route route = routes.forCompany(trigger.companyId(), outside);
+                channelRoutes.put(name, route);
+                blocked = route.blocked();
             }
             if (blocked != null) {
                 deliveries.save(NotificationDelivery.suppressed(
-                        trigger.companyId(), trigger.typeKey(), null, CHANNEL_EMAIL,
+                        trigger.companyId(), trigger.typeKey(), null, name,
                         blocked.name(), trigger.triggerKey()));
-                typeChannels = typeChannels.stream().filter(c -> !CHANNEL_EMAIL.equals(c)).toList();
+                typeChannels = typeChannels.stream().filter(c -> !name.equals(c)).toList();
             } else {
-                emailRecipients = alertRecipients.chosen(type, NotificationChannel.EMAIL, recipientIds);
+                channelRecipients.put(name, alertRecipients.chosen(type, outside, recipientIds));
             }
         }
 
@@ -183,10 +192,12 @@ public class NotificationRaiserImpl implements NotificationRaiser {
             }).orElse(null);
 
             for (String channel : typeChannels) {
-                if (CHANNEL_EMAIL.equals(channel) && !emailRecipients.contains(recipientId)) {
-                    continue; // the company chose other people for email
+                if (channelRecipients.containsKey(channel)
+                        && !channelRecipients.get(channel).contains(recipientId)) {
+                    continue; // the company chose other people for this channel
                 }
-                if (userChannels != null && !type.isRequired() && !userChannels.contains(channel)) {
+                // SMS goes to people the company picked, so only muting the alert stops it.
+                if (userChannels != null && !CHANNEL_SMS.equals(channel) && !type.isRequired() && !userChannels.contains(channel)) {
                     deliveries.save(NotificationDelivery.suppressed(
                             trigger.companyId(), trigger.typeKey(), recipientId, channel,
                             "CHANNEL_DISABLED", trigger.triggerKey()));
@@ -223,21 +234,24 @@ public class NotificationRaiserImpl implements NotificationRaiser {
                             saved.getId(), trigger.companyId(), trigger.typeKey(),
                             recipientId, CHANNEL_IN_APP, trigger.triggerKey()));
 
-                } else if (CHANNEL_EMAIL.equals(channel)) {
-                    // Resolve user email
-                    String email = users.findById(recipientId)
+                } else if (channelRoutes.containsKey(channel)) {
+                    boolean sms = CHANNEL_SMS.equals(channel);
+                    Optional<String> address = users.findById(recipientId)
                             .filter(u -> u.isActive())
-                            .map(u -> u.getEmail()).orElse(null);
-                    if (email == null || email.isBlank()) {
+                            .flatMap(u -> sms ? PhoneNumbers.international(u.getPhone())
+                                    : Optional.ofNullable(u.getEmail()).filter(e -> !e.isBlank()));
+                    if (address.isEmpty()) {
                         deliveries.save(NotificationDelivery.suppressed(
-                                trigger.companyId(), trigger.typeKey(), recipientId, CHANNEL_EMAIL,
-                                "NO_EMAIL", trigger.triggerKey()));
+                                trigger.companyId(), trigger.typeKey(), recipientId, channel,
+                                (sms ? SuppressionReason.NO_PHONE : SuppressionReason.NO_EMAIL).name(),
+                                trigger.triggerKey()));
                     } else {
                         // PENDING now; sent once this transaction has committed, then SENT or FAILED.
                         NotificationDelivery pendingRow = deliveries.save(NotificationDelivery.pending(
                                 saved.getId(), trigger.companyId(), trigger.typeKey(),
-                                recipientId, trigger.triggerKey()));
-                        emailSender.sendAfterCommit(pendingRow.getId(), email, saved, emailRoute);
+                                recipientId, channel, trigger.triggerKey()));
+                        alertSender.sendAfterCommit(pendingRow.getId(), address.get(), saved,
+                                channelRoutes.get(channel));
                     }
                 }
             }

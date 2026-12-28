@@ -132,6 +132,8 @@ erp:
     from: ${ERP_MAIL_FROM:}
     # Only on a customer's own server: allow a mail server on the local network.
     allow-private-hosts: ${ERP_MAIL_ALLOW_PRIVATE_HOSTS:false}
+  sms:
+    beem-url: ${ERP_BEEM_URL:https://apisms.beem.africa/v1/send}   # changed only for tests
   # Tenant subscription billing (ADR-0075).
   subscriptions:
     vat-rate: ${ERP_SUBSCRIPTIONS_VAT_RATE:18.00}            # percent, added on top of prices

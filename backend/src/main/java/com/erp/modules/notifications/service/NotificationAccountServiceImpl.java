@@ -21,7 +21,7 @@ import com.erp.modules.notifications.service.channel.AccountSecrets;
 import com.erp.modules.notifications.service.channel.ChannelAdapter;
 import com.erp.modules.notifications.service.channel.ChannelAdapter.Field;
 import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMessage;
-import com.erp.modules.notifications.service.channel.EmailRoutes;
+import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
 import com.erp.modules.notifications.service.channel.SendFailure;
 import com.erp.modules.notifications.service.channel.SendingLimits;
@@ -36,6 +36,7 @@ import com.erp.platform.common.domain.MasterStatus;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -63,7 +64,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
     private final UserRoleRepository userRoles;
     private final List<ChannelAdapter> adapters;
     private final AccountSecrets secrets;
-    private final EmailRoutes emailRoutes;
+    private final SendingRoutes routes;
     private final SendingLimits limits;
     private final Mailer mailer;
     private final ScopeGuard scopeGuard;
@@ -77,7 +78,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                                           UserRoleRepository userRoles,
                                           List<ChannelAdapter> adapters,
                                           AccountSecrets secrets,
-                                          EmailRoutes emailRoutes,
+                                          SendingRoutes routes,
                                           SendingLimits limits,
                                           Mailer mailer,
                                           ScopeGuard scopeGuard,
@@ -87,9 +88,10 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         this.channels = channels;
         this.companies = companies;
         this.userRoles = userRoles;
-        this.adapters = adapters;
+        this.adapters = adapters.stream()
+                .sorted(Comparator.comparing(ChannelAdapter::channel)).toList();
         this.secrets = secrets;
-        this.emailRoutes = emailRoutes;
+        this.routes = routes;
         this.limits = limits;
         this.mailer = mailer;
         this.scopeGuard = scopeGuard;
@@ -107,8 +109,8 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         List<ChannelChoice> choices = owner == Owner.PLATFORM ? List.of()
                 : adapters.stream().map(ChannelAdapter::channel).distinct()
                         .map(channel -> new ChannelChoice(channel, mode(caller, channel),
-                                channel == NotificationChannel.EMAIL
-                                        && emailRoutes.platformReady(caller.organisationId())))
+                                routes.platformReady(caller.organisationId(), channel),
+                                SendingRoutes.opensToTenants(channel)))
                         .toList();
         List<Provider> providers = adapters.stream().map(a -> new Provider(a.channel(), a.code(),
                 a.displayName(), a.fields().stream().map(f -> new ProviderField(f.key(), f.label(),
@@ -184,12 +186,11 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
             throw new ConflictException("Your system provider has paused sending for now. "
                     + "Please try again later.");
         }
-        String address = SmtpAdapter.address(to, "Enter a valid email address for the test.");
+        String address = adapterOf(account).recipient(to);
         String error = null;
         try {
             mailer.sendThrough(account, new OutboundMessage(address, "Test message",
-                    "This is a test message. The email account \"" + account.getName()
-                            + "\" works.", null, null));
+                    "The account \"" + account.getName() + "\" works.", null, null));
         } catch (SendFailure failure) {
             error = failure.getMessage();
         }
@@ -219,6 +220,10 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         caller.requireWholeTenant();
         if (adapters.stream().noneMatch(a -> a.channel() == channel)) {
             throw new IllegalArgumentException("This channel is not available yet.");
+        }
+        if (mode == ChannelMode.PLATFORM && !SendingRoutes.opensToTenants(channel)) {
+            throw new ConflictException("This cannot be sent through the OrbixERP account yet. "
+                    + "Use your own account.");
         }
         if (mode == ChannelMode.OWN && accounts
                 .findByOrganisationIdAndChannelAndStatusOrderByPriorityAscIdAsc(

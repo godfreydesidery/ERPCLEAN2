@@ -20,9 +20,12 @@ public record NotificationTypeDto(
         boolean companyEnabled,
         String status,
         boolean required,
-        /** Whether this alert can be sent by email now. */
+        /** Whether this alert can be sent by email or SMS now. */
         boolean emailAvailable,
         /** Email goes only to these roles and people; both empty = everyone who holds the permission. */
         java.util.List<String> emailRoleUids,
-        java.util.List<String> emailUserUids
+        java.util.List<String> emailUserUids,
+        /** SMS goes only to these roles and people. */
+        java.util.List<String> smsRoleUids,
+        java.util.List<String> smsUserUids
 ) {}

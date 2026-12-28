@@ -11,11 +11,16 @@ import java.util.List;
  * @param required      users cannot mute it
  * @param emailRoleUids roles that get the email; with {@code emailUserUids} also empty, everyone who
  *                      holds the alert's permission gets it
+ * @param sms           also send it by SMS; null means no. Every SMS is paid for, so somebody must be
+ *                      chosen in {@code smsRoleUids} or {@code smsUserUids}
  */
 public record SaveAlertSettingsRequest(
         @NotNull Boolean email,
         @NotNull Boolean required,
         @Size(max = 50) List<String> emailRoleUids,
-        @Size(max = 100) List<String> emailUserUids
+        @Size(max = 100) List<String> emailUserUids,
+        Boolean sms,
+        @Size(max = 50) List<String> smsRoleUids,
+        @Size(max = 100) List<String> smsUserUids
 ) {
 }
