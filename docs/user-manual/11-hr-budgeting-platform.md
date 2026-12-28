@@ -725,6 +725,17 @@ If your business has several companies, only someone who holds this permission i
 
 The service provider sets up the OrbixERP account under **Platform > Platform sending accounts**.
 
+#### Email Usage and Limits (Service Provider)
+
+Navigate to **Platform > Email usage and limits** (`/admin/platform/notification-sending`). Only the platform administrator can open it.
+
+- **Usage** - emails sent, refused by the mail server and not sent, per tenant and day. Choose a day at the top.
+- **Daily limit** - how many emails a tenant may send through the OrbixERP account in one day. The default is 200. Click **Limit** on a row to give one tenant a different limit; leave it empty to go back to the default. A tenant's own account has no limit here.
+- **Stop** on a row - the tenant can no longer use the OrbixERP account. Its own account keeps working.
+- **Stop all email** - for emergencies. Nothing is emailed for any tenant, including through their own accounts, and no subscription notices are sent.
+
+You must give a reason to stop sending. Emails held back by a stop or a limit are not sent later, but the alerts still show in the app.
+
 #### Notification Delivery Log (Admin)
 
 Navigate to **Notifications > Delivery Log** (`/admin/notification-deliveries`). Requires `NOTIFICATION.ADMIN`.
@@ -739,6 +750,8 @@ The delivery log shows every notification delivery attempt with its outcome and,
 | COMPANY\_TYPE\_OFF | The type is disabled for this company |
 | NO\_AUDIENCE | No eligible recipients found |
 | CHANNEL\_OFF | Email is turned off in Sending Accounts |
+| PLATFORM\_STOPPED | The service provider has stopped sending for now |
+| DAILY\_LIMIT | The daily limit of the OrbixERP account was reached |
 | NO\_ACCOUNT | No tested sending account is turned on |
 | AWAITING\_SUMMARY | This alert is not sent by email yet |
 
