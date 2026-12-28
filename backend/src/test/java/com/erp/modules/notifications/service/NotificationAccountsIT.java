@@ -381,6 +381,42 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
     }
 
     @Test
+    void ownSmsHasADailyLimitTheTenantCanChangeAndEmailHasNone() {
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        assertThatThrownBy(() -> accounts.limitOwn(NotificationChannel.SMS, 5))
+                .as("shared by every company").isInstanceOf(ForbiddenException.class);
+        turnOnSms();
+        assertThat(smsChoice().ownDailyLimit()).isEqualTo(200);
+        accounts.limitOwn(NotificationChannel.SMS, 1);
+
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("SENT")));
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("DAILY_LIMIT")));
+        assertThat(BEEM.received()).hasSize(1);
+        assertThat(outcomes("IN_APP")).containsExactly("SENT", "SENT");
+        assertThat(smsChoice().ownSentToday()).isOne();
+        List<TenantSending> seen = new java.util.ArrayList<>();
+        asRoot(() -> seen.addAll(sending.view(NotificationChannel.SMS, null).tenants()));
+        assertThat(seen).filteredOn(t -> t.organisationUid().equals(org.getUid())).singleElement()
+                .satisfies(t -> {
+                    assertThat(t.ownAccountLimit()).isOne();
+                    assertThat(t.own()).isEqualTo(new Count(1, 0, 1));
+                });
+
+        accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OFF);
+        accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OWN);
+        assertThat(smsChoice().ownDailyLimit()).as("kept when SMS is turned off and on").isOne();
+        accounts.limitOwn(NotificationChannel.SMS, null);
+        assertThat(smsChoice().ownDailyLimit()).isEqualTo(200);
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("SENT", "SENT")));
+        assertThatThrownBy(() -> accounts.limitOwn(NotificationChannel.EMAIL, 5))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void aStopFromTheOperatorAlsoStopsSmsThroughTheTenantsOwnAccount() {
         phone(admin, "0712345678");
         smsApprovals(admin);
@@ -634,6 +670,11 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         NotificationAccountDto a = accounts.add(Owner.TENANT, beem(name));
         assertThat(accounts.test(Owner.TENANT, a.uid(), "0712345678").accepted()).isTrue();
         status(a, NotificationAccountStatus.ACTIVE);
+    }
+
+    private com.erp.modules.notifications.domain.dto.NotificationAccountsDto.ChannelChoice smsChoice() {
+        return accounts.list(Owner.TENANT).channels().stream()
+                .filter(c -> c.channel() == NotificationChannel.SMS).findFirst().orElseThrow();
     }
 
     private void turnOnSms() {

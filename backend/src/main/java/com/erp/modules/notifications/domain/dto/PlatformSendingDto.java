@@ -17,11 +17,13 @@ public record PlatformSendingDto(LocalDate day, LocalDate today, boolean stopped
      * @param dailyLimit    the limit that applies
      * @param platform      through the platform's accounts, on the chosen day
      * @param own           through the tenant's own accounts, on the chosen day
+     * @param ownAccountLimit messages a day through its own accounts, or null for no limit
      * @param last30Days    messages through the platform's accounts in the 30 days up to that day
      */
     public record TenantSending(String organisationUid, String name, boolean stopped,
                                 String stopReason, Integer ownDailyLimit, int dailyLimit,
-                                Count platform, Count own, long last30Days) {
+                                Count platform, Count own, Integer ownAccountLimit,
+                                long last30Days) {
     }
 
     /**

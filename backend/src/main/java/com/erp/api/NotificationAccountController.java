@@ -2,6 +2,7 @@ package com.erp.api;
 
 import com.erp.modules.notifications.domain.dto.ChangeChannelModeRequest;
 import com.erp.modules.notifications.domain.dto.ChangeAccountStatusRequest;
+import com.erp.modules.notifications.domain.dto.DailyLimitRequest;
 import com.erp.modules.notifications.domain.dto.NotificationAccountDto;
 import com.erp.modules.notifications.domain.dto.NotificationAccountsDto;
 import com.erp.modules.notifications.domain.dto.SaveNotificationAccountRequest;
@@ -81,5 +82,13 @@ public class NotificationAccountController {
     public NotificationAccountsDto chooseChannel(@PathVariable NotificationChannel channel,
                                                  @Valid @RequestBody ChangeChannelModeRequest request) {
         return accounts.chooseChannel(channel, request.mode());
+    }
+
+    @PutMapping("/channels/{channel}/limit")
+    @Operation(summary = "Set the daily limit of your own accounts; empty goes back to the default")
+    @PreAuthorize("@perm.has('NOTIFICATION.PROVIDER.MANAGE')")
+    public NotificationAccountsDto limitOwn(@PathVariable NotificationChannel channel,
+                                            @Valid @RequestBody DailyLimitRequest request) {
+        return accounts.limitOwn(channel, request.dailyLimit());
     }
 }

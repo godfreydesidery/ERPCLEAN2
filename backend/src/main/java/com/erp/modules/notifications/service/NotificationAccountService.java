@@ -31,4 +31,7 @@ public interface NotificationAccountService {
 
     /** The caller's tenant chooses whose account a channel uses. */
     NotificationAccountsDto chooseChannel(NotificationChannel channel, ChannelMode mode);
+
+    /** Messages a day through the tenant's own accounts; null goes back to the default. */
+    NotificationAccountsDto limitOwn(NotificationChannel channel, Integer dailyLimit);
 }

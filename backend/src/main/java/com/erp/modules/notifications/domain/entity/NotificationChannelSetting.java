@@ -28,6 +28,10 @@ public class NotificationChannelSetting extends UidEntity {
     @Column(name = "mode", nullable = false, length = 10)
     private ChannelMode mode;
 
+    /** Messages a day through the tenant's own accounts; null = the default of the channel. */
+    @Column(name = "own_daily_limit")
+    private Integer ownDailyLimit;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -54,6 +58,12 @@ public class NotificationChannelSetting extends UidEntity {
 
     public static ChannelMode defaultMode(NotificationChannel channel) {
         return channel == NotificationChannel.EMAIL ? ChannelMode.PLATFORM : ChannelMode.OFF;
+    }
+
+    public void limitTo(Integer dailyLimit, Long actorId) {
+        this.ownDailyLimit = dailyLimit;
+        this.updatedAt = Instant.now();
+        this.updatedBy = actorId;
     }
 
     public void change(ChannelMode mode, Long actorId) {

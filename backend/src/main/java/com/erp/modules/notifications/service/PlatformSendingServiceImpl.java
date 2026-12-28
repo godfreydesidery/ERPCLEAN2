@@ -5,8 +5,10 @@ import com.erp.modules.iam.repository.OrganisationRepository;
 import com.erp.modules.notifications.domain.dto.PlatformSendingDto;
 import com.erp.modules.notifications.domain.dto.PlatformSendingDto.Count;
 import com.erp.modules.notifications.domain.dto.PlatformSendingDto.TenantSending;
+import com.erp.modules.notifications.domain.entity.NotificationChannelSetting;
 import com.erp.modules.notifications.domain.entity.NotificationPlatformLimit;
 import com.erp.modules.notifications.domain.enums.NotificationChannel;
+import com.erp.modules.notifications.repository.NotificationChannelSettingRepository;
 import com.erp.modules.notifications.repository.NotificationPlatformLimitRepository;
 import com.erp.modules.notifications.service.channel.ChannelAdapter;
 import com.erp.modules.notifications.service.channel.SendingLimits;
@@ -32,17 +34,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class PlatformSendingServiceImpl implements PlatformSendingService {
 
     private final NotificationPlatformLimitRepository limits;
+    private final NotificationChannelSettingRepository channels;
     private final OrganisationRepository organisations;
     private final List<ChannelAdapter> adapters;
     private final JdbcTemplate jdbc;
     private final AuditService audit;
 
     public PlatformSendingServiceImpl(NotificationPlatformLimitRepository limits,
+                                      NotificationChannelSettingRepository channels,
                                       OrganisationRepository organisations,
                                       List<ChannelAdapter> adapters,
                                       JdbcTemplate jdbc,
                                       AuditService audit) {
         this.limits = limits;
+        this.channels = channels;
         this.organisations = organisations;
         this.adapters = adapters;
         this.jdbc = jdbc;
@@ -67,10 +72,16 @@ public class PlatformSendingServiceImpl implements PlatformSendingService {
                 limits.findByOrganisationIdIsNotNullAndChannel(channel).stream().collect(
                         Collectors.toMap(NotificationPlatformLimit::getOrganisationId,
                                 Function.identity()));
+        Map<Long, NotificationChannelSetting> settings =
+                channels.findByOrganisationIdIsNotNullAndChannel(channel).stream().collect(
+                        Collectors.toMap(NotificationChannelSetting::getOrganisationId,
+                                Function.identity()));
         Map<Long, Usage> usage = usage(channel, day);
         List<TenantSending> tenants = organisations.findAll(Sort.by("name")).stream()
                 .map(o -> row(o, Optional.ofNullable(own.get(o.getId())), byDefault,
-                        usage.getOrDefault(o.getId(), Usage.NONE)))
+                        usage.getOrDefault(o.getId(), Usage.NONE),
+                        SendingLimits.ownDailyLimit(channel,
+                                Optional.ofNullable(settings.get(o.getId()))).orElse(null)))
                 .toList();
         return new PlatformSendingDto(day, SendingLimits.today(),
                 all.map(NotificationPlatformLimit::isStopped).orElse(false),
@@ -104,13 +115,13 @@ public class PlatformSendingServiceImpl implements PlatformSendingService {
     }
 
     private static TenantSending row(Organisation o, Optional<NotificationPlatformLimit> limit,
-                                     int byDefault, Usage usage) {
+                                     int byDefault, Usage usage, Integer ownAccountLimit) {
         Integer own = limit.map(NotificationPlatformLimit::getDailyLimit).orElse(null);
         return new TenantSending(o.getUid(), o.getName(),
                 limit.map(NotificationPlatformLimit::isStopped).orElse(false),
                 limit.map(NotificationPlatformLimit::getStopReason).orElse(null),
                 own, own == null ? byDefault : own,
-                usage.platform(), usage.own(), usage.last30Days());
+                usage.platform(), usage.own(), ownAccountLimit, usage.last30Days());
     }
 
     private Map<Long, Usage> usage(NotificationChannel channel, LocalDate day) {

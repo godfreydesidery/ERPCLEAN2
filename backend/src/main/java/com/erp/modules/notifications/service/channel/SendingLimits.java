@@ -1,8 +1,10 @@
 package com.erp.modules.notifications.service.channel;
 
+import com.erp.modules.notifications.domain.entity.NotificationChannelSetting;
 import com.erp.modules.notifications.domain.entity.NotificationPlatformLimit;
 import com.erp.modules.notifications.domain.enums.NotificationChannel;
 import com.erp.modules.notifications.domain.enums.SuppressionReason;
+import com.erp.modules.notifications.repository.NotificationChannelSettingRepository;
 import com.erp.modules.notifications.repository.NotificationPlatformLimitRepository;
 import com.erp.platform.common.time.BusinessZone;
 import java.time.Instant;
@@ -26,10 +28,13 @@ public class SendingLimits {
     public static final int BUILT_IN_DAILY_LIMIT = 200;
 
     private final NotificationPlatformLimitRepository limits;
+    private final NotificationChannelSettingRepository channels;
     private final JdbcTemplate jdbc;
 
-    public SendingLimits(NotificationPlatformLimitRepository limits, JdbcTemplate jdbc) {
+    public SendingLimits(NotificationPlatformLimitRepository limits,
+                         NotificationChannelSettingRepository channels, JdbcTemplate jdbc) {
         this.limits = limits;
+        this.channels = channels;
         this.jdbc = jdbc;
     }
 
@@ -62,7 +67,8 @@ public class SendingLimits {
                 : stoppedForAll(channel);
         SuppressionReason blocked = stopped ? SuppressionReason.PLATFORM_STOPPED : null;
         if (blocked == null) {
-            int limit = platformAccount ? dailyLimit(organisationId, channel) : Integer.MAX_VALUE;
+            int limit = platformAccount ? dailyLimit(organisationId, channel)
+                    : ownDailyLimit(organisationId, channel).orElse(Integer.MAX_VALUE);
             // One statement, so two messages at the same moment cannot both take the last place.
             int taken = jdbc.update("""
                     INSERT INTO notification_daily_usage AS u
@@ -94,6 +100,35 @@ public class SendingLimits {
                 WHERE organisation_id = ? AND channel = ? AND usage_date = ? AND account_owner = ?
                 """, permit.organisationId(), permit.channel().name(), permit.day(),
                 owner(permit.platformAccount()));
+    }
+
+    /** Messages a day through the tenant's own accounts; empty = no limit. */
+    public Optional<Integer> ownDailyLimit(Long organisationId, NotificationChannel channel) {
+        return ownDailyLimit(channel, channels.findByOrganisationIdAndChannel(organisationId, channel));
+    }
+
+    /**
+     * A tenant pays its provider for every message except email, so a fault must not send without
+     * end: the limit can be raised but not removed.
+     */
+    public static Optional<Integer> ownDailyLimit(NotificationChannel channel,
+                                                  Optional<NotificationChannelSetting> setting) {
+        return hasOwnLimit(channel)
+                ? Optional.of(setting.map(NotificationChannelSetting::getOwnDailyLimit)
+                        .orElse(BUILT_IN_DAILY_LIMIT))
+                : Optional.empty();
+    }
+
+    public static boolean hasOwnLimit(NotificationChannel channel) {
+        return channel != NotificationChannel.EMAIL;
+    }
+
+    /** Messages sent today through the tenant's own accounts. */
+    public int ownSentToday(Long organisationId, NotificationChannel channel) {
+        return jdbc.queryForObject("""
+                SELECT COALESCE(SUM(used), 0) FROM notification_daily_usage
+                WHERE organisation_id = ? AND channel = ? AND usage_date = ? AND account_owner = 'OWN'
+                """, Integer.class, organisationId, channel.name(), today());
     }
 
     private int dailyLimit(Long organisationId, NotificationChannel channel) {

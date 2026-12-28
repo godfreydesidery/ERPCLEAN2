@@ -110,7 +110,9 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                 : adapters.stream().map(ChannelAdapter::channel).distinct()
                         .map(channel -> new ChannelChoice(channel, mode(caller, channel),
                                 routes.platformReady(caller.organisationId(), channel),
-                                SendingRoutes.opensToTenants(channel)))
+                                SendingRoutes.opensToTenants(channel),
+                                limits.ownDailyLimit(caller.organisationId(), channel).orElse(null),
+                                limits.ownSentToday(caller.organisationId(), channel)))
                         .toList();
         List<Provider> providers = adapters.stream().map(a -> new Provider(a.channel(), a.code(),
                 a.displayName(), a.fields().stream().map(f -> new ProviderField(f.key(), f.label(),
@@ -239,6 +241,28 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         audit.record(AuditEvent.of(AuditActions.NOTIFICATION_CHANNEL_CHANGE,
                         "notification_channel_settings", setting.getId(), setting.getUid())
                 .detail(Map.of("channel", channel.name(), "mode", mode.name())));
+        return list(Owner.TENANT);
+    }
+
+    @Override
+    @Transactional
+    public NotificationAccountsDto limitOwn(NotificationChannel channel, Integer dailyLimit) {
+        Caller caller = caller(Owner.TENANT);
+        caller.requireWholeTenant();
+        if (!SendingLimits.hasOwnLimit(channel)
+                || adapters.stream().noneMatch(a -> a.channel() == channel)) {
+            throw new IllegalArgumentException("This channel has no daily limit to set.");
+        }
+        NotificationChannelSetting setting = channels
+                .findByOrganisationIdAndChannel(caller.organisationId(), channel)
+                .orElseGet(() -> new NotificationChannelSetting(caller.organisationId(), channel,
+                        NotificationChannelSetting.defaultMode(channel), caller.userId()));
+        setting.limitTo(dailyLimit, caller.userId());
+        channels.saveAndFlush(setting);
+        audit.record(AuditEvent.of(AuditActions.NOTIFICATION_CHANNEL_CHANGE,
+                        "notification_channel_settings", setting.getId(), setting.getUid())
+                .detail(Map.of("channel", channel.name(),
+                        "dailyLimit", dailyLimit == null ? "default" : dailyLimit.toString())));
         return list(Owner.TENANT);
     }
 
