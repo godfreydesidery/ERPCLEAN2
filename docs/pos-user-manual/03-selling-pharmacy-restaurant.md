@@ -305,7 +305,7 @@ If a table should not pay it, open **More → Remove service charge** and say wh
 
 *Only where the restaurant uses tips.* A tip belongs to the **waiter**. It is not part of the bill and it is not a sale.
 
-- **With the payment:** on the **Payment** screen press **Add** beside **Tip**, type the tip under cash, mobile or card, and **Save**. The screen shows the change to give after the tip.
+- **With the payment:** on the **Payment** screen press **Add** beside **Tip**, type the tip under cash, mobile or card, and **Save**. A mobile tip asks for its number; press **Not available** if there is none. The screen shows the change to give after the tip.
 - **After the payment:** in **Orders**, under **Completed today**, press **Tip** on the paid order. This works while your shift is open. A tip typed wrongly can be taken off in the same window, with a reason and a manager.
 - If the tip looks too large, the till asks whether it is right. Read the figure again.
 

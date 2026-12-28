@@ -975,6 +975,12 @@ class AppLocalizationsSw extends AppLocalizations {
   String get payTxnRefRequired => 'Kumbukumbu ya muamala (lazima)';
 
   @override
+  String get payTxnRef => 'Kumbukumbu ya muamala';
+
+  @override
+  String get payRefNotAvailable => 'Haipo';
+
+  @override
   String get payApprovalOptional => 'Namba ya idhini (si lazima)';
 
   @override

@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pos_app/features/payment/payment_sheet.dart';
+import 'package:pos_app/features/restaurant/tips.dart';
+import 'package:pos_app/l10n/l10n.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/sale.dart';
+import 'package:pos_app/models/restaurant_extras.dart';
 import 'package:pos_app/widgets/ui.dart';
 
 /// POS-G02: online mobile-money and card tenders were posted with no
@@ -75,6 +78,42 @@ void main() {
       expect(cont.onPressed, isNull);
     });
 
+    for (final lang in ['en', 'sw']) {
+      testWidgets('Not available saves NA in one tap at 360x640 with the keyboard, $lang',
+          (t) async {
+        L10n.setUiLanguage(lang);
+        addTearDown(() => L10n.setUiLanguage('en'));
+        t.view.physicalSize = const Size(360, 640);
+        t.view.devicePixelRatio = 1;
+        t.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(t.view.reset);
+        String? got;
+        await t.pumpWidget(MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async => got = await askTenderReference(context,
+                    type: TenderType.mobileMoney,
+                    amount: 14000,
+                    currency: 'TZS',
+                    required: true),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ));
+        await t.tap(find.text('open'));
+        await t.pumpAndSettle();
+        await t.tap(find.text(L10n.of(lang).payRefNotAvailable));
+        await t.pumpAndSettle();
+        expect(t.takeException(), isNull);
+        expect(got, kNoReference);
+        final paid = withTenderReference(
+            PosTender(tenderType: TenderType.mobileMoney, amount: 14000), got!);
+        expect(paid.toJson()['mobileMoneyRef'], 'NA');
+      });
+    }
+
     testWidgets('returns the reference keyed', (t) async {
       String? got;
       await t.pumpWidget(MaterialApp(
@@ -111,9 +150,34 @@ void main() {
       ));
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
+      expect(find.text('Not available'), findsNothing);
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
       expect(got, '');
     });
+  });
+
+  testWidgets('a mobile money tip with no number: Not available fills in NA', (t) async {
+    List<TipEntry>? got;
+    await t.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => got = await askTips(context, total: 100000, currency: 'TZS'),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+    expect(find.text('Not available'), findsNothing);
+    await t.enterText(find.byKey(const ValueKey('tip-MOBILE_MONEY')), '1000');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not available'));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(OrbixButton, 'Save'));
+    await t.pumpAndSettle();
+    expect(got!.single.reference, 'NA');
   });
 }

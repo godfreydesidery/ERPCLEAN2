@@ -261,6 +261,8 @@
   "payMobileRefBody": "{type} {amount}. Andika namba ya muamala kutoka kwenye ujumbe wa malipo.",
   "payCardRefBody": "{type} {amount}. Andika namba ya idhini kutoka kwenye karatasi ya kadi, au ruka.",
   "payTxnRefRequired": "Kumbukumbu ya muamala (lazima)",
+  "payTxnRef": "Kumbukumbu ya muamala",
+  "payRefNotAvailable": "Haipo",
   "payApprovalOptional": "Namba ya idhini (si lazima)",
   "payCardApprovalRequired": "Namba ya idhini ya kadi (lazima)",
   "paySkip": "Ruka",
