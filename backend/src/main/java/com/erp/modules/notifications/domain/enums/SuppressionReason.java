@@ -9,5 +9,11 @@ public enum SuppressionReason {
     CHANNEL_DISABLED,
     NO_EMAIL,
     COMPANY_TYPE_OFF,
-    NO_AUDIENCE
+    NO_AUDIENCE,
+    /** The tenant has the channel turned off. */
+    CHANNEL_OFF,
+    /** No sending account is turned on for the channel. */
+    NO_ACCOUNT,
+    /** This alert is not sent by email one by one; it waits for the daily summary. */
+    AWAITING_SUMMARY
 }

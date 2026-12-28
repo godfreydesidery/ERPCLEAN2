@@ -99,6 +99,7 @@ public abstract class PostgresIntegrationTest {
         // DomainEventDispatcher.dispatchOne(...); the @Scheduled poller would otherwise race the
         // test for the same event row (intermittent optimistic-lock failures). ADR-0009 D-4.
         registry.add("erp.outbox.scheduling-enabled", () -> "false");
+        registry.add("erp.secrets.key", () -> "integration-test-only-secret-key-0001");
     }
 
     /**

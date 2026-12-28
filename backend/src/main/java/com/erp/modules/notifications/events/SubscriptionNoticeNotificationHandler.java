@@ -3,6 +3,7 @@ package com.erp.modules.notifications.events;
 import com.erp.modules.iam.domain.entity.AppUser;
 import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.notifications.service.AudienceResolver;
+import com.erp.modules.notifications.service.PlatformMailer;
 import com.erp.modules.subscription.domain.dto.SubscriptionNoticePayload;
 import com.erp.platform.events.DomainEvent;
 import com.erp.platform.events.DomainEventHandler;
@@ -14,10 +15,6 @@ import java.util.List;
 import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -31,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
  * same state on its banner and its subscription page. Each notice is published once - the
  * subscription run checks the outbox for its key before publishing - so this handler only sends.
  * Recipients: active users holding {@code COMPANY.MANAGE} in the tenant's primary company, with an
- * email address. No SMTP configured = nothing is sent. Best effort: a mail failure is logged, never
+ * email address. No email account = nothing is sent. Best effort: a mail failure is logged, never
  * retried (a retry would repeat the email to those who did get it).
  */
 @Component
@@ -45,22 +42,19 @@ public class SubscriptionNoticeNotificationHandler implements DomainEventHandler
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
 
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final PlatformMailer mailer;
     private final AudienceResolver audience;
     private final AppUserRepository users;
     private final ObjectMapper objectMapper;
-    private final String from;
 
-    public SubscriptionNoticeNotificationHandler(ObjectProvider<JavaMailSender> mailSender,
+    public SubscriptionNoticeNotificationHandler(PlatformMailer mailer,
                                                  AudienceResolver audience,
                                                  AppUserRepository users,
-                                                 ObjectMapper objectMapper,
-                                                 @Value("${erp.mail.from:}") String from) {
-        this.mailSender = mailSender;
+                                                 ObjectMapper objectMapper) {
+        this.mailer = mailer;
         this.audience = audience;
         this.users = users;
         this.objectMapper = objectMapper;
-        this.from = from == null ? "" : from.strip();
     }
 
     @Override
@@ -71,8 +65,7 @@ public class SubscriptionNoticeNotificationHandler implements DomainEventHandler
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void handle(DomainEvent event) {
-        JavaMailSender sender = mailSender.getIfAvailable();
-        if (sender == null || event.getCompanyId() == null) {
+        if (event.getCompanyId() == null || !mailer.available()) {
             return;
         }
         SubscriptionNoticePayload p;
@@ -94,14 +87,7 @@ public class SubscriptionNoticeNotificationHandler implements DomainEventHandler
             return;
         }
         try {
-            SimpleMailMessage msg = new SimpleMailMessage();
-            msg.setTo(to.toArray(String[]::new));
-            if (!from.isEmpty()) {
-                msg.setFrom(from);
-            }
-            msg.setSubject(subject(p));
-            msg.setText(body(p));
-            sender.send(msg);
+            mailer.send(to, subject(p), body(p));
         } catch (Exception ex) {
             log.warn("Subscription notice {}: email not sent: {}", p.noticeKey(), ex.toString());
         }

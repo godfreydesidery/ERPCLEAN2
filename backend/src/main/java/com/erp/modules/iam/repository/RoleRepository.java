@@ -33,6 +33,15 @@ public interface RoleRepository extends JpaRepository<Role, Long> {
     java.util.List<Role> findVisibleTo(
             @org.springframework.data.repository.query.Param("organisationId") Long organisationId);
 
+    /** Active roles a tenant can see that carry {@code permissionCode} (who can be sent an alert). */
+    @org.springframework.data.jpa.repository.Query(
+            "SELECT DISTINCT r FROM Role r JOIN r.permissions p WHERE p.code = :permissionCode "
+          + "AND r.status = com.erp.platform.common.domain.MasterStatus.ACTIVE "
+          + "AND (r.organisationId IS NULL OR r.organisationId = :organisationId) ORDER BY r.name")
+    java.util.List<Role> findVisibleWithPermission(
+            @org.springframework.data.repository.query.Param("permissionCode") String permissionCode,
+            @org.springframework.data.repository.query.Param("organisationId") Long organisationId);
+
     @org.springframework.data.jpa.repository.Query(
             "SELECT r FROM Role r WHERE r.uid = :uid "
           + "AND (r.organisationId IS NULL OR r.organisationId = :organisationId)")

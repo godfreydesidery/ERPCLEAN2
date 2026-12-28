@@ -1,7 +1,9 @@
 package com.erp.api;
 
 import com.erp.modules.notifications.domain.dto.NotificationDeliveryDto;
+import com.erp.modules.notifications.domain.dto.AlertRecipientOptionsDto;
 import com.erp.modules.notifications.domain.dto.NotificationTypeDto;
+import com.erp.modules.notifications.domain.dto.SaveAlertSettingsRequest;
 import com.erp.modules.notifications.domain.dto.SetCompanyTypeStateRequest;
 import com.erp.modules.notifications.service.NotificationDeliveryQuery;
 import com.erp.modules.notifications.service.NotificationTypeService;
@@ -68,6 +70,25 @@ public class NotificationAdminController {
         scopeGuard.assertCanActIn(principal, principal != null ? principal.companyId() : null);
         return ApiResponse.ok(typeService.setCompanyTypeState(
                 typeKey, principal.companyId(), req, principal.userId()));
+    }
+
+    /** Email, required flag and email recipients of one alert, for the active company. */
+    @PutMapping("/types/{typeKey}/settings")
+    @PreAuthorize("@perm.has('NOTIFICATION.ADMIN')")
+    public NotificationTypeDto saveTypeSettings(@PathVariable String typeKey,
+                                                @Valid @RequestBody SaveAlertSettingsRequest req) {
+        RequestContext.Principal principal = RequestContext.get();
+        scopeGuard.assertCanActIn(principal, principal != null ? principal.companyId() : null);
+        return typeService.saveSettings(typeKey, principal.companyId(), req, principal.userId());
+    }
+
+    /** The roles and people who may be chosen to receive the alert. */
+    @GetMapping("/types/{typeKey}/recipient-options")
+    @PreAuthorize("@perm.has('NOTIFICATION.ADMIN')")
+    public AlertRecipientOptionsDto recipientOptions(@PathVariable String typeKey) {
+        RequestContext.Principal principal = RequestContext.get();
+        scopeGuard.assertCanActIn(principal, principal != null ? principal.companyId() : null);
+        return typeService.recipientOptions(typeKey, principal.companyId());
     }
 
     // ---- Delivery log ----

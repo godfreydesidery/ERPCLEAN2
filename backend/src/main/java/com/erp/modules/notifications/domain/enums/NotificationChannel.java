@@ -10,6 +10,8 @@ public enum NotificationChannel {
     EMAIL,
     /** Reserved — not sent in v1. */
     SMS,
+    /** Reserved — not sent yet. */
+    WHATSAPP,
     /** Reserved — not sent in v1. */
     PUSH,
     /** Reserved — not sent in v1. */

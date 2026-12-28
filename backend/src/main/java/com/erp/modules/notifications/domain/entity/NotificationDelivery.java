@@ -51,6 +51,10 @@ public class NotificationDelivery extends UidEntity {
     @Column(name = "completed_at")
     private Instant completedAt;
 
+    /** The sending account used; null for in-app rows and the server's own mail settings. */
+    @Column(name = "account_id")
+    private Long accountId;
+
     protected NotificationDelivery() { }
 
     /** Factory for a SENT in-app delivery (immediate). */
@@ -115,6 +119,10 @@ public class NotificationDelivery extends UidEntity {
         this.completedAt = Instant.now();
     }
 
+    /** Records which account the message was sent through (null = the server's own settings). */
+    public void sentThrough(Long accountId) { this.accountId = accountId; }
+
+    public Long    getAccountId()         { return accountId; }
     public Long    getNotificationId()    { return notificationId; }
     public Long    getCompanyId()         { return companyId; }
     public String  getTypeKey()           { return typeKey; }

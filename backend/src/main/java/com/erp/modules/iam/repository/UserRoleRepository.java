@@ -143,6 +143,17 @@ public interface UserRoleRepository extends JpaRepository<UserRole, Long> {
     List<Long> findUserIdsWithPermissionInCompany(@Param("companyId") Long companyId,
                                                   @Param("permissionCode") String permissionCode);
 
+    /** Users holding any of {@code roleIds} in the company, in any branch (chosen alert recipients). */
+    @Query("""
+            SELECT DISTINCT ur.userId
+            FROM UserRole ur
+            WHERE ur.revokedAt IS NULL
+              AND ur.companyId = :companyId
+              AND ur.role.id IN :roleIds
+            """)
+    List<Long> findUserIdsWithAnyRoleInCompany(@Param("companyId") Long companyId,
+                                               @Param("roleIds") java.util.Collection<Long> roleIds);
+
     /** One grant of one permission to one user. */
     interface PermissionHolder {
         String getUserUid();

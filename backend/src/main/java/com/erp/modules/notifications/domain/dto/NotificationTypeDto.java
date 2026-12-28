@@ -18,5 +18,11 @@ public record NotificationTypeDto(
         String bodyTemplate,
         String linkRouteTemplate,
         boolean companyEnabled,
-        String status
+        String status,
+        boolean required,
+        /** Whether this alert can be sent by email now. */
+        boolean emailAvailable,
+        /** Email goes only to these roles and people; both empty = everyone who holds the permission. */
+        java.util.List<String> emailRoleUids,
+        java.util.List<String> emailUserUids
 ) {}

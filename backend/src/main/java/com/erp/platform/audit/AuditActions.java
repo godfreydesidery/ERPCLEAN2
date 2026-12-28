@@ -605,6 +605,12 @@ public final class AuditActions {
 
     // ---- Notifications (ADR-0024) ----
     public static final String NOTIFICATION_TYPE_TOGGLE = "NOTIFICATION.TYPE.TOGGLE";
+    public static final String NOTIFICATION_TYPE_SETTINGS = "NOTIFICATION.TYPE.SETTINGS";
+    public static final String NOTIFICATION_ACCOUNT_CREATE = "NOTIFICATION.ACCOUNT.CREATE";
+    public static final String NOTIFICATION_ACCOUNT_CHANGE = "NOTIFICATION.ACCOUNT.CHANGE";
+    public static final String NOTIFICATION_ACCOUNT_STATUS = "NOTIFICATION.ACCOUNT.STATUS";
+    public static final String NOTIFICATION_ACCOUNT_TEST = "NOTIFICATION.ACCOUNT.TEST";
+    public static final String NOTIFICATION_CHANNEL_CHANGE = "NOTIFICATION.CHANNEL.CHANGE";
 
     // --- projects / job-costing (ADR-0033) ---
     public static final String PROJECT_CREATE          = "PROJECT.CREATE";

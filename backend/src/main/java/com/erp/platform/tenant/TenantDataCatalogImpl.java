@@ -81,7 +81,7 @@ class TenantDataCatalogImpl implements TenantDataCatalog {
      * also fails if a column that looks like a credential is NOT redacted.
      */
     private static final Pattern SECRET_NAME = Pattern.compile(
-            "(^|_)(secret|client_secret|secret_key|api_key|private_key|access_token|refresh_token)$");
+            "(^|_)(secret|secrets|client_secret|secret_key|api_key|private_key|access_token|refresh_token)$");
     private static final Set<String> HASH_COLUMNS_THAT_ARE_NOT_SECRETS = Set.of("content_hash");
 
     private final JdbcTemplate jdbc;
