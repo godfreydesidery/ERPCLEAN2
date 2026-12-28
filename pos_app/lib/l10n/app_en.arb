@@ -1296,6 +1296,14 @@
   "@payTxnRefRequired": {
     "description": "where: Tender reference dialog / debt payment > field label"
   },
+  "payTxnRef": "Transaction reference",
+  "@payTxnRef": {
+    "description": "where: Tender reference dialog (mobile money) > field label"
+  },
+  "payRefNotAvailable": "Not available",
+  "@payRefNotAvailable": {
+    "description": "where: Tender reference dialog and tips > button: the customer has no mobile money reference; saves NA"
+  },
   "payApprovalOptional": "Approval number (optional)",
   "@payApprovalOptional": {
     "description": "where: Tender reference dialog > field label (card)"

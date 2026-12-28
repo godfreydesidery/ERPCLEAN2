@@ -2663,8 +2663,13 @@ PosTender withTenderReference(PosTender t, String reference) {
 /// The ERP's column width for a tender reference.
 const int kTenderReferenceMax = 80;
 
-/// Asks for a tender's transaction reference. Returns the trimmed text, '' when
-/// an optional one was skipped, or null when the cashier cancelled.
+/// Saved as the reference when the cashier says there is none, so a payment
+/// without a number can be told from one nobody was asked about.
+const String kNoReference = 'NA';
+
+/// Asks for a tender's transaction reference. Returns the trimmed text,
+/// [kNoReference] when a required one is not available, '' when an optional one
+/// was skipped, or null when the cashier cancelled.
 Future<String?> askTenderReference(
   BuildContext context, {
   required TenderType type,
@@ -2687,6 +2692,7 @@ Future<String?> askTenderReference(
           Navigator.pop(context, ctrl.text.trim());
         }
         return AlertDialog(
+          scrollable: true,
           shape: RoundedRectangleBorder(borderRadius: AppRadii.brLg),
           title: Text(
               mobile ? context.l10n.payMobileRefTitle : context.l10n.payCardApprovalTitle),
@@ -2714,7 +2720,7 @@ Future<String?> askTenderReference(
                   ],
                   decoration: InputDecoration(
                     labelText: mobile
-                        ? context.l10n.payTxnRefRequired
+                        ? context.l10n.payTxnRef
                         : context.l10n.payApprovalOptional,
                   ),
                   onChanged: (_) => setState(() {}),
@@ -2730,7 +2736,12 @@ Future<String?> askTenderReference(
             if (!required)
               TextButton(
                   onPressed: () => Navigator.pop(context, ''),
-                  child: Text(context.l10n.paySkip)),
+                  child: Text(context.l10n.paySkip))
+            else
+              TextButton(
+                  key: const Key('tender-reference-none'),
+                  onPressed: () => Navigator.pop(context, kNoReference),
+                  child: Text(context.l10n.payRefNotAvailable)),
             OrbixButton(
                 label: context.l10n.commonContinue,
                 onPressed: (required && blank()) ? null : done),

@@ -16,6 +16,7 @@ import '../../state/pending_money_store.dart';
 import '../../state/providers.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
+import '../payment/payment_sheet.dart' show kNoReference;
 import 'money_entry.dart';
 
 /// Tips (ERP ADR-0085 A-5): for the waiter, never part of the bill.
@@ -158,6 +159,7 @@ class _TipsDialogState extends State<_TipsDialog> {
                             ? t.moneyReference
                             : t.moneyReferenceOptional),
                   ),
+                  if (type == TenderType.mobileMoney) _NoReferenceButton(_refs[type]!),
                 ],
               ],
             ],
@@ -330,10 +332,26 @@ class _PaidTipDialogState extends ConsumerState<_PaidTipDialog>
                   : t.moneyReferenceOptional,
               controller: _reference,
               inputFormatters: [LengthLimitingTextInputFormatter(80)]),
+          if (_type == TenderType.mobileMoney) _NoReferenceButton(_reference),
         ],
       ],
     );
   }
+}
+
+/// Fills a mobile money reference box with [kNoReference], for a customer who
+/// has no number to give.
+class _NoReferenceButton extends StatelessWidget {
+  const _NoReferenceButton(this.reference);
+  final TextEditingController reference;
+  @override
+  Widget build(BuildContext context) => Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+            key: const Key('tip-reference-none'),
+            onPressed: () => reference.text = kNoReference,
+            child: Text(context.l10n.payRefNotAvailable)),
+      );
 }
 
 /// A short reason, for taking something back. Null when backed out.
