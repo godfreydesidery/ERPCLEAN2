@@ -225,6 +225,14 @@ export class ShellComponent {
           permission: 'ORG.CREATE',
           keywords: ['email', 'smtp', 'sms', 'notifications'],
         },
+        {
+          label: 'Email usage and limits',
+          route: '/admin/platform/notification-sending',
+          icon: 'bi-speedometer2',
+          available: true,
+          permission: 'ORG.CREATE',
+          keywords: ['stop', 'daily limit', 'usage', 'notifications'],
+        },
       ],
     },
     {
@@ -707,6 +715,7 @@ export class ShellComponent {
     '/admin/platform/subscriptions',
     '/admin/platform/subscription-prices',
     '/admin/platform/notification-accounts',
+    '/admin/platform/notification-sending',
     '/admin/users',
     '/admin/roles',
     '/admin/audit',

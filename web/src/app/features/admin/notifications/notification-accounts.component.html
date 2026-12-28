@@ -50,7 +50,7 @@
                 }
               </fieldset>
               @if (c.mode === 'PLATFORM' && !c.platformReady) {
-                <p class="small text-muted mb-0 mt-2">The OrbixERP account is not set up yet, so nothing is sent by {{ channelText(c.channel) }}.</p>
+                <p class="small text-muted mb-0 mt-2">The OrbixERP account is not available now, so nothing is sent by {{ channelText(c.channel) }}.</p>
               }
               @if (c.mode === 'OWN') {
                 <p class="small text-muted mb-0 mt-2">If your own account stops working, nothing is sent through the OrbixERP account instead.</p>

@@ -174,3 +174,33 @@ export interface TestAccountResultDto {
   error: string | null;
   account: NotificationAccountDto;
 }
+
+/** Messages on one day: sent (or possibly sent), refused by the mail server, not sent. */
+export interface SendingCount {
+  used: number;
+  refused: number;
+  heldBack: number;
+}
+
+export interface TenantSendingDto {
+  organisationUid: string;
+  name: string;
+  stopped: boolean;
+  stopReason: string | null;
+  /** Null: the default applies. */
+  ownDailyLimit: number | null;
+  dailyLimit: number;
+  platform: SendingCount;
+  own: SendingCount;
+  last30Days: number;
+}
+
+/** One channel as the platform operator sees it. */
+export interface PlatformSendingDto {
+  day: string;
+  today: string;
+  stopped: boolean;
+  stopReason: string | null;
+  defaultDailyLimit: number;
+  tenants: TenantSendingDto[];
+}

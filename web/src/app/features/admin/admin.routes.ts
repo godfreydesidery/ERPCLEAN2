@@ -56,6 +56,13 @@ export const ADMIN_ROUTES: Routes = [
       import('./notifications/notification-accounts.component').then((m) => m.NotificationAccountsComponent),
   },
   {
+    // What each tenant sends, daily limits and stops. The server lets only root in.
+    path: 'platform/notification-sending',
+    canActivate: [requirePermission('ORG.CREATE')],
+    loadComponent: () =>
+      import('./notifications/platform-sending.component').then((m) => m.PlatformSendingComponent),
+  },
+  {
     // The tenant administrator's own subscription. Guard == backend @perm.has('COMPANY.MANAGE').
     path: 'my-subscription',
     canActivate: [requirePermission('COMPANY.MANAGE')],

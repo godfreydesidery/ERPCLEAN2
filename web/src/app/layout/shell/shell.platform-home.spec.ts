@@ -43,7 +43,7 @@ describe('ShellComponent — at home in the platform organisation', () => {
     expect(new Set(routes(f))).toEqual(
       new Set(['/admin/platform/tenants', '/admin/platform/subscriptions',
         '/admin/platform/subscription-prices',
-        '/admin/platform/notification-accounts', '/admin/users', '/admin/roles', '/admin/audit']));
+        '/admin/platform/notification-accounts', '/admin/platform/notification-sending', '/admin/users', '/admin/roles', '/admin/audit']));
     expect(f.nativeElement.querySelector('[data-testid="platform-home-banner"]')).not.toBeNull();
   });
 
