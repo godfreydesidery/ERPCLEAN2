@@ -70,7 +70,7 @@ public class SendingRoutes {
                 .orElse(NotificationChannelSetting.defaultMode(channel));
         return switch (mode) {
             case OFF -> blocked(organisationId, false, SuppressionReason.CHANNEL_OFF);
-            case PLATFORM -> opensToTenants(channel) ? platformAccounts(organisationId, channel)
+            case PLATFORM -> channel != NotificationChannel.WHATSAPP ? platformAccounts(organisationId, channel)
                     : blocked(organisationId, true, SuppressionReason.NO_ACCOUNT);
             case OWN -> own(organisationId, companyId, channel);
         };
@@ -87,16 +87,19 @@ public class SendingRoutes {
     /** Whether this tenant's messages can go through the platform's accounts now. */
     @Transactional(readOnly = true)
     public boolean platformReady(Long organisationId, NotificationChannel channel) {
-        return opensToTenants(channel) && !limits.platformStoppedFor(organisationId, channel)
+        return channel != NotificationChannel.WHATSAPP && !limits.platformStoppedFor(organisationId, channel)
                 && platformAccounts(organisationId, channel).blocked() == null;
     }
 
     /**
-     * Only email is free to share. Tenants may use the platform's SMS account once they can buy
-     * credit for it; until then the platform would pay for them.
+     * Whether tenants can choose the platform's account. Email always; SMS, which they prepay
+     * (ADR-0090), only while the platform has an SMS account turned on; WhatsApp never, because it
+     * goes out under the tenant's own number.
      */
-    public static boolean opensToTenants(NotificationChannel channel) {
-        return channel == NotificationChannel.EMAIL;
+    @Transactional(readOnly = true)
+    public boolean offeredToTenants(NotificationChannel channel) {
+        return channel == NotificationChannel.EMAIL || (channel != NotificationChannel.WHATSAPP
+                && platformAccounts(null, channel).blocked() == null);
     }
 
     private Route platformAccounts(Long organisationId, NotificationChannel channel) {

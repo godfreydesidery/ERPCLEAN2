@@ -1,5 +1,6 @@
 package com.erp.modules.notifications.service;
 
+import com.erp.modules.notifications.domain.enums.SuppressionReason;
 import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMessage;
 import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
@@ -25,6 +26,17 @@ public class PlatformMailer {
     /** Whether the platform can send email at all. */
     public boolean available() {
         return routes.platform().blocked() == null;
+    }
+
+    /** One message to one address. Throws when there is no account to send it, or sending is stopped. */
+    public void sendOne(OutboundMessage message) throws SendFailure {
+        SendingRoutes.Route route = routes.platform();
+        if (route.blocked() != null) {
+            throw SendFailure.refused(route.blocked() == SuppressionReason.PLATFORM_STOPPED
+                    ? "All email is stopped at the moment."
+                    : "The platform has no mail account turned on.", null);
+        }
+        mailer.send(route, message);
     }
 
     /** One message per address, so recipients do not see each other. Every address is tried; the last failure is thrown. */

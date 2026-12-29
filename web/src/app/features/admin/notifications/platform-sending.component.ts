@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Subscription } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
@@ -21,7 +21,7 @@ interface Dialog {
  */
 @Component({
   selector: 'app-platform-sending',
-  imports: [DatePipe, ModalComponent],
+  imports: [DatePipe, DecimalPipe, ModalComponent],
   templateUrl: './platform-sending.component.html',
 })
 export class PlatformSendingComponent implements OnInit {
@@ -33,7 +33,7 @@ export class PlatformSendingComponent implements OnInit {
   readonly data = signal<PlatformSendingDto | null>(null);
   readonly busy = signal(false);
   readonly channel = signal<'EMAIL' | 'SMS'>('EMAIL');
-  /** Tenants cannot use the platform's SMS account yet, and set the limit of their own, so here SMS has only the stop. */
+  /** SMS through the platform's account is prepaid (ADR-0090), so it also shows the messages left. */
   readonly sms = computed(() => this.channel() === 'SMS');
   readonly day = signal<string | null>(null);
   readonly search = signal('');
@@ -77,6 +77,11 @@ export class PlatformSendingComponent implements OnInit {
 
   nearLimit(t: TenantSendingDto): boolean {
     return this.isToday() && t.platform.used >= t.dailyLimit * 0.8;
+  }
+
+  /** "37", or "37 of 450" when the tenant set a limit for its own account. */
+  ownText(t: TenantSendingDto): string {
+    return t.ownAccountLimit === null ? `${t.own.used}` : `${t.own.used} of ${t.ownAccountLimit}`;
   }
 
   open(kind: Dialog['kind'], tenant: TenantSendingDto | null): void {

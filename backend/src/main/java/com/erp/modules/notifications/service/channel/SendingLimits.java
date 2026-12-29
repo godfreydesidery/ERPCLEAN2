@@ -12,6 +12,8 @@ import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The platform operator's stop switches and daily limits, and the count of what each tenant sends
@@ -30,12 +32,17 @@ public class SendingLimits {
     private final NotificationPlatformLimitRepository limits;
     private final NotificationChannelSettingRepository channels;
     private final JdbcTemplate jdbc;
+    private final SendingCredits credits;
+    private final TransactionTemplate tx;
 
     public SendingLimits(NotificationPlatformLimitRepository limits,
-                         NotificationChannelSettingRepository channels, JdbcTemplate jdbc) {
+                         NotificationChannelSettingRepository channels, JdbcTemplate jdbc,
+                         SendingCredits credits, PlatformTransactionManager transactions) {
         this.limits = limits;
         this.channels = channels;
         this.jdbc = jdbc;
+        this.credits = credits;
+        this.tx = new TransactionTemplate(transactions);
     }
 
     /** @param blocked why the message must not be sent, or null when it may */
@@ -60,26 +67,25 @@ public class SendingLimits {
                         .map(NotificationPlatformLimit::isStopped).orElse(false);
     }
 
-    /** Takes one place in the tenant's day, or says why there is none. Call outside a transaction. */
+    /**
+     * Takes one place in the tenant's day and, for a prepaid channel, one message from its balance
+     * (both or neither), or says why it cannot. Call outside a transaction.
+     */
     public Permit take(Long organisationId, NotificationChannel channel, boolean platformAccount) {
         LocalDate day = today();
         boolean stopped = platformAccount ? platformStoppedFor(organisationId, channel)
                 : stoppedForAll(channel);
         SuppressionReason blocked = stopped ? SuppressionReason.PLATFORM_STOPPED : null;
         if (blocked == null) {
-            int limit = platformAccount ? dailyLimit(organisationId, channel)
-                    : ownDailyLimit(organisationId, channel).orElse(Integer.MAX_VALUE);
-            // One statement, so two messages at the same moment cannot both take the last place.
-            int taken = jdbc.update("""
-                    INSERT INTO notification_daily_usage AS u
-                        (organisation_id, channel, usage_date, account_owner, used)
-                    VALUES (?, ?, ?, ?, 1)
-                    ON CONFLICT ON CONSTRAINT uq_notification_daily_usage
-                    DO UPDATE SET used = u.used + 1 WHERE u.used < ?
-                    """, organisationId, channel.name(), day, owner(platformAccount), limit);
-            if (taken == 0) {
-                blocked = SuppressionReason.DAILY_LIMIT;
-            }
+            blocked = tx.execute(status -> {
+                SuppressionReason no = place(organisationId, channel, platformAccount, day);
+                if (no == null && platformAccount && SendingCredits.prepaid(channel)
+                        && !credits.take(organisationId, channel)) {
+                    status.setRollbackOnly();   // the place in the day is not used either
+                    return SuppressionReason.NO_CREDIT;
+                }
+                return no;
+            });
         }
         if (blocked != null) {
             jdbc.update("""
@@ -93,13 +99,35 @@ public class SendingLimits {
         return new Permit(organisationId, channel, platformAccount, day, blocked);
     }
 
-    /** The provider clearly refused the message, so its place is given back. */
+    private SuppressionReason place(Long organisationId, NotificationChannel channel,
+                                    boolean platformAccount, LocalDate day) {
+        int limit = platformAccount ? dailyLimit(organisationId, channel)
+                : ownDailyLimit(organisationId, channel).orElse(Integer.MAX_VALUE);
+        // One statement, so two messages at the same moment cannot both take the last place.
+        int taken = jdbc.update("""
+                INSERT INTO notification_daily_usage AS u
+                    (organisation_id, channel, usage_date, account_owner, used)
+                VALUES (?, ?, ?, ?, 1)
+                ON CONFLICT ON CONSTRAINT uq_notification_daily_usage
+                DO UPDATE SET used = u.used + 1 WHERE u.used < ?
+                """, organisationId, channel.name(), day, owner(platformAccount), limit);
+        return taken == 0 ? SuppressionReason.DAILY_LIMIT : null;
+    }
+
+    /** The provider clearly refused the message, so its place and its message are given back. */
     public void refused(Permit permit) {
+        tx.executeWithoutResult(status -> giveBack(permit));
+    }
+
+    private void giveBack(Permit permit) {
         jdbc.update("""
                 UPDATE notification_daily_usage SET used = GREATEST(used - 1, 0), refused = refused + 1
                 WHERE organisation_id = ? AND channel = ? AND usage_date = ? AND account_owner = ?
                 """, permit.organisationId(), permit.channel().name(), permit.day(),
                 owner(permit.platformAccount()));
+        if (permit.platformAccount() && SendingCredits.prepaid(permit.channel())) {
+            credits.giveBack(permit.organisationId(), permit.channel());
+        }
     }
 
     /** Messages a day through the tenant's own accounts; empty = no limit. */

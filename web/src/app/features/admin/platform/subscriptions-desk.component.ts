@@ -4,10 +4,13 @@ import { RouterLink } from '@angular/router';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   DueTenant,
+  SubscriptionInvoice,
   SubscriptionOverview,
   SubscriptionStage,
   UpgradeRequest,
+  daysBetween,
   formatMoney,
+  localToday,
   stageLabel,
   stageTagClass,
 } from './subscription.model';
@@ -19,7 +22,7 @@ const STAGE_ORDER: SubscriptionStage[] = ['TRIAL', 'ACTIVE', 'GRACE', 'READ_ONLY
 
 /**
  * Platform console: the subscriptions desk (ADR-0075). Overview figures, tenants due soon (or
- * already lapsing) and tenant upgrade requests. Reading needs ORG.CREATE (route guard); handling
+ * already lapsing), unpaid one-off and SMS invoices (ADR-0089, ADR-0090) and tenant upgrade requests. Reading needs ORG.CREATE (route guard); handling
  * an upgrade request needs ORG.SUSPEND. Server error strings are shown as given.
  */
 @Component({
@@ -43,6 +46,8 @@ export class SubscriptionsDeskComponent implements OnInit {
   readonly days = signal(14);
   readonly due = signal<DueTenant[]>([]);
   readonly dueState = signal<'loading' | 'ready' | 'error'>('loading');
+  readonly unpaid = signal<SubscriptionInvoice[]>([]);
+  readonly unpaidState = signal<'loading' | 'ready' | 'error'>('loading');
   readonly requests = signal<UpgradeRequest[]>([]);
   readonly requestsState = signal<'loading' | 'ready' | 'error'>('loading');
   readonly showHandled = signal(false);
@@ -60,6 +65,7 @@ export class SubscriptionsDeskComponent implements OnInit {
   ngOnInit(): void {
     this.loadOverview();
     this.loadDue();
+    this.loadUnpaid();
     this.loadRequests();
   }
 
@@ -83,6 +89,23 @@ export class SubscriptionsDeskComponent implements OnInit {
       },
       error: () => this.dueState.set('error'),
     });
+  }
+
+  loadUnpaid(): void {
+    this.unpaidState.set('loading');
+    this.service.unpaidOneOff().subscribe({
+      next: (list) => {
+        this.unpaid.set(list);
+        this.unpaidState.set('ready');
+      },
+      error: () => this.unpaidState.set('error'),
+    });
+  }
+
+  /** "9 days overdue", or empty while it is not overdue. */
+  overdue(inv: SubscriptionInvoice): string {
+    const days = daysBetween(inv.dueOn, localToday());
+    return days <= 0 ? '' : days === 1 ? '1 day overdue' : `${days} days overdue`;
   }
 
   setDays(value: unknown): void {

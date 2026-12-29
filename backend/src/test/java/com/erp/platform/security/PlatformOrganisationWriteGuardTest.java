@@ -20,6 +20,18 @@ class PlatformOrganisationWriteGuardTest {
     }
 
     @Test
+    @DisplayName("the operator can save sending accounts, limits, SMS bundles and balances at home")
+    void platformSendingAllowed() {
+        for (String path : java.util.List.of("/api/v1/platform/notification-accounts",
+                "/api/v1/platform/notification-sending/EMAIL/default-limit",
+                "/api/v1/platform/notification-sending/SMS/tenants/uid/X/credit/adjustments",
+                "/api/v1/subscription-sms-bundles")) {
+            assertThat(PlatformOrganisationWriteGuard.isAllowed(path)).as(path).isTrue();
+        }
+        assertThat(PlatformOrganisationWriteGuard.isAllowed("/api/v1/platformx")).isFalse();
+    }
+
+    @Test
     @DisplayName("tenant-only and business writes stay refused at home")
     void businessWritesRefused() {
         assertThat(PlatformOrganisationWriteGuard.isAllowed("/api/v1/my-subscription/upgrade-requests"))

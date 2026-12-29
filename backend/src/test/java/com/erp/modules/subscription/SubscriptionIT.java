@@ -2,18 +2,29 @@ package com.erp.modules.subscription;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.erp.modules.iam.domain.entity.AppUser;
 import com.erp.modules.iam.repository.AppUserRepository;
 import com.erp.modules.iam.repository.BranchRepository;
 import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.notifications.events.SubscriptionOperatorSummaryHandler;
+import com.erp.modules.notifications.service.PlatformMailer;
 import com.erp.modules.subscription.domain.enums.CapResource;
 import com.erp.modules.subscription.service.SubscriptionBillingService;
 import com.erp.modules.subscription.service.SubscriptionGate;
 import com.erp.platform.bootstrap.TenantProvisioningService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.support.IamTestData;
+import com.erp.platform.events.DomainEvent;
+import com.erp.platform.events.DomainEventRepository;
+import com.erp.platform.events.DomainEventType;
+import com.erp.platform.security.PlatformOrganisationRegistry;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.jwt.JwtService;
 import com.erp.support.PostgresIntegrationTest;
@@ -61,6 +72,8 @@ class SubscriptionIT extends PostgresIntegrationTest {
     @Autowired private CompanyRepository companies;
     @Autowired private SubscriptionBillingService billing;
     @Autowired private SubscriptionGate gate;
+    @Autowired private PlatformOrganisationRegistry platformRegistry;
+    @Autowired private DomainEventRepository events;
 
     private record T(Long orgId, String orgUid, Long companyId, String companyUid,
                      String branchUid, String token) {
@@ -81,6 +94,7 @@ class SubscriptionIT extends PostgresIntegrationTest {
     void tearDown() {
         RequestContext.clear();
         testData.clearAll();
+        platformRegistry.reload();   // cached for the whole context: forget this test's platform
     }
 
     @Test
@@ -337,6 +351,34 @@ class SubscriptionIT extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM domain_events WHERE event_type = ? "
                 + "AND payload ->> 'noticeKey' LIKE ?", Long.class, "SUBSCRIPTION.NOTICE",
                 "%:due-3:%")).as("one reminder, however often the run goes").isEqualTo(1L);
+    }
+
+    @Test
+    @DisplayName("the nightly run queues the operator's summary, and it is emailed to the operator")
+    void nightlyOperatorSummary() throws Exception {
+        // The summary is raised under the platform organisation, so one has to exist.
+        jdbc.update("UPDATE organisations SET alias = ? WHERE id = ?",
+                PlatformOrganisationRegistry.PLATFORM_ALIAS, operator.orgId());
+        platformRegistry.reload();
+        assign(terms("BASIC", null, TODAY.plusDays(3)));
+
+        billing.runLifecycle(TODAY);
+
+        List<DomainEvent> raised = events.findAll().stream()
+                .filter(e -> DomainEventType.SUBSCRIPTION_OPERATOR_SUMMARY.equals(e.getEventType()))
+                .toList();
+        assertThat(raised).hasSize(1);
+        DomainEvent summary = raised.get(0);
+        assertThat(summary.getAggregateId()).isEqualTo(operator.orgId());
+        assertThat(summary.getAggregateUid()).isEqualTo(operator.orgUid());
+        assertThat(summary.getCompanyId()).isEqualTo(operator.companyId());
+
+        PlatformMailer mailer = mock(PlatformMailer.class);
+        when(mailer.available()).thenReturn(true);
+        new SubscriptionOperatorSummaryHandler(mailer, json, "operator@example.com").handle(summary);
+        String tenantName = organisations.findById(tenant.orgId()).orElseThrow().getName();
+        verify(mailer).send(eq(List.of("operator@example.com")), contains("(1)"),
+                contains(tenantName));
     }
 
     @Test

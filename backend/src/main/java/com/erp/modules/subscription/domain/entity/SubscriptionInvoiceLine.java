@@ -1,10 +1,7 @@
 package com.erp.modules.subscription.domain.entity;
 
-import com.erp.modules.subscription.domain.enums.BillableItem;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
@@ -32,9 +29,9 @@ public class SubscriptionInvoiceLine {
     @Column(name = "line_no", nullable = false, updatable = false)
     private int lineNo;
 
-    @Enumerated(EnumType.STRING)
+    /** A {@code BillableItem} or, on a one-off invoice, a {@code OneOffItem}. */
     @Column(name = "item_code", nullable = false, updatable = false, length = 20)
-    private BillableItem item;
+    private String itemCode;
 
     @Column(name = "description", nullable = false, updatable = false, length = 200)
     private String description;
@@ -42,16 +39,25 @@ public class SubscriptionInvoiceLine {
     @Column(name = "amount", nullable = false, updatable = false, precision = 19, scale = 2)
     private BigDecimal amount;
 
+    /** Both null on a subscription invoice. */
+    @Column(name = "quantity", updatable = false, precision = 12, scale = 2)
+    private BigDecimal quantity;
+
+    @Column(name = "unit_price", updatable = false, precision = 19, scale = 2)
+    private BigDecimal unitPrice;
+
     protected SubscriptionInvoiceLine() {
         // JPA
     }
 
-    SubscriptionInvoiceLine(SubscriptionInvoice invoice, int lineNo, BillableItem item,
-                            String description, BigDecimal amount) {
+    SubscriptionInvoiceLine(SubscriptionInvoice invoice, int lineNo,
+                            SubscriptionInvoice.Charge charge, BigDecimal amount) {
         this.invoice = invoice;
         this.lineNo = lineNo;
-        this.item = item;
-        this.description = description;
+        this.itemCode = charge.itemCode();
+        this.description = charge.description();
+        this.quantity = charge.quantity();
+        this.unitPrice = charge.unitPrice();
         this.amount = amount;
     }
 }

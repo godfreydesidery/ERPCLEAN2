@@ -162,7 +162,9 @@ export interface NotificationAccountsDto {
   secretsReady: boolean;
   channels: { channel: string; mode: ChannelMode; platformReady: boolean; platformOffered: boolean;
     /** Messages a day through the tenant's own accounts; null: no limit. */
-    ownDailyLimit: number | null; ownSentToday: number }[];
+    ownDailyLimit: number | null; ownSentToday: number;
+    /** Prepaid messages left for the OrbixERP account; null: the channel is not prepaid. */
+    credit: number | null }[];
   providers: NotificationProvider[];
   accounts: NotificationAccountDto[];
 }
@@ -203,6 +205,8 @@ export interface TenantSendingDto {
   /** Set by the tenant for its own accounts; null: no limit. */
   ownAccountLimit: number | null;
   last30Days: number;
+  /** Prepaid messages left; null: it never had any. Always null for email. */
+  credit: number | null;
 }
 
 /** One channel as the platform operator sees it. */

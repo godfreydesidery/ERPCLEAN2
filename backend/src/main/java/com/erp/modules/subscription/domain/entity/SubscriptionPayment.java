@@ -14,7 +14,8 @@ import lombok.Getter;
 
 /**
  * A payment the platform operator recorded against a tenant's subscription (ADR-0069 D-8).
- * Append-only: getters only, no version, a correction is a new row.
+ * Append-only: getters only, no version, a correction is a new row. A payment on a one-off invoice
+ * (ADR-0089) has no paid-until date; it can be cancelled, by the repository, and stays on record.
  */
 @Getter
 @Entity
@@ -40,7 +41,7 @@ public class SubscriptionPayment {
     @Column(name = "paid_on", nullable = false, updatable = false)
     private LocalDate paidOn;
 
-    @Column(name = "paid_until", nullable = false, updatable = false)
+    @Column(name = "paid_until", updatable = false)
     private LocalDate paidUntil;
 
     @Column(name = "reference", updatable = false, length = 100)
@@ -58,6 +59,13 @@ public class SubscriptionPayment {
     /** ADR-0075: the invoice this payment settles; null for a payment recorded without one. */
     @Column(name = "invoice_id", updatable = false)
     private Long invoiceId;
+
+    /** Set when it no longer counts. Written only by the repository's cancel statement. */
+    @Column(name = "cancelled_at", insertable = false, updatable = false)
+    private Instant cancelledAt;
+
+    @Column(name = "cancel_reason", insertable = false, updatable = false, length = 300)
+    private String cancelReason;
 
     protected SubscriptionPayment() {
         // JPA

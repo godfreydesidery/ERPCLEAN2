@@ -55,8 +55,18 @@ public interface ChannelAdapter {
      *
      * @param senderName shown as the sender, may be null
      * @param replyTo    where a reply goes, may be null
+     * @param attachment email only, may be null
      */
     record OutboundMessage(String to, String subject, String body, String senderName,
-                           String replyTo) {
+                           String replyTo, Attachment attachment) {
+
+        public OutboundMessage(String to, String subject, String body, String senderName,
+                               String replyTo) {
+            this(to, subject, body, senderName, replyTo, null);
+        }
+    }
+
+    /** A file sent with an email. */
+    record Attachment(String fileName, String contentType, byte[] content) {
     }
 }

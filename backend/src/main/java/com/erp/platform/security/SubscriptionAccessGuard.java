@@ -67,13 +67,16 @@ public class SubscriptionAccessGuard implements HandlerInterceptor {
     static final String AUTH_PREFIX = "/api/v1/auth";
     static final String RENDER_PREFIX = "/api/v1/documents/render";
     static final String UPGRADE_REQUESTS = "/api/v1/my-subscription/upgrade-requests";
+    /** ADR-0089: a tenant that owes must still be able to say where its invoices go. */
+    static final String BILLING_EMAIL = "/api/v1/my-subscription/billing-email";
 
     /** Writes still allowed while read-only. */
     static final List<String> READ_ONLY_ALLOWED_WRITES = List.of(
             AUTH_PREFIX,
             RENDER_PREFIX,
             "/api/v1/pos/offline-sync",
-            UPGRADE_REQUESTS);
+            UPGRADE_REQUESTS,
+            BILLING_EMAIL);
 
     /** Ruling C: ending the shift - its cash count, close and X/Z reports - is not selling. */
     static final Pattern SHIFT_CLOSE = Pattern.compile(
@@ -81,7 +84,7 @@ public class SubscriptionAccessGuard implements HandlerInterceptor {
 
     /** Ruling B: what a suspended tenant's administrators may still write. */
     static final List<String> SUSPENDED_ADMIN_WRITES = List.of(AUTH_PREFIX, RENDER_PREFIX,
-            UPGRADE_REQUESTS);
+            UPGRADE_REQUESTS, BILLING_EMAIL);
 
     static final String ADMIN_PERMISSION = "COMPANY.MANAGE";
 

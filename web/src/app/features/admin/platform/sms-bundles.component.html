@@ -1,0 +1,131 @@
+<section class="admin-page">
+  <header class="page-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1 class="h4 mb-1">SMS bundles</h1>
+      <p class="text-muted mb-0">The prepaid SMS messages you sell to tenants, for sending through the OrbixERP account. Messages never expire.</p>
+    </div>
+    @if (canEdit()) {
+      <button type="button" class="btn btn-primary" (click)="add()">Add bundle</button>
+    }
+  </header>
+
+  <div aria-live="polite">
+    @if (savedText(); as msg) { <p class="text-success" role="status">{{ msg }}</p> }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="state text-muted d-flex align-items-center gap-2" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading SMS bundles…
+      </p>
+    }
+    @case ('error') {
+      <p class="state text-danger" role="alert">
+        Could not load the SMS bundles. Please try again.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (bundles().length === 0) {
+        <p class="text-muted" data-testid="no-bundles">No SMS bundles yet. Until you add one, no SMS invoice can be issued.</p>
+      } @else {
+        <div class="erp-card">
+          <div class="erp-card__body">
+            <div class="erp-table-wrap">
+              <table class="erp-table" data-testid="bundles">
+                <caption class="sr-only">SMS bundles, smallest first</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Bundle</th>
+                    <th scope="col">Messages</th>
+                    <th scope="col">Price before VAT</th>
+                    <th scope="col">On sale</th>
+                    @if (canEdit()) { <th scope="col">Action</th> }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (b of bundles(); track b.uid) {
+                    <tr>
+                      <th scope="row">{{ b.name }}</th>
+                      <td>{{ b.messages | number }}</td>
+                      <td>{{ b.price | number: '1.2-2' }} {{ b.currencyCode }}</td>
+                      <td>
+                        <span [class]="'status-tag ' + (b.active ? 'status-tag--ok' : 'status-tag--neutral')">{{ b.active ? 'On sale' : 'Not sold' }}</span>
+                      </td>
+                      @if (canEdit()) {
+                        <td>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="edit(b)"
+                                  [attr.aria-label]="'Edit ' + b.name">Edit</button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      }
+      <p class="small text-muted mt-2">
+        Tenants see the bundles on sale and their prices, and contact you to buy. To sell one, open the tenant's
+        subscription and press New SMS invoice. A change applies to new invoices only.
+        <a routerLink="/admin/platform/tenants">Tenants</a>
+      </p>
+    }
+  }
+
+  @if (editing() !== null) {
+    <app-modal [title]="editing() ? 'Edit SMS bundle' : 'Add SMS bundle'" size="md" [busy]="saving()" (closed)="close()">
+      <form (ngSubmit)="save()" novalidate aria-label="SMS bundle">
+        <fieldset [disabled]="saving()">
+          <legend class="sr-only">SMS bundle</legend>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-7">
+              <label class="form-label small mb-1" for="sbName">Name <span aria-hidden="true">*</span></label>
+              <input id="sbName" name="sbName" type="text" class="form-control" maxlength="60" autocomplete="off" required
+                     placeholder="e.g. Small bundle"
+                     [ngModel]="form().name" (ngModelChange)="patch({ name: $event ?? '' })"
+                     [attr.aria-invalid]="submitted() && !nameOk() ? 'true' : null" />
+            </div>
+            <div class="col-sm-5">
+              <label class="form-label small mb-1" for="sbMessages">Messages <span aria-hidden="true">*</span></label>
+              <input id="sbMessages" name="sbMessages" type="number" min="1" max="10000000" step="1" class="form-control" required
+                     placeholder="1000"
+                     [ngModel]="form().messages" (ngModelChange)="patch({ messages: toNumber($event) })"
+                     [attr.aria-invalid]="submitted() && !messagesOk() ? 'true' : null" />
+            </div>
+            <div class="col-sm-7">
+              <label class="form-label small mb-1" for="sbPrice">Price before VAT <span aria-hidden="true">*</span></label>
+              <input id="sbPrice" name="sbPrice" type="number" min="0.01" step="0.01" class="form-control" required
+                     placeholder="30000"
+                     [ngModel]="form().price" (ngModelChange)="patch({ price: toNumber($event) })"
+                     [attr.aria-invalid]="submitted() && !priceOk() ? 'true' : null" />
+            </div>
+            <div class="col-sm-5">
+              <label class="form-label small mb-1" for="sbCurrency">Currency</label>
+              <select id="sbCurrency" name="sbCurrency" class="form-select"
+                      [ngModel]="form().currencyCode" (ngModelChange)="patch({ currencyCode: $event })">
+                @for (c of currencies(); track c) { <option [value]="c">{{ c }}</option> }
+              </select>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input id="sbActive" name="sbActive" type="checkbox" class="form-check-input"
+                       [ngModel]="form().active" (ngModelChange)="patch({ active: $event })" />
+                <label class="form-check-label" for="sbActive">Sell this bundle</label>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        @if (submitted() && errors().length > 0) {
+          <div role="alert"><ul class="text-danger small mb-2">@for (e of errors(); track e) { <li>{{ e }}</li> }</ul></div>
+        }
+        @if (saveError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="close()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

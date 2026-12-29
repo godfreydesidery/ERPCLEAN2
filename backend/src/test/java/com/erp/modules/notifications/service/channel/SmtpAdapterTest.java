@@ -56,6 +56,18 @@ class SmtpAdapterTest {
     }
 
     @Test
+    void anAttachmentTravelsWithTheText() throws Exception {
+        adapter.send(to(server.port(), Map.of()), new OutboundMessage("asha@example.com", "Invoice",
+                "See attached.", "Orbix", null,
+                new ChannelAdapter.Attachment("SUB-1.pdf", "application/pdf", new byte[] {37, 80, 68, 70, -30, -29, 0})));
+
+        assertThat(server.messages()).singleElement().asString()
+                .contains("multipart/mixed", "See attached.", "application/pdf", "SUB-1.pdf",
+                        java.util.Base64.getEncoder().encodeToString(
+                                new byte[] {37, 80, 68, 70, -30, -29, 0}));
+    }
+
+    @Test
     void aRefusedRecipientOrAClosedPortWasCertainlyNotSent() throws Exception {
         server.behave(Behaviour.REFUSE_RECIPIENT);
         assertThat(failure(to(server.port(), Map.of())).certainlyNotSent()).isTrue();

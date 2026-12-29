@@ -2,14 +2,18 @@ package com.erp.modules.subscription.service;
 
 import com.erp.modules.iam.domain.entity.Organisation;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.subscription.domain.dto.BillingEmailRequest;
 import com.erp.modules.subscription.domain.dto.CreateUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.DueTenantDto;
 import com.erp.modules.subscription.domain.dto.HandleUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.IssueInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueSmsInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.MySubscriptionDto;
 import com.erp.modules.subscription.domain.dto.PlanCatalogueDto;
 import com.erp.modules.subscription.domain.dto.SavePricesRequest;
 import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
+import com.erp.modules.subscription.domain.dto.SubscriptionInvoicePrintDto;
 import com.erp.modules.subscription.domain.dto.SubscriptionNoticePayload;
 import com.erp.modules.subscription.domain.dto.SubscriptionOperatorSummaryPayload;
 import com.erp.modules.subscription.domain.dto.SubscriptionOverviewDto;
@@ -19,6 +23,7 @@ import com.erp.modules.subscription.domain.dto.UpgradeRequestDto;
 import com.erp.modules.subscription.domain.dto.VoidInvoiceRequest;
 import com.erp.modules.subscription.domain.entity.OrganisationSubscription;
 import com.erp.modules.subscription.domain.entity.SubscriptionInvoice;
+import com.erp.modules.subscription.domain.entity.SubscriptionPayment;
 import com.erp.modules.subscription.domain.entity.SubscriptionPrice;
 import com.erp.modules.subscription.domain.entity.SubscriptionUpgradeRequest;
 import com.erp.modules.subscription.domain.enums.AddOn;
@@ -54,8 +59,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.TreeMap;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -88,6 +95,11 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
     private final AuditService audit;
     private final TransactionTemplate perTenant;
     private final int invoiceLeadDays;
+    private final SubscriptionBillingEmails emails;
+    private final SubscriptionPaymentMethodService paymentMethods;
+    private final SubscriptionHistory history;
+    private final OneOffInvoicing oneOff;
+    private final SmsBundleService smsBundles;
 
     public SubscriptionBillingServiceImpl(OrganisationSubscriptionRepository subscriptions,
                                           SubscriptionPriceRepository prices,
@@ -99,6 +111,10 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                                           SubscriptionGate gate, SubscriptionInvoicing invoicing,
                                           OutboxPublisher outbox, DomainEventRepository events,
                                           AuditService audit,
+                                          SubscriptionBillingEmails emails,
+                                          SubscriptionPaymentMethodService paymentMethods,
+                                          SubscriptionHistory history, OneOffInvoicing oneOff,
+                                          SmsBundleService smsBundles,
                                           PlatformTransactionManager transactionManager,
                                           @Value("${erp.subscriptions.invoice-lead-days:7}")
                                           int invoiceLeadDays) {
@@ -114,6 +130,11 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         this.outbox = outbox;
         this.events = events;
         this.audit = audit;
+        this.emails = emails;
+        this.paymentMethods = paymentMethods;
+        this.history = history;
+        this.oneOff = oneOff;
+        this.smsBundles = smsBundles;
         this.perTenant = new TransactionTemplate(transactionManager);
         this.invoiceLeadDays = Math.max(0, invoiceLeadDays);
     }
@@ -185,35 +206,140 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         LocalDate today = LocalDate.now(gate.zoneOf(org.getId()));
         SubscriptionInvoice invoice = invoicing.issue(sub, today,
                 request == null ? null : request.periodEnd(), true, actorId()).orElseThrow();
-        return SubscriptionInvoicing.toDto(invoice, org);
+        return history.toDto(invoice, org);
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionInvoiceDto issueOneOffInvoice(String organisationUid,
+                                                     IssueOneOffInvoiceRequest request) {
+        Organisation org = requireTenant(organisationUid);
+        return history.toDto(oneOff.issue(org, request, actorId()), org);
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionInvoiceDto issueSmsInvoice(String organisationUid,
+                                                  IssueSmsInvoiceRequest request) {
+        Organisation org = requireTenant(organisationUid);
+        return history.toDto(oneOff.issueSms(org, request, actorId()), org);
+    }
+
+    @Override
+    public List<SubscriptionInvoiceDto> unpaidOneOffInvoices() {
+        requireOperator();
+        List<SubscriptionInvoice> open = openOneOff();
+        Map<Long, Organisation> orgs = organisations.findAllById(open.stream()
+                        .map(SubscriptionInvoice::getOrganisationId).distinct().toList())
+                .stream().collect(Collectors.toMap(Organisation::getId, Function.identity()));
+        Map<Long, BigDecimal> paid = history.paidOn(open);
+        return open.stream().map(i -> SubscriptionHistory.toDto(i,
+                orgs.get(i.getOrganisationId()), paid)).toList();
+    }
+
+    /** Longest overdue first. */
+    private List<SubscriptionInvoice> openOneOff() {
+        return invoices.findByStatus(InvoiceStatus.OPEN).stream()
+                .filter(i -> !i.isSubscription())
+                .sorted(Comparator.comparing(SubscriptionInvoice::getDueOn)
+                        .thenComparing(SubscriptionInvoice::getId))
+                .toList();
     }
 
     @Override
     @Transactional
     public SubscriptionInvoiceDto voidInvoice(String invoiceUid, VoidInvoiceRequest request) {
         requireOperator();
-        SubscriptionInvoice invoice = invoices.findByUid(invoiceUid)
+        SubscriptionInvoice invoice = invoices.lockByUid(invoiceUid)
                 .orElseThrow(() -> new NotFoundException("Invoice not found."));
         if (!invoice.isOpen()) {
             throw new ConflictException("Invoice " + invoice.getInvoiceNo() + " is "
                     + invoice.getStatus().name().toLowerCase(Locale.ROOT)
                     + "; only an open invoice can be voided.");
         }
+        oneOff.requireNoPayments(invoice);
         String reason = request.reason().trim();
         invoice.voidIt(reason, actorId());
         invoices.save(invoice);
         invoicing.recordVoid(invoice, reason);
-        return SubscriptionInvoicing.toDto(invoice,
+        return history.toDto(invoice,
                 organisationOf(invoice.getOrganisationId()));
     }
 
     @Override
     public SubscriptionInvoiceDto invoice(String invoiceUid) {
-        requireOperator();
-        SubscriptionInvoice invoice = invoices.findByUid(invoiceUid)
-                .orElseThrow(() -> new NotFoundException("Invoice not found."));
-        return SubscriptionInvoicing.toDto(invoice,
+        SubscriptionInvoice invoice = requireInvoice(invoiceUid);
+        return history.toDto(invoice,
                 organisationOf(invoice.getOrganisationId()));
+    }
+
+    @Override
+    public SubscriptionInvoicePrintDto invoicePrint(String invoiceUid) {
+        SubscriptionInvoice invoice = requireInvoice(invoiceUid);
+        return emails.print(invoice, organisationOf(invoice.getOrganisationId()));
+    }
+
+    @Override
+    @Transactional
+    public void emailInvoice(String invoiceUid) {
+        SubscriptionInvoice invoice = requireInvoice(invoiceUid);
+        if (invoice.getStatus() == InvoiceStatus.VOID) {
+            throw new ConflictException("Invoice " + invoice.getInvoiceNo()
+                    + " is void, so it cannot be sent.");
+        }
+        requireRaised(emails.invoice(invoice, organisationOf(invoice.getOrganisationId()),
+                actorId()));
+    }
+
+    @Override
+    @Transactional
+    public void emailPayment(String organisationUid, String paymentUid) {
+        Organisation org = requireTenant(organisationUid);
+        SubscriptionPayment payment = payments.findByUid(paymentUid)
+                .filter(p -> p.getOrganisationId().equals(org.getId()))
+                .orElseThrow(() -> new NotFoundException("Payment not found."));
+        if (payment.getCancelledAt() != null) {
+            throw new ConflictException("This payment is cancelled, so it cannot be confirmed.");
+        }
+        SubscriptionInvoice settled = payment.getInvoiceId() == null ? null
+                : invoices.findAllById(List.of(payment.getInvoiceId())).stream().findFirst()
+                        .orElse(null);
+        requireRaised(emails.payment(payment, settled, org, actorId()));
+    }
+
+    @Override
+    @Transactional
+    public void setBillingEmail(String organisationUid, BillingEmailRequest request) {
+        changeBillingEmail(requireTenant(organisationUid), request);
+    }
+
+    private void changeBillingEmail(Organisation org, BillingEmailRequest request) {
+        OrganisationSubscription sub = subscriptions.findByOrganisationId(org.getId())
+                .orElseThrow(() -> new ConflictException(
+                        "There is no subscription plan yet. Until there is one, invoices go to the "
+                                + "administrators."));
+        String before = sub.getBillingEmail();
+        String after = blankToNull(request.billingEmail());
+        if (Objects.equals(before, after)) {
+            return;
+        }
+        sub.billingEmail(after, actorId());
+        subscriptions.save(sub);
+        audit.record(AuditEvent.of(AuditActions.ORG_SUBSCRIPTION_BILLING_EMAIL_CHANGE,
+                "organisations", org.getId(), org.getUid()).detail(Map.of(
+                        "before", String.valueOf(before), "after", String.valueOf(after))));
+    }
+
+    private SubscriptionInvoice requireInvoice(String invoiceUid) {
+        requireOperator();
+        return invoices.findByUid(invoiceUid)
+                .orElseThrow(() -> new NotFoundException("Invoice not found."));
+    }
+
+    private static void requireRaised(boolean raised) {
+        if (!raised) {
+            throw new ConflictException("This tenant has no active company, so nothing was sent.");
+        }
     }
 
     @Override
@@ -298,8 +424,11 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                     BigDecimal::add);
         }
         Map<String, BigDecimal> outstanding = new TreeMap<>();
-        for (SubscriptionInvoice inv : invoices.findByStatus(InvoiceStatus.OPEN)) {
-            outstanding.merge(inv.getCurrencyCode(), inv.getTotal(), BigDecimal::add);
+        List<SubscriptionInvoice> unpaid = invoices.findByStatus(InvoiceStatus.OPEN);
+        Map<Long, BigDecimal> paid = history.paidOn(unpaid);
+        for (SubscriptionInvoice inv : unpaid) {
+            outstanding.merge(inv.getCurrencyCode(), SubscriptionHistory.balance(inv, paid),
+                    BigDecimal::add);
         }
         long openRequests =
                 upgradeRequests.findByStatusOrderByCreatedAtAsc(UpgradeRequestStatus.OPEN).size();
@@ -365,25 +494,9 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
             if (platformRegistry.isPlatform(orgId)) {
                 continue;
             }
-            RequestContext.Principal previous = RequestContext.get();
-            try {
-                Optional<Long> companyId = subscriptions.primaryCompanyId(orgId);
-                RequestContext.set(RequestContext.Principal.system(companyId.orElse(null), null));
-                List<String> lines = perTenant.execute(tx -> runFor(orgId, companyId, today));
-                if (lines != null) {
-                    done.addAll(lines);
-                }
-            } catch (RuntimeException ex) {
-                log.error("Subscription run failed for organisation={}: {}", orgId, ex.toString(),
-                        ex);
-            } finally {
-                if (previous == null) {
-                    RequestContext.clear();
-                } else {
-                    RequestContext.set(previous);
-                }
-            }
+            asSystem(orgId, companyId -> done.addAll(runFor(orgId, companyId, today)));
         }
+        done.addAll(remindOfOneOffInvoices(today));
         try {
             perTenant.executeWithoutResult(tx -> publishOperatorSummary(today));
         } catch (RuntimeException ex) {
@@ -391,6 +504,52 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         }
         if (!done.isEmpty()) {
             log.info("Subscription run: {}", String.join("; ", done));
+        }
+        return done;
+    }
+
+    /** Work for one tenant in its own transaction; a failure is logged and the run goes on. */
+    private void asSystem(Long orgId, Consumer<Optional<Long>> work) {
+        RequestContext.Principal previous = RequestContext.get();
+        try {
+            Optional<Long> companyId = subscriptions.primaryCompanyId(orgId);
+            RequestContext.set(RequestContext.Principal.system(companyId.orElse(null), null));
+            perTenant.executeWithoutResult(tx -> work.accept(companyId));
+        } catch (RuntimeException ex) {
+            log.error("Subscription run failed for organisation={}: {}", orgId, ex.toString(), ex);
+        } finally {
+            if (previous == null) {
+                RequestContext.clear();
+            } else {
+                RequestContext.set(previous);
+            }
+        }
+    }
+
+    /** ADR-0089: reminders only; an unpaid one-off invoice never limits access. */
+    private List<String> remindOfOneOffInvoices(LocalDate asOf) {
+        List<SubscriptionInvoice> open;
+        try {
+            open = openOneOff();
+        } catch (RuntimeException ex) {
+            log.warn("Subscription run: could not list one-off invoices.", ex);
+            return List.of();
+        }
+        List<String> done = new ArrayList<>();
+        for (SubscriptionInvoice listed : open) {
+            asSystem(listed.getOrganisationId(), companyId -> {
+                // Read again, locked: it may have been paid or voided since the list was made.
+                SubscriptionInvoice invoice = invoices.lockById(listed.getId())
+                        .filter(SubscriptionInvoice::isOpen).orElse(null);
+                String which = invoice == null ? null : OneOffInvoicing.reminder(invoice,
+                        asOf != null ? asOf
+                                : LocalDate.now(gate.zoneOf(invoice.getOrganisationId())));
+                if (which != null && emails.reminder(invoice,
+                        organisationOf(invoice.getOrganisationId()), which)) {
+                    done.add("org " + invoice.getOrganisationId() + " reminder "
+                            + invoice.getInvoiceNo() + " " + which);
+                }
+            });
         }
         return done;
     }
@@ -413,7 +572,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         // 1. Issue the next invoice once it is within the lead time. A suspended tenant is not
         //    invoiced automatically: the operator restarts it ("Issue now" bills from today).
         Optional<SubscriptionInvoice> open =
-                invoices.findFirstByOrganisationIdAndStatus(orgId, InvoiceStatus.OPEN);
+                invoices.openSubscriptionInvoice(orgId);
         if (open.isEmpty() && stage != SubscriptionStage.SUSPENDED
                 && !today.isBefore(due.minusDays(invoiceLeadDays))) {
             open = invoicing.issue(sub, today, null, false, null);
@@ -422,6 +581,10 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
 
         // 2. The notice that applies today, published once per key (checked against the outbox).
         String bucket = noticeBucket(stage, (int) ChronoUnit.DAYS.between(today, due));
+        if ("due-7".equals(bucket) && open.isPresent()
+                && !open.get().getIssuedOn().isBefore(due.minusDays(7))) {
+            bucket = null;   // ADR-0089: the invoice was emailed this week and says the same
+        }
         if (bucket != null && companyId.isPresent()) {
             String kind = switch (stage) {
                 case GRACE -> SubscriptionNoticePayload.OVERDUE;
@@ -465,8 +628,12 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
     }
 
     private void publishOperatorSummary(LocalDate asOf) {
-        Optional<Long> platformOrg = platformRegistry.platformOrganisationId();
-        Optional<Long> companyId = platformOrg.flatMap(subscriptions::primaryCompanyId);
+        Organisation platform = platformRegistry.platformOrganisationId()
+                .map(this::organisationOf).orElse(null);
+        if (platform == null) {
+            return;
+        }
+        Optional<Long> companyId = subscriptions.primaryCompanyId(platform.getId());
         if (companyId.isEmpty()) {
             return;
         }
@@ -476,9 +643,10 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         }
         List<String> lines = due.stream().map(SubscriptionBillingServiceImpl::summaryLine).toList();
         LocalDate day = asOf != null ? asOf
-                : LocalDate.now(gate.zoneOf(platformOrg.get()));
+                : LocalDate.now(gate.zoneOf(platform.getId()));
         outbox.publish(DomainEventType.SUBSCRIPTION_OPERATOR_SUMMARY,
-                DomainEventType.AGG_SUBSCRIPTION, platformOrg.get(), null, companyId.get(), null,
+                DomainEventType.AGG_SUBSCRIPTION, platform.getId(), platform.getUid(),
+                companyId.get(), null,
                 new SubscriptionOperatorSummaryPayload(day, lines));
     }
 
@@ -511,7 +679,8 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
             return new MySubscriptionDto(null, null, SubscriptionStage.UNRESTRICTED.name(), null,
                     null, null, null, null, null, false, false, false, List.of(),
                     Arrays.stream(PlanModule.values()).map(PlanCatalogueDto.ModuleDto::of).toList(),
-                    List.of(), List.of(), List.of(), false, catalogue);
+                    List.of(), history.invoicesOf(org, false), history.paymentsOf(org, false), false,
+                    catalogue, null, paymentMethods.active(), smsBundles.active());
         }
         OrganisationSubscription sub = found.get();
         Entitlement e = Entitlement.of(sub, gate.zoneOf(org.getId()));
@@ -521,34 +690,40 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                 .toList();
         List<PlanCatalogueDto.ModuleDto> modules = Arrays.stream(PlanModule.values())
                 .filter(e::includes).map(PlanCatalogueDto.ModuleDto::of).toList();
-        List<SubscriptionInvoiceDto> invoiceList =
-                invoices.findByOrganisationIdOrderByPeriodStartDescIdDesc(org.getId()).stream()
-                        .filter(i -> i.getStatus() != InvoiceStatus.VOID)
-                        .map(i -> SubscriptionInvoicing.toDto(i, org)).toList();
-        // The tenant sees what it paid, not who on the platform recorded it.
-        List<TenantSubscriptionDto.Payment> paid =
-                payments.findByOrganisationIdOrderByPaidOnDescIdDesc(org.getId()).stream()
-                        .map(p -> new TenantSubscriptionDto.Payment(p.getUid(), p.getAmount(),
-                                p.getCurrencyCode(), p.getPaidOn(), p.getPaidUntil(),
-                                p.getReference(), null, p.getCreatedAt(), null))
-                        .toList();
         return new MySubscriptionDto(e.plan().name(), e.plan().displayName(),
                 e.stageOn(LocalDate.now(e.zone())).name(), sub.getBillingCycle().name(),
                 sub.getTrialEndsOn(), sub.getPaidUntil(), e.dueDate(), e.readOnlyFrom(),
                 e.suspendedFrom(), e.restaurant(), e.orbixHq(), e.has(AddOn.MOBILE_POS), caps,
-                modules, SubscriptionServiceImpl.lockedModules(e), invoiceList, paid,
+                modules, SubscriptionServiceImpl.lockedModules(e),
+                history.invoicesOf(org, false), history.paymentsOf(org, false),
                 upgradeRequests.existsByOrganisationIdAndStatus(org.getId(),
-                        UpgradeRequestStatus.OPEN), catalogue);
+                        UpgradeRequestStatus.OPEN), catalogue, sub.getBillingEmail(),
+                paymentMethods.active(), smsBundles.active());
     }
 
     @Override
     public SubscriptionInvoiceDto myInvoice(String invoiceUid) {
         Organisation org = callerTenant();
-        SubscriptionInvoice invoice = invoices.findByUid(invoiceUid)
+        return history.toDto(requireOwnInvoice(org, invoiceUid), org);
+    }
+
+    @Override
+    public SubscriptionInvoicePrintDto myInvoicePrint(String invoiceUid) {
+        Organisation org = callerTenant();
+        return emails.print(requireOwnInvoice(org, invoiceUid), org);
+    }
+
+    private SubscriptionInvoice requireOwnInvoice(Organisation org, String invoiceUid) {
+        return invoices.findByUid(invoiceUid)
                 .filter(i -> i.getOrganisationId().equals(org.getId()))
                 .filter(i -> i.getStatus() != InvoiceStatus.VOID)
                 .orElseThrow(() -> new NotFoundException("Invoice not found."));
-        return SubscriptionInvoicing.toDto(invoice, org);
+    }
+
+    @Override
+    @Transactional
+    public void setMyBillingEmail(BillingEmailRequest request) {
+        changeBillingEmail(callerTenant(), request);
     }
 
     @Override
@@ -623,6 +798,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
 
     private Map<Long, SubscriptionInvoice> openInvoicesByOrg() {
         return invoices.findByStatus(InvoiceStatus.OPEN).stream()
+                .filter(SubscriptionInvoice::isSubscription)
                 .collect(Collectors.toMap(SubscriptionInvoice::getOrganisationId,
                         Function.identity(), (a, b) -> a));
     }

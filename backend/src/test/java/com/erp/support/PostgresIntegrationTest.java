@@ -44,7 +44,10 @@ public abstract class PostgresIntegrationTest {
         POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine")
                 .withDatabaseName("erp_test")
                 .withUsername("erp")
-                .withPassword("erp");
+                .withPassword("erp")
+                // Every IT class with its own Spring context keeps its own pool of 10 connections
+                // open until the JVM ends. Postgres' default of 100 ran out at the eleventh context.
+                .withCommand("postgres", "-c", "fsync=off", "-c", "max_connections=300");
         POSTGRES.start();
     }
 

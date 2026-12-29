@@ -48,6 +48,19 @@ export const ADMIN_ROUTES: Routes = [
       import('./platform/subscription-prices.component').then((m) => m.SubscriptionPricesComponent),
   },
   {
+    // Bank and mobile money details tenants pay into (ADR-0089). Saving needs ORG.SUSPEND.
+    path: 'platform/subscription-payment-methods',
+    canActivate: [requirePermission('ORG.CREATE')],
+    loadComponent: () =>
+      import('./platform/payment-methods.component').then((m) => m.PaymentMethodsComponent),
+  },
+  {
+    // Prepaid SMS bundles sold to tenants (ADR-0090). Saving needs ORG.SUSPEND.
+    path: 'platform/sms-bundles',
+    canActivate: [requirePermission('ORG.CREATE')],
+    loadComponent: () => import('./platform/sms-bundles.component').then((m) => m.SmsBundlesComponent),
+  },
+  {
     // The platform's own sending accounts. Reading needs ORG.CREATE; the server lets only root save.
     path: 'platform/notification-accounts',
     canActivate: [requirePermission('ORG.CREATE')],

@@ -709,7 +709,7 @@ Navigate to **Notifications > Sending Accounts** (`/admin/notification-accounts`
 First choose how email and SMS are sent for all your companies:
 
 - **Off** - nothing is sent that way. Alerts still show in the app. SMS is off until you change it.
-- **Use the OrbixERP account** - the usual choice for email. Emails show your business name. Not available for SMS yet.
+- **Use the OrbixERP account** - the usual choice for email. Emails show your business name. For SMS you pay in advance: buy a bundle of messages from your service provider first. The SMS box shows how many are left.
 - **Use our own account** - messages go through your own mail server or your own SMS provider.
 
 To use your own email account:
@@ -726,7 +726,9 @@ To use your own SMS account (Beem is the provider available now):
 4. Click **Turn on**, then choose **Use our own account** under SMS.
 5. In **Notifications > Type Catalogue**, open an alert's **Settings**, tick **Also send it by SMS** and choose who gets it.
 
-An SMS is kept to 160 characters. Your provider takes the cost from your account with them; when that credit runs out, SMS stop and the account shows the reason.
+To send SMS through the OrbixERP account, choose **Use the OrbixERP account** under SMS, then do step 5 above. Each SMS takes one message from your balance. Your administrators get one email when 20% of your last bundle is left. At 0 no more SMS go out until you buy more; the alerts still show in the app. If the choice is missing, your service provider has no SMS account turned on.
+
+An SMS is kept to 160 characters. With your own account, your provider takes the cost from your account with them; when that credit runs out, SMS stop and the account shows the reason.
 
 **Daily limit:** your business can send 200 SMS a day, so a fault cannot use up your credit. The SMS box shows how many were sent today. Click **Change limit** to set another number. At the limit no more SMS go out until midnight, and those held back are not sent later; the alerts still show in the app.
 
@@ -746,7 +748,7 @@ Navigate to **Platform > Email and SMS usage** (`/admin/platform/notification-se
 - **Daily limit** - how many emails a tenant may send through the OrbixERP account in one day. The default is 200. Click **Limit** on a row to give one tenant a different limit; leave it empty to go back to the default. A tenant's own account has no limit here.
 - **Stop** on a row - the tenant can no longer use the OrbixERP account. Its own account keeps working.
 - **Stop all email** - for emergencies. Nothing is emailed for any tenant, including through their own accounts, and no subscription notices are sent.
-- **SMS** - choose it under **Show**. Tenants send SMS through their own accounts, and set their own daily limit, so there is only the usage and **Stop all SMS**.
+- **SMS** - choose it under **Show**. It also shows how many prepaid messages each tenant has left. The daily limit here covers the OrbixERP account; tenants set the limit of their own accounts.
 
 You must give a reason to stop sending. Emails held back by a stop or a limit are not sent later, but the alerts still show in the app.
 
@@ -768,6 +770,7 @@ The delivery log shows every notification delivery attempt with its outcome and,
 | PLATFORM\_STOPPED | The service provider has stopped sending for now |
 | DAILY\_LIMIT | The daily limit was reached: the OrbixERP account's, or your own for SMS |
 | NO\_ACCOUNT | No tested sending account is turned on |
+| NO\_CREDIT | No prepaid SMS messages are left for the OrbixERP account |
 | AWAITING\_SUMMARY | This alert is not sent by email or SMS yet |
 
 ---
@@ -967,6 +970,55 @@ On the Tenants list, click **Subscription** on a tenant's row (`/admin/platform/
 - **Enabled modules** — the modules the tenant currently has.
 
 Every subscription change and every payment is written to the audit trail.
+
+### Invoices by email, and how to pay
+
+**Payment details.** Open **Platform → Payment details** and click **Add payment details** for each bank account or mobile money number tenants may pay into. Choose the **Type** (Bank or Mobile money), then enter the bank or service, the number and the account name. Choose a **Currency** to show it only on invoices in that currency, or leave **Any currency**. Clear **Show on invoices** to stop using one; nothing is deleted. The details appear on every unpaid invoice, on its PDF and in its email. A change applies at once, but PDFs already emailed keep the old details, so tell tenants when an account closes.
+
+**Emails sent automatically.** The tenant gets an email with the invoice PDF attached when an invoice is issued, and another when you record a payment. They are sent from the platform's mail account (**Platform sending accounts**). When an invoice was issued in the last 7 days before the due date, it replaces the 7-day reminder. The later reminders are still sent, to the tenant's administrators.
+
+**Billing email.** On the tenant's subscription page, under **Invoices**, enter one address and click **Save email**. Leave it empty to send to the tenant's administrators. The tenant's administrator can change it too, under **My subscription**.
+
+**Did it arrive?** The **Invoice and payment emails** list on the same page shows each email, its address and its result:
+
+| Result | Meaning |
+|---|---|
+| **Sending** | Waiting to be sent. Click **Refresh**. |
+| **Sent** | The mail server accepted it. |
+| **Not sent** | It did not leave. The reason is shown below. Fix it, then click **Send again**. |
+| **Unclear** | The mail server gave no clear answer. Ask the tenant before you send it again, or they may get it twice. |
+
+**Send again** is on each invoice and each payment. Voiding an invoice sends no email, so tell the tenant yourself if they already have the PDF.
+
+**What the tenant sees.** Under **My subscription**, an administrator can open an invoice, see how to pay it, click **Download PDF**, and change the billing email. This also works while the tenant is read-only or suspended.
+
+### One-off invoices: setup, training and devices
+
+Use a one-off invoice for anything that is not the subscription itself. It can be open at the same time as the subscription invoice, and the tenant does not need a plan.
+
+**Issue one.** On the tenant's subscription page, click **New one-off invoice**. Choose the currency and the due date, then add a line for each charge: what it is for, a description, the quantity and the price before VAT. VAT is added for you. The invoice is emailed to the tenant at once.
+
+**Part payments.** Record a payment on the invoice for the full balance or any part of it. The invoice shows what has been paid and what is left, and becomes **Paid** when nothing is left. The tenant gets a confirmation each time. These payments never change the subscription's paid-until date.
+
+**Correct a payment.** In **Payment history**, click **Cancel** beside the payment and enter the reason. The payment stays in the list, marked as cancelled, and its amount is owed again. The tenant is not emailed and does not see your reason. A subscription payment cannot be cancelled; record a new one instead.
+
+**Void the invoice.** If it has payments, cancel them first.
+
+**Reminders.** An unpaid one-off invoice is reminded by email from 3 days before the due date, then from 1, 7, 14 and 30 days after it. It never makes the tenant read-only or suspended. All unpaid one-off invoices are listed under **Platform → Subscriptions desk**.
+
+### SMS bundles
+
+Tenants can send SMS alerts through the OrbixERP account after they buy messages from you. First turn on an SMS account under **Platform → Platform sending accounts**, and keep credit with the SMS provider.
+
+**Set the prices.** Open **Platform → SMS bundles** and click **Add bundle**. Enter a name, the number of messages and the price before VAT. Clear **Sell this bundle** to stop selling one. Invoices already issued keep their size and price.
+
+**Sell one.** On the tenant's subscription page, click **New SMS invoice**, choose the bundle and the due date. The invoice is emailed to the tenant. Record the payment as usual; it must be the full amount. The messages are added a few seconds later and never expire.
+
+**Cancel a payment.** The messages are taken back. If the tenant already used some, the balance goes below zero and SMS stop until they buy more.
+
+**Correct a balance.** On the tenant's subscription page, in the SMS balance card, click **Correct balance**. Enter the number of messages to add, or a number below zero to take some away, and the reason. The tenant does not see the reason.
+
+**What the tenant sees.** **My subscription** shows the balance and your prices. To buy, the tenant contacts you.
 
 ### When a customer leaves: export and removal
 

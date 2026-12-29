@@ -109,6 +109,19 @@ public class DocumentPdfRenderer {
             renderSignatories(doc, model.layout().signatories());
         }
 
+        if (!model.layout().howToPay().isEmpty()) {
+            Paragraph heading = new Paragraph("How to pay", FONT_HEADER);
+            heading.setSpacingBefore(18);
+            heading.setSpacingAfter(4);
+            doc.add(heading);
+            for (String line : model.layout().howToPay()) {
+                Paragraph p = new Paragraph(line, FONT_NORMAL);
+                p.setSpacingAfter(3);
+                doc.add(p);
+            }
+            doc.add(new Paragraph(" ", FONT_NORMAL));
+        }
+
         // Footer
         if (model.branding().footerTerms() != null) {
             doc.add(new Paragraph(" ", FONT_NORMAL));

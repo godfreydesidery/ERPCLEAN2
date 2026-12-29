@@ -36,17 +36,14 @@
         <div class="erp-card mb-3">
           <div class="erp-card__body d-flex justify-content-between align-items-center flex-wrap gap-3">
             <div>
-              @if (sms()) {
-              Tenants send SMS through their own accounts and set their own daily limit.
-              } @else {
-              <strong>{{ d.defaultDailyLimit }} emails a day</strong> for each tenant, unless it has its own limit.
+              <strong>{{ d.defaultDailyLimit }} {{ sms() ? 'SMS' : 'emails' }} a day</strong> for each tenant, unless it has its own limit.
               <br /><span class="small text-muted">Counts only what goes through the OrbixERP account. The day starts at midnight.</span>
+              @if (sms()) {
+                <br /><span class="small text-muted">A tenant can also send only as many SMS as it has bought.</span>
               }
             </div>
             <div class="d-flex flex-wrap gap-2">
-              @if (!sms()) {
-                <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="open('limit', null)">Change default limit</button>
-              }
+              <button type="button" class="btn btn-outline-secondary" [disabled]="busy()" (click)="open('limit', null)">Change default limit</button>
               @if (!d.stopped) {
                 <button type="button" class="btn btn-outline-danger" [disabled]="busy()" (click)="open('stop', null)">Stop all {{ sms() ? 'SMS' : 'email' }}</button>
               }
@@ -76,20 +73,14 @@
               <thead>
                 <tr>
                   <th scope="col">Tenant</th>
-                  @if (sms()) {
                   <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
-                  <th scope="col">Daily limit</th>
-                  <th scope="col">Refused</th>
-                  <th scope="col">Not sent</th>
-                  } @else {
-                  <th scope="col">{{ isToday() ? 'Sent today' : 'Sent that day' }}</th>
+                  @if (sms()) { <th scope="col">Messages left</th> }
                   <th scope="col">Daily limit</th>
                   <th scope="col">Refused</th>
                   <th scope="col">Not sent</th>
                   <th scope="col">Last 30 days</th>
                   <th scope="col">Own account</th>
                   <th scope="col"><span class="visually-hidden">Actions</span></th>
-                  }
                 </tr>
               </thead>
               <tbody>
@@ -97,28 +88,35 @@
                   <tr>
                     <td>
                       <strong>{{ t.name }}</strong>
-                      @if (t.stopped && !sms()) {
+                      @if (t.stopped) {
                         <br /><span class="status-tag status-tag--danger">Stopped</span>
                         <span class="small text-muted ms-1">{{ t.stopReason }}</span>
                       }
                     </td>
-                    @if (sms()) {
-                    <td>{{ t.own.used }}</td>
-                    <td>{{ t.ownAccountLimit }}</td>
-                    <td>{{ t.own.refused }}</td>
-                    <td>{{ t.own.heldBack }}</td>
-                    } @else {
                     <td>
                       {{ t.platform.used }}
                       @if (nearLimit(t)) {
                         <br /><span class="status-tag status-tag--warn">{{ t.platform.used >= t.dailyLimit ? 'Limit reached' : 'Near the limit' }}</span>
                       }
                     </td>
+                    @if (sms()) {
+                      <td>
+                        @if (t.credit === null) { <span class="text-muted">None bought</span> } @else {
+                          {{ t.credit | number }}
+                          @if (t.credit <= 0) { <br /><span class="status-tag status-tag--danger">None left</span> }
+                        }
+                      </td>
+                    }
                     <td>{{ t.dailyLimit }}@if (t.ownDailyLimit === null) { <span class="small text-muted"> (default)</span> }</td>
                     <td>{{ t.platform.refused }}</td>
                     <td>{{ t.platform.heldBack }}</td>
                     <td>{{ t.last30Days }}</td>
-                    <td>{{ t.own.used }}</td>
+                    <td>
+                      {{ ownText(t) }}
+                      @if (t.own.refused > 0 || t.own.heldBack > 0) {
+                        <br /><span class="small text-muted">{{ t.own.refused }} refused, {{ t.own.heldBack }} not sent</span>
+                      }
+                    </td>
                     <td>
                       <div class="d-flex flex-wrap gap-1">
                         <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="busy()"
@@ -132,18 +130,22 @@
                         }
                       </div>
                     </td>
-                    }
                   </tr>
                 }
               </tbody>
             </table>
           </div>
-          @if (!sms()) {
           <p class="small text-muted mt-2">
-            Sent, refused, not sent and last 30 days are for the OrbixERP account. Not sent means the daily limit was reached or
-            sending was stopped. Own account is what the tenant sent through its own account that day.
+            Sent, refused, not sent and last 30 days are for the OrbixERP account.
+            @if (sms()) {
+              Not sent means no messages were left, the daily limit was reached or sending was stopped. Messages left is the
+              balance now, not on the chosen day. Own account is what the tenant sent through its own account that day, and the
+              daily limit it set for that account.
+            } @else {
+              Not sent means the daily limit was reached or sending was stopped. Own account is what the tenant sent through its
+              own account that day.
+            }
           </p>
-          }
         }
       }
     }
@@ -165,7 +167,7 @@
           <input id="sending-reason" class="form-control mb-3" maxlength="200" placeholder="Too many messages are failing" [value]="g.text"
                  (input)="setText($any($event.target).value)" />
         } @else {
-          <label class="form-label" for="sending-limit">Emails a day</label>
+          <label class="form-label" for="sending-limit">{{ sms() ? 'SMS' : 'Emails' }} a day through the OrbixERP account</label>
           <input id="sending-limit" class="form-control mb-1" type="number" min="1" max="999999" [placeholder]="data()!.defaultDailyLimit" [value]="g.text"
                  (input)="setText($any($event.target).value)" [attr.aria-describedby]="g.tenant ? 'sending-limit-hint' : null" />
           @if (g.tenant) {

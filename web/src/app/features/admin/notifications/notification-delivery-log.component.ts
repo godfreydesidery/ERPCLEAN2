@@ -10,7 +10,7 @@ import { NotificationsService, DeliveryLogPage } from './notifications.service';
 import { PaginatorComponent } from '../../../shared/paginator/paginator.component';
 
 import { AppDatePipe } from '../../../shared/app-date.pipe';
-import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { EnumLabelPipe, enumLabel } from '../../../shared/enum-label.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 const DEFAULT_SIZE = 20;
 
@@ -82,6 +82,11 @@ export class NotificationDeliveryLogComponent {
       });
 
     queueMicrotask(() => this.load(0));
+  }
+
+  reasonText(reason: string | null): string {
+    if (reason === 'NO_CREDIT') return 'No SMS messages left';
+    return reason ? enumLabel(reason) : '—';
   }
 
   load(page: number): void {

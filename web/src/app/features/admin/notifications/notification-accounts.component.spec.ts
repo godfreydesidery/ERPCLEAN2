@@ -16,7 +16,7 @@ const account = (over: Partial<NotificationAccountDto> = {}): NotificationAccoun
 
 const screen = (over: Partial<NotificationAccountsDto> = {}): NotificationAccountsDto => ({
   canManageTenant: true, secretsReady: true,
-  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true, platformOffered: true, ownDailyLimit: null, ownSentToday: 0 }],
+  channels: [{ channel: 'EMAIL', mode: 'PLATFORM', platformReady: true, platformOffered: true, ownDailyLimit: null, ownSentToday: 0, credit: null }],
   providers: [{ channel: 'EMAIL', code: 'smtp', name: 'Email (SMTP)', fields: [
     { key: 'host', label: 'Mail server', secret: false, required: true },
     { key: 'port', label: 'Port', secret: false, required: true },
@@ -62,7 +62,7 @@ describe('NotificationAccountsComponent', () => {
   it('adds an SMS account: provider, keys, no platform choice, and a phone number for the test', async () => {
     const sms = account({ uid: 'S1', channel: 'SMS', provider: 'beem', name: 'Our SMS', settings: { senderId: 'MYSHOP' }, savedSecrets: {} });
     setup(screen({
-      channels: [{ channel: 'SMS', mode: 'OFF', platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 0 }],
+      channels: [{ channel: 'SMS', mode: 'OFF', platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 0, credit: 0 }],
       providers: [...screen().providers, { channel: 'SMS', code: 'beem', name: 'Beem', fields: [
         { key: 'senderId', label: 'Sender name', secret: false, required: true },
         { key: 'apiKey', label: 'API key', secret: true, required: true },
@@ -94,7 +94,7 @@ describe('NotificationAccountsComponent', () => {
   });
 
   it('shows and changes the daily limit of the own SMS account', async () => {
-    const sms = { channel: 'SMS', mode: 'OWN' as const, platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 200 };
+    const sms = { channel: 'SMS', mode: 'OWN' as const, platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 200, credit: 0 };
     setup(screen({ channels: [sms] }));
     expect(el().textContent).toContain('200 of 200 sent today');
     expect(el().textContent).toContain('Limit reached');
@@ -112,6 +112,27 @@ describe('NotificationAccountsComponent', () => {
     fixture.detectChanges();
     expect(el().textContent).toContain('200 of 500 sent today');
     expect(el().textContent).not.toContain('Limit reached');
+  });
+
+  it('SMS through the OrbixERP account shows the messages left, and says when none are', async () => {
+    const sms = { channel: 'SMS', mode: 'PLATFORM' as const, platformReady: true, platformOffered: true, ownDailyLimit: 200, ownSentToday: 0, credit: 1200 };
+    setup(screen({ channels: [sms] }));
+    expect(el().querySelector('[data-testid="credit"]')!.textContent).toContain('1,200');
+    expect(el().textContent).not.toContain('until more are bought');
+    comp.data.set(screen({ channels: [{ ...sms, credit: 0 }] }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Nothing is sent by SMS until more are bought. Contact your provider.');
+    await assertA11y(fixture);
+
+    comp.data.set(screen({ channels: [{ ...sms, mode: 'OFF', credit: 3 }] }));
+    fixture.detectChanges();
+    expect(el().textContent).toContain('is prepaid. You have 3 messages left');
+  });
+
+  it('keeps the current choice visible when the OrbixERP account is no longer offered', () => {
+    setup(screen({ channels: [{ channel: 'SMS', mode: 'PLATFORM', platformReady: false, platformOffered: false, ownDailyLimit: 200, ownSentToday: 0, credit: 5 }] }));
+    expect(el().querySelector<HTMLInputElement>('#SMS-PLATFORM')!.checked).toBe(true);
+    expect(el().textContent).toContain('The OrbixERP account is not available now');
   });
 
   it('a refused choice goes back to the saved one', async () => {
