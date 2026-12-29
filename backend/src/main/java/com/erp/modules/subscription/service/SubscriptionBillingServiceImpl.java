@@ -465,8 +465,12 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
     }
 
     private void publishOperatorSummary(LocalDate asOf) {
-        Optional<Long> platformOrg = platformRegistry.platformOrganisationId();
-        Optional<Long> companyId = platformOrg.flatMap(subscriptions::primaryCompanyId);
+        Organisation platform = platformRegistry.platformOrganisationId()
+                .map(this::organisationOf).orElse(null);
+        if (platform == null) {
+            return;
+        }
+        Optional<Long> companyId = subscriptions.primaryCompanyId(platform.getId());
         if (companyId.isEmpty()) {
             return;
         }
@@ -476,9 +480,10 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         }
         List<String> lines = due.stream().map(SubscriptionBillingServiceImpl::summaryLine).toList();
         LocalDate day = asOf != null ? asOf
-                : LocalDate.now(gate.zoneOf(platformOrg.get()));
+                : LocalDate.now(gate.zoneOf(platform.getId()));
         outbox.publish(DomainEventType.SUBSCRIPTION_OPERATOR_SUMMARY,
-                DomainEventType.AGG_SUBSCRIPTION, platformOrg.get(), null, companyId.get(), null,
+                DomainEventType.AGG_SUBSCRIPTION, platform.getId(), platform.getUid(),
+                companyId.get(), null,
                 new SubscriptionOperatorSummaryPayload(day, lines));
     }
 
