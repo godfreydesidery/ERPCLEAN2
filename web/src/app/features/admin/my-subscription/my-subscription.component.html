@@ -104,6 +104,52 @@
           </div>
         }
 
+        @if (showSms()) {
+          <div class="erp-card mb-3" aria-labelledby="mySubSmsTitle" data-testid="my-sms">
+            <div class="erp-card__head"><h2 id="mySubSmsTitle">SMS messages</h2></div>
+            <div class="erp-card__body">
+              @if (smsFailed()) {
+                <p class="text-danger" role="alert">
+                  Could not load your messages.
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadSms()">Retry</button>
+                </p>
+              } @else if (smsCredit()) {
+                @let c = smsCredit()!;
+                <p>
+                  Messages left: <strong data-testid="my-sms-balance">{{ c.balance | number }}</strong>
+                  @if (c.balance <= 0) { <span class="status-tag status-tag--neutral ms-2">None left</span> }
+                  @else if (c.low) { <span class="status-tag status-tag--warn ms-2">Low</span> }
+                </p>
+              } @else {
+                <p class="text-muted">Loading your messages…</p>
+              }
+              <p class="small text-muted">
+                Used when your alerts are sent by SMS through the OrbixERP account. They never expire. SMS through your own account does not use them.
+              </p>
+              @if (s.smsBundles.length > 0) {
+                <div class="erp-table-wrap">
+                  <table class="erp-table" data-testid="my-sms-bundles">
+                    <caption class="sr-only">SMS bundles you can buy</caption>
+                    <thead>
+                      <tr><th scope="col">Bundle</th><th scope="col">Messages</th><th scope="col">Price before VAT</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (b of s.smsBundles; track b.uid) {
+                        <tr>
+                          <th scope="row">{{ b.name }}</th>
+                          <td>{{ b.messages | number }}</td>
+                          <td>{{ b.price | number: '1.2-2' }} {{ b.currencyCode }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <p class="mt-2 mb-0">Contact your provider to buy.</p>
+            </div>
+          </div>
+        }
+
         <div class="erp-card mb-3" aria-labelledby="mySubInvoicesTitle">
           <div class="erp-card__head"><h2 id="mySubInvoicesTitle">Invoices</h2></div>
           <div class="erp-card__body">
@@ -127,7 +173,7 @@
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
                         <td>
-                          @if (inv.kind === 'ONE_OFF') { One-off } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
+                          @if (inv.kind === 'ONE_OFF') { One-off } @else if (inv.kind === 'SMS') { SMS, {{ inv.smsMessages | number }} messages } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
                         </td>
                         <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>

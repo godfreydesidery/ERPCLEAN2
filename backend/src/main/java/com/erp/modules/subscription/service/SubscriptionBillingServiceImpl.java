@@ -8,6 +8,7 @@ import com.erp.modules.subscription.domain.dto.DueTenantDto;
 import com.erp.modules.subscription.domain.dto.HandleUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.IssueInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueSmsInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.MySubscriptionDto;
 import com.erp.modules.subscription.domain.dto.PlanCatalogueDto;
 import com.erp.modules.subscription.domain.dto.SavePricesRequest;
@@ -98,6 +99,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
     private final SubscriptionPaymentMethodService paymentMethods;
     private final SubscriptionHistory history;
     private final OneOffInvoicing oneOff;
+    private final SmsBundleService smsBundles;
 
     public SubscriptionBillingServiceImpl(OrganisationSubscriptionRepository subscriptions,
                                           SubscriptionPriceRepository prices,
@@ -112,6 +114,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                                           SubscriptionBillingEmails emails,
                                           SubscriptionPaymentMethodService paymentMethods,
                                           SubscriptionHistory history, OneOffInvoicing oneOff,
+                                          SmsBundleService smsBundles,
                                           PlatformTransactionManager transactionManager,
                                           @Value("${erp.subscriptions.invoice-lead-days:7}")
                                           int invoiceLeadDays) {
@@ -131,6 +134,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
         this.paymentMethods = paymentMethods;
         this.history = history;
         this.oneOff = oneOff;
+        this.smsBundles = smsBundles;
         this.perTenant = new TransactionTemplate(transactionManager);
         this.invoiceLeadDays = Math.max(0, invoiceLeadDays);
     }
@@ -211,6 +215,14 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                                                      IssueOneOffInvoiceRequest request) {
         Organisation org = requireTenant(organisationUid);
         return history.toDto(oneOff.issue(org, request, actorId()), org);
+    }
+
+    @Override
+    @Transactional
+    public SubscriptionInvoiceDto issueSmsInvoice(String organisationUid,
+                                                  IssueSmsInvoiceRequest request) {
+        Organisation org = requireTenant(organisationUid);
+        return history.toDto(oneOff.issueSms(org, request, actorId()), org);
     }
 
     @Override
@@ -663,7 +675,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                     null, null, null, null, null, false, false, false, List.of(),
                     Arrays.stream(PlanModule.values()).map(PlanCatalogueDto.ModuleDto::of).toList(),
                     List.of(), history.invoicesOf(org, false), history.paymentsOf(org, false), false,
-                    catalogue, null, paymentMethods.active());
+                    catalogue, null, paymentMethods.active(), smsBundles.active());
         }
         OrganisationSubscription sub = found.get();
         Entitlement e = Entitlement.of(sub, gate.zoneOf(org.getId()));
@@ -681,7 +693,7 @@ public class SubscriptionBillingServiceImpl implements SubscriptionBillingServic
                 history.invoicesOf(org, false), history.paymentsOf(org, false),
                 upgradeRequests.existsByOrganisationIdAndStatus(org.getId(),
                         UpgradeRequestStatus.OPEN), catalogue, sub.getBillingEmail(),
-                paymentMethods.active());
+                paymentMethods.active(), smsBundles.active());
     }
 
     @Override

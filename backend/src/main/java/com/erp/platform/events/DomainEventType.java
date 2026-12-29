@@ -60,6 +60,9 @@ public final class DomainEventType {
     /** ADR-0089: email a tenant one invoice, or confirm one payment. */
     public static final String SUBSCRIPTION_BILLING_EMAIL = "SUBSCRIPTION.BILLING_EMAIL";
 
+    /** ADR-0090: a paid (or cancelled) SMS invoice changes the tenant's prepaid balance. */
+    public static final String SUBSCRIPTION_SMS_CREDIT = "SUBSCRIPTION.SMS_CREDIT";
+
     public static final String AGG_SALES_INVOICE  = "SALES_INVOICE";
     public static final String AGG_SUBSCRIPTION   = "SUBSCRIPTION";
     public static final String AGG_GOODS_RECEIPT  = "GOODS_RECEIPT";

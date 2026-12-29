@@ -264,6 +264,7 @@
                   </button>
                 }
                 <button type="button" class="btn btn-outline-primary" (click)="showOneOff.set(true)">New one-off invoice</button>
+                <button type="button" class="btn btn-outline-primary" (click)="showSmsInvoice.set(true)">New SMS invoice</button>
               </div>
             }
             <div aria-live="polite">
@@ -295,7 +296,7 @@
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
                         <td>
-                          @if (inv.kind === 'ONE_OFF') { One-off } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
+                          @if (inv.kind === 'ONE_OFF') { One-off } @else if (inv.kind === 'SMS') { SMS, {{ inv.smsMessages | number }} messages } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
                         </td>
                         <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
@@ -362,6 +363,9 @@
                 Paying invoice <strong>{{ pi.invoiceNo }}</strong>.
                 @if (payingOneOff()) {
                   The balance is {{ pi.balance | number: '1.2-2' }} {{ pi.currencyCode }}. For a part payment, enter a smaller amount.
+                } @else if (payingSms()) {
+                  It must be paid in full: {{ pi.balance | number: '1.2-2' }} {{ pi.currencyCode }}. The {{ pi.smsMessages | number }} messages are
+                  then added to the tenant's balance.
                 } @else {
                   The amount and currency must equal the invoice total,
                   and the paid-until date becomes the invoice period end ({{ pi.periodEnd | appDate }}).
@@ -371,7 +375,7 @@
             }
             @if (!canPay()) {
               <p class="text-muted mb-0" data-testid="pay-disabled-note">
-                Assign a plan first, or press Record payment beside a one-off invoice. Any other payment moves the
+                Assign a plan first, or press Record payment beside a one-off or SMS invoice. Any other payment moves the
                 paid-until date of a plan, and this tenant has none yet.
               </p>
             }
@@ -449,6 +453,8 @@
           </div>
         </form>
 
+        <app-sms-credit [uid]="uid()" [version]="sub" [canEdit]="canEdit()" />
+
         <!-- Payment history -->
         <div class="erp-card mb-3" aria-labelledby="subHistoryTitle">
           <div class="erp-card__head"><h2 id="subHistoryTitle">Payment history</h2></div>
@@ -517,7 +523,11 @@
         }
 
         @if (showOneOff()) {
-          <app-one-off-invoice-form [uid]="uid()" (closed)="showOneOff.set(false)" (issued)="oneOffIssued($event)" />
+          <app-one-off-invoice-form [uid]="uid()" (closed)="showOneOff.set(false)" (issued)="extraIssued($event)" />
+        }
+
+        @if (showSmsInvoice()) {
+          <app-sms-invoice-form [uid]="uid()" (closed)="showSmsInvoice.set(false)" (issued)="extraIssued($event)" />
         }
 
         @if (cancelPayTarget(); as cp) {
@@ -527,6 +537,12 @@
                 {{ cp.amount | number: '1.2-2' }} {{ cp.currencyCode }} paid on {{ cp.paidOn | appDate }} will no longer count,
                 and the balance of invoice {{ cp.invoiceNo }} goes up by that amount. The payment stays on record as cancelled.
               </p>
+              @if (cancelPayMessages(); as taken) {
+                <p data-testid="cancel-sms-note">
+                  The {{ taken | number }} messages it paid for are taken back. If the tenant already used some of them, its balance goes
+                  below zero and no SMS is sent through the OrbixERP account until it buys more.
+                </p>
+              }
               <label class="form-label small mb-1" for="cancelPayReason">Reason <span aria-hidden="true">*</span></label>
               <input id="cancelPayReason" name="cancelPayReason" type="text" maxlength="300" class="form-control mb-2" required
                      placeholder="Recorded on the wrong invoice" [disabled]="cancellingPay()"

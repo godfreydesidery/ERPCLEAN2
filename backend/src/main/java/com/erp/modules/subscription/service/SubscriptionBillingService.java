@@ -6,6 +6,7 @@ import com.erp.modules.subscription.domain.dto.DueTenantDto;
 import com.erp.modules.subscription.domain.dto.HandleUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.IssueInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueSmsInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.MySubscriptionDto;
 import com.erp.modules.subscription.domain.dto.SavePricesRequest;
 import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
@@ -53,7 +54,10 @@ public interface SubscriptionBillingService {
     SubscriptionInvoiceDto issueOneOffInvoice(String organisationUid,
                                               IssueOneOffInvoiceRequest request);
 
-    /** Every tenant's unpaid one-off invoices, longest overdue first. */
+    /** Sell one SMS bundle; its messages are added when the invoice is paid in full. */
+    SubscriptionInvoiceDto issueSmsInvoice(String organisationUid, IssueSmsInvoiceRequest request);
+
+    /** Every tenant's unpaid one-off and SMS invoices, longest overdue first. */
     List<SubscriptionInvoiceDto> unpaidOneOffInvoices();
 
     /** Tenants due within {@code days}, or already in grace, read-only or suspended. */

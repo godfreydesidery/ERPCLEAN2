@@ -140,6 +140,10 @@ public class BillingEmailSender {
                     ? " has " + money(inv.currencyCode(), inv.balance()) + " left to pay, due on "
                             + day(inv.dueOn()) + ". A copy is attached."
                     : " is now paid. A copy is attached.");
+            if (inv.smsMessages() != null) {
+                text += "\n" + String.format(Locale.ENGLISH, "%,d", inv.smsMessages())
+                        + " SMS messages are being added to your balance.";
+            }
         }
         return text;
     }

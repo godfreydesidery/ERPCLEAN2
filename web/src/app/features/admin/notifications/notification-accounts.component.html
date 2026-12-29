@@ -42,7 +42,7 @@
               <fieldset [disabled]="busy() || !d.canManageTenant">
                 <legend class="fs-6 fw-semibold">{{ channelText(c.channel) }}</legend>
                 @for (m of modes; track m.code) {
-                  @if (m.code !== 'PLATFORM' || c.platformOffered) {
+                  @if (m.code !== 'PLATFORM' || c.platformOffered || c.mode === 'PLATFORM') {
                   <div class="form-check form-check-inline">
                     <input class="form-check-input" type="radio" [id]="c.channel + '-' + m.code" [name]="'mode-' + c.channel"
                            [checked]="c.mode === m.code" (change)="choose(c.channel, m.code)" />
@@ -53,6 +53,20 @@
               </fieldset>
               @if (c.mode === 'PLATFORM' && !c.platformReady) {
                 <p class="small text-muted mb-0 mt-2">The OrbixERP account is not available now, so nothing is sent by {{ channelText(c.channel) }}.</p>
+              }
+              @if (c.credit !== null) {
+                @if (c.mode === 'PLATFORM') {
+                  <p class="mb-0 mt-2" data-testid="credit">
+                    Messages left: <strong>{{ c.credit | number }}</strong>
+                    @if (c.credit <= 0 && c.platformReady) {
+                      <span class="d-block small text-danger">Nothing is sent by {{ channelText(c.channel) }} until more are bought. Contact your provider.</span>
+                    }
+                  </p>
+                } @else if (c.platformOffered) {
+                  <p class="small text-muted mb-0 mt-2">
+                    {{ channelText(c.channel) }} through the OrbixERP account is prepaid. You have {{ c.credit | number }} messages left. Contact your provider to buy more.
+                  </p>
+                }
               }
               @if (c.mode === 'OWN' && c.platformOffered) {
                 <p class="small text-muted mb-0 mt-2">If your own account stops working, nothing is sent through the OrbixERP account instead.</p>

@@ -9,7 +9,7 @@ import { PlatformSendingComponent } from './platform-sending.component';
 const none = { used: 0, refused: 0, heldBack: 0 };
 const tenant = (over: Partial<TenantSendingDto> = {}): TenantSendingDto => ({
   organisationUid: 'T1', name: 'Duka One', stopped: false, stopReason: null, ownDailyLimit: null, dailyLimit: 200,
-  platform: { used: 170, refused: 2, heldBack: 3 }, own: none, ownAccountLimit: null, last30Days: 900, ...over,
+  platform: { used: 170, refused: 2, heldBack: 3 }, own: none, ownAccountLimit: null, last30Days: 900, credit: null, ...over,
 });
 const screen = (over: Partial<PlatformSendingDto> = {}): PlatformSendingDto => ({
   day: '2026-12-28', today: '2026-12-28', stopped: false, stopReason: null, defaultDailyLimit: 200,
@@ -48,18 +48,30 @@ describe('PlatformSendingComponent', () => {
     await assertA11y(fixture);
   });
 
-  it('SMS shows what went through own accounts and the limit each tenant set', async () => {
+  it('SMS shows the OrbixERP account, messages left, and what went through own accounts', async () => {
     show(screen());
     comp.chooseChannel('SMS');
     http.expectOne(url.replace('EMAIL', 'SMS')).flush(screen({
-      tenants: [tenant({ own: { used: 37, refused: 1, heldBack: 0 }, ownAccountLimit: 450 })] }));
+      tenants: [
+        tenant({ own: { used: 37, refused: 1, heldBack: 0 }, ownAccountLimit: 450, credit: 1250 }),
+        tenant({ organisationUid: 'T2', name: 'Phone Shop', credit: -20, platform: none }),
+        tenant({ organisationUid: 'T3', name: 'Cafe', platform: none }),
+      ] }));
     fixture.detectChanges();
     const text = el().textContent ?? '';
-    expect(text).toContain('37');
-    expect(text).toContain('450');
+    for (const s of ['170', '1,250', '37 of 450', '1 refused, 0 not sent', '200 SMS a day', 'None left', 'None bought', 'no messages were left']) {
+      expect(text).toContain(s);
+    }
     expect(text).toContain('Stop all SMS');
-    expect(text).not.toContain('Change default limit');
     await assertA11y(fixture);
+
+    comp.open('limit', comp.data()!.tenants[0]);
+    fixture.detectChanges();
+    expect(el().querySelector('label[for="sending-limit"]')!.textContent).toContain('SMS a day');
+    comp.setText('50');
+    comp.save();
+    http.expectOne(`${url.replace('EMAIL', 'SMS')}/tenants/uid/T1/limit`).flush(null);
+    http.expectOne(url.replace('EMAIL', 'SMS')).flush(screen());
   });
 
   it('does not warn about the limit on a past day, and finds a tenant by name', () => {

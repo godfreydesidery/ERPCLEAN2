@@ -6,6 +6,7 @@ import {
   BillingEmail,
   DueTenant,
   IssueOneOffInvoiceRequest,
+  IssueSmsInvoiceRequest,
   PaymentMethod,
   PlanCatalogue,
   PriceChange,
@@ -15,7 +16,10 @@ import {
   UpgradeRequest,
   RecordPaymentRequest,
   SavePaymentMethodRequest,
+  SaveSmsBundleRequest,
   SaveSubscriptionRequest,
+  SmsBundle,
+  SmsCredit,
   TenantSubscription,
 } from './subscription.model';
 
@@ -48,7 +52,7 @@ export class SubscriptionService {
     );
   }
 
-  /** Only a payment on a one-off invoice can be cancelled. */
+  /** Only a payment on a one-off or SMS invoice can be cancelled. */
   cancelPayment(orgUid: string, paymentUid: string, reason: string): Observable<TenantSubscription> {
     return this.http.post<TenantSubscription>(
       `${this.api}/organisations/uid/${orgUid}/subscription/payments/uid/${paymentUid}/cancel`,
@@ -85,7 +89,7 @@ export class SubscriptionService {
     );
   }
 
-  /** Every tenant's unpaid one-off invoices, longest overdue first. */
+  /** Every tenant's unpaid one-off and SMS invoices, longest overdue first. */
   unpaidOneOff(): Observable<SubscriptionInvoice[]> {
     return this.http.get<SubscriptionInvoice[]>(`${this.api}/subscription-invoices/unpaid-one-off`);
   }
@@ -139,6 +143,41 @@ export class SubscriptionService {
     return uid
       ? this.http.put<PaymentMethod>(`${url}/uid/${uid}`, request)
       : this.http.post<PaymentMethod>(url, request);
+  }
+
+  // ── Prepaid SMS (ADR-0090) ──
+
+  /** On sale or not, smallest first. */
+  smsBundles(): Observable<SmsBundle[]> {
+    return this.http.get<SmsBundle[]>(`${this.api}/subscription-sms-bundles`);
+  }
+
+  /** Adds when uid is null, otherwise changes that one. */
+  saveSmsBundle(uid: string | null, request: SaveSmsBundleRequest): Observable<SmsBundle> {
+    const url = `${this.api}/subscription-sms-bundles`;
+    return uid
+      ? this.http.put<SmsBundle>(`${url}/uid/${uid}`, request)
+      : this.http.post<SmsBundle>(url, request);
+  }
+
+  issueSmsInvoice(orgUid: string, request: IssueSmsInvoiceRequest): Observable<SubscriptionInvoice> {
+    return this.http.post<SubscriptionInvoice>(
+      `${this.api}/organisations/uid/${orgUid}/subscription/sms-invoices`,
+      request,
+    );
+  }
+
+  smsCredit(orgUid: string): Observable<SmsCredit> {
+    return this.http.get<SmsCredit>(this.smsCreditUrl(orgUid));
+  }
+
+  /** A number below zero takes messages away. */
+  adjustSmsCredit(orgUid: string, messages: number, reason: string): Observable<SmsCredit> {
+    return this.http.post<SmsCredit>(`${this.smsCreditUrl(orgUid)}/adjustments`, { messages, reason });
+  }
+
+  private smsCreditUrl(orgUid: string): string {
+    return `${this.api}/platform/notification-sending/SMS/tenants/uid/${orgUid}/credit`;
   }
 
   // ── Subscriptions desk ──

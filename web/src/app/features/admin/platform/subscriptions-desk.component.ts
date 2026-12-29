@@ -22,7 +22,7 @@ const STAGE_ORDER: SubscriptionStage[] = ['TRIAL', 'ACTIVE', 'GRACE', 'READ_ONLY
 
 /**
  * Platform console: the subscriptions desk (ADR-0075). Overview figures, tenants due soon (or
- * already lapsing), unpaid one-off invoices (ADR-0089) and tenant upgrade requests. Reading needs ORG.CREATE (route guard); handling
+ * already lapsing), unpaid one-off and SMS invoices (ADR-0089, ADR-0090) and tenant upgrade requests. Reading needs ORG.CREATE (route guard); handling
  * an upgrade request needs ORG.SUSPEND. Server error strings are shown as given.
  */
 @Component({

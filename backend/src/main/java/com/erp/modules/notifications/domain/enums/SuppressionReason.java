@@ -21,5 +21,7 @@ public enum SuppressionReason {
     /** The platform operator stopped sending, for everyone or for this tenant. */
     PLATFORM_STOPPED,
     /** The tenant used up its messages for the day on the platform's account. */
-    DAILY_LIMIT
+    DAILY_LIMIT,
+    /** The tenant has no prepaid messages left for the platform's account (ADR-0090). */
+    NO_CREDIT
 }

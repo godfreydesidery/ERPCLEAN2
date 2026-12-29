@@ -20,7 +20,7 @@ Before this, a subscription invoice was visible in the app only. It did not say 
 9. A payment on a one-off invoice can be cancelled with a reason. It stays on record and the balance goes back up. An invoice with
    payments cannot be voided until they are cancelled.
 
-Prepaid SMS bundles are step 3 of the issue. They are not covered here.
+Prepaid SMS bundles, step 3 of the issue, are in ADR-0090.
 
 ## Design
 

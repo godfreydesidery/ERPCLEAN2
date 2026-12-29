@@ -6,6 +6,7 @@ import {
   CAP_LABELS,
   CapUsage,
   MySubscription,
+  SmsCredit,
   SubscriptionInvoice,
   stageLabel,
   stageTagClass,
@@ -33,6 +34,12 @@ export class MySubscriptionComponent implements OnInit {
 
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly sub = signal<MySubscription | null>(null);
+  /** Prepaid SMS; null while loading or when it could not be read. */
+  readonly smsCredit = signal<SmsCredit | null>(null);
+  readonly smsFailed = signal(false);
+  readonly showSms = computed(
+    () => (this.sub()?.smsBundles.length ?? 0) > 0 || (this.smsCredit()?.balance ?? 0) !== 0,
+  );
   readonly viewedInvoice = signal<SubscriptionInvoice | null>(null);
 
   readonly saveBillingEmail = (email: string | null): Observable<void> => this.service.setBillingEmail(email);
@@ -64,6 +71,15 @@ export class MySubscriptionComponent implements OnInit {
         this.state.set('ready');
       },
       error: () => this.state.set('error'),
+    });
+    this.loadSms();
+  }
+
+  loadSms(): void {
+    this.smsFailed.set(false);
+    this.service.smsCredit().subscribe({
+      next: (c) => this.smsCredit.set(c),
+      error: () => this.smsFailed.set(true),
     });
   }
 

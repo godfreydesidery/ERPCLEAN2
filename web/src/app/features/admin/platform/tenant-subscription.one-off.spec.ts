@@ -20,7 +20,7 @@ const invoice = (over: Partial<SubscriptionInvoice> = {}): SubscriptionInvoice =
   vatAmount: 90000, total: 590000, status: 'OPEN', paidOn: null, voidReason: null,
   seller: { name: 'Orbix Systems', tin: '1', vrn: '2' }, buyer: { name: 'Acme Traders', tin: '3', vrn: null },
   lines: [{ lineNo: 1, itemCode: 'TRAINING', description: 'Staff training', amount: 500000, quantity: 2, unitPrice: 250000 }],
-  kind: 'ONE_OFF', amountPaid: 0, balance: 590000,
+  kind: 'ONE_OFF', amountPaid: 0, balance: 590000, smsMessages: null,
   ...over,
 });
 const partPaid = invoice({ amountPaid: 200000, balance: 390000 });
@@ -65,7 +65,7 @@ describe('TenantSubscriptionComponent: one-off invoices', () => {
   }
 
   afterEach(() => {
-    http.match((r) => r.method === 'GET' && r.url.endsWith('/subscription/emails'));
+    http.match((r) => r.method === 'GET' && (r.url.endsWith('/subscription/emails') || r.url.endsWith('/credit')));
     http.verify({ ignoreCancelled: true });
     TestBed.inject(SessionStore).clear();
   });

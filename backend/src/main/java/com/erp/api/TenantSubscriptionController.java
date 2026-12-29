@@ -5,6 +5,7 @@ import com.erp.modules.notifications.service.BillingEmailQuery;
 import com.erp.modules.subscription.domain.dto.BillingEmailRequest;
 import com.erp.modules.subscription.domain.dto.CancelPaymentRequest;
 import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueSmsInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
 import com.erp.modules.subscription.domain.dto.RecordSubscriptionPaymentRequest;
 import com.erp.modules.subscription.domain.dto.TenantSubscriptionDto;
@@ -86,6 +87,15 @@ public class TenantSubscriptionController {
     public SubscriptionInvoiceDto issueOneOffInvoice(
             @PathVariable String uid, @Valid @RequestBody IssueOneOffInvoiceRequest request) {
         return billing.issueOneOffInvoice(uid, request);
+    }
+
+    @PostMapping("/sms-invoices")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Sell one SMS bundle; the messages are added when it is paid in full")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public SubscriptionInvoiceDto issueSmsInvoice(
+            @PathVariable String uid, @Valid @RequestBody IssueSmsInvoiceRequest request) {
+        return billing.issueSmsInvoice(uid, request);
     }
 
     @GetMapping("/emails")

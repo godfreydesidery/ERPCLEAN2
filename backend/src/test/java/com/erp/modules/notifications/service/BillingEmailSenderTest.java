@@ -54,7 +54,7 @@ class BillingEmailSenderTest {
                         new BigDecimal("50000.00"),
                         null, null)), "SUBSCRIPTION",
                 paid ? new BigDecimal("59000.00") : BigDecimal.ZERO,
-                paid ? BigDecimal.ZERO : new BigDecimal("59000.00"));
+                paid ? BigDecimal.ZERO : new BigDecimal("59000.00"), null);
         return new SubscriptionInvoicePrintDto(invoice, null, paid ? List.of() : List.of(
                 new PaymentMethodDto("M1", "BANK", "CRDB Bank", "Orbix Systems", "0150111222333",
                         "Samora", "CORUTZTZ", "TZS", null, 1, true),

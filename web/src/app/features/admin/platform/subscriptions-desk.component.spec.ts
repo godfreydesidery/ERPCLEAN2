@@ -34,7 +34,7 @@ const unpaid: SubscriptionInvoice = {
   planName: null, billingCycle: null, periodStart: null, periodEnd: null, issuedOn: '2026-11-01', dueOn: '2026-11-20',
   currencyCode: 'TZS', subtotal: 500000, vatRate: 18, vatAmount: 90000, total: 590000, status: 'OPEN', paidOn: null,
   voidReason: null, seller: { name: 'Orbix', tin: null, vrn: null }, buyer: { name: 'Coast Shop', tin: null, vrn: null },
-  lines: [], kind: 'ONE_OFF', amountPaid: 200000, balance: 390000,
+  lines: [], kind: 'ONE_OFF', amountPaid: 200000, balance: 390000, smsMessages: null,
 };
 const request: UpgradeRequest = {
   uid: 'U1', organisationUid: 'T1', organisationName: 'Acme Traders', moduleCode: 'RESTAURANT', moduleName: 'Restaurant',
@@ -141,8 +141,10 @@ describe('SubscriptionsDeskComponent', () => {
     expect(q('no-unpaid')).not.toBeNull();
   });
 
-  it('lists unpaid one-off invoices with the balance and a link to the tenant', () => {
-    setup();
+  it('lists unpaid one-off and SMS invoices with the balance and a link to the tenant', () => {
+    setup(undefined, undefined, [unpaid, { ...unpaid, uid: 'O2', kind: 'SMS', smsMessages: 1000 }]);
+    const kinds = Array.from(q('unpaid').querySelectorAll('tbody tr')).map((r) => r.querySelectorAll('td')[1].textContent!.trim());
+    expect(kinds).toEqual(['One-off', 'SMS']);
     expect(q('unpaid').querySelector('a')!.getAttribute('href')).toBe('/admin/platform/tenants/uid/T3/subscription');
     for (const s of ['SUB-000007', 'TZS 390,000.00', 'days overdue']) expect(q('unpaid').textContent).toContain(s);
   });

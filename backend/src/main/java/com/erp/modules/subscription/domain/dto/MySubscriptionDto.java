@@ -29,5 +29,6 @@ public record MySubscriptionDto(
         boolean upgradeRequestOpen,
         PlanCatalogueDto catalogue,
         String billingEmail,
-        List<PaymentMethodDto> paymentMethods) {
+        List<PaymentMethodDto> paymentMethods,
+        List<SmsBundleDto> smsBundles) {
 }

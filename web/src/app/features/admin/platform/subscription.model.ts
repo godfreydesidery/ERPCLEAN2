@@ -48,7 +48,7 @@ export interface SubscriptionPayment {
   amount: number;
   currencyCode: string;
   paidOn: string;
-  /** Null for a payment on a one-off invoice, the only kind that can be cancelled. */
+  /** Null for a payment on a one-off or SMS invoice, the only ones that can be cancelled. */
   paidUntil: string | null;
   reference: string | null;
   note: string | null;
@@ -128,7 +128,7 @@ export interface RecordPaymentRequest {
   note: string | null;
   /**
    * Pays this invoice; paidUntil is ignored. A subscription invoice needs exactly its total, a one-off
-   * invoice takes any part of its balance.
+   * invoice takes any part of its balance, an SMS invoice its whole balance.
    */
   invoiceUid?: string;
   /** Explicit confirmation to move paid-until earlier than it is now (free-form payments only). */
@@ -204,7 +204,7 @@ export interface InvoiceLine {
   itemCode: string;
   description: string;
   amount: number;
-  /** Quantity and unit price are set on a one-off invoice only. */
+  /** Quantity and unit price are null on a subscription invoice. */
   quantity: number | null;
   unitPrice: number | null;
 }
@@ -225,7 +225,44 @@ export interface IssueOneOffInvoiceRequest {
   lines: OneOffLine[];
 }
 
-/** Plan, billing cycle and period are null on a one-off invoice (ADR-0089). */
+/** GET /subscription-sms-bundles (ADR-0090). The price is before VAT. */
+export interface SmsBundle {
+  uid: string;
+  name: string;
+  messages: number;
+  price: number;
+  currencyCode: string;
+  /** On sale. */
+  active: boolean;
+}
+
+export type SaveSmsBundleRequest = Omit<SmsBundle, 'uid'>;
+
+export interface IssueSmsInvoiceRequest {
+  bundleUid: string;
+  dueOn: string;
+}
+
+export interface SmsCreditMove {
+  uid: string;
+  kind: 'PURCHASE' | 'REVERSAL' | 'ADJUSTMENT';
+  /** Below zero when messages were taken away. */
+  messages: number;
+  reason: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+/** A tenant's prepaid SMS (ADR-0090). */
+export interface SmsCredit {
+  /** Below zero when a payment was cancelled after its messages were used. */
+  balance: number;
+  low: boolean;
+  /** Newest first; always empty for the tenant itself. */
+  moves: SmsCreditMove[];
+}
+
+/** Plan, billing cycle and period are null on a one-off (ADR-0089) or SMS (ADR-0090) invoice. */
 export interface SubscriptionInvoice {
   uid: string;
   invoiceNo: string;
@@ -250,11 +287,13 @@ export interface SubscriptionInvoice {
   seller: InvoiceParty;
   buyer: InvoiceParty;
   lines: InvoiceLine[];
-  kind: 'SUBSCRIPTION' | 'ONE_OFF';
+  kind: 'SUBSCRIPTION' | 'ONE_OFF' | 'SMS';
   /** Without cancelled payments. */
   amountPaid: number;
   /** What is left to pay; 0 once it is paid or void. */
   balance: number;
+  /** The messages an SMS invoice buys; null for the other kinds. */
+  smsMessages: number | null;
 }
 
 export interface DueTenant {
@@ -329,6 +368,15 @@ export function serverMessage(err: unknown, fallback: string): string {
   return errors?.length ? errors.join(' ') : fallback;
 }
 
+/** Number-input helper: '' / null / NaN reads as unset. */
+export function toNumber(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
+export const hasTwoDecimals = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4;
+
 export type UpgradeRequestStatus = 'OPEN' | 'DONE' | 'DECLINED';
 
 export interface UpgradeRequest {
@@ -369,6 +417,8 @@ export interface MySubscription {
   upgradeRequestOpen: boolean;
   billingEmail: string | null;
   paymentMethods: PaymentMethod[];
+  /** The SMS bundles on sale. */
+  smsBundles: SmsBundle[];
   catalogue: PlanCatalogue;
 }
 

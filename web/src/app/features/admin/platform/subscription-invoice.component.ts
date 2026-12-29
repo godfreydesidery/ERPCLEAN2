@@ -7,8 +7,8 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /**
- * One invoice (ADR-0075): seller and buyer TIN/VRN, lines, subtotal, VAT, total. A one-off invoice
- * (ADR-0089) has no plan or period, and shows quantities, unit prices and what is left to pay.
+ * One invoice (ADR-0075): seller and buyer TIN/VRN, lines, subtotal, VAT, total. A one-off (ADR-0089) or
+ * SMS (ADR-0090) invoice has no plan or period, and shows quantities, unit prices and what is left to pay.
  * Shared by the operator console and the tenant's My subscription page. Print-friendly: the Print
  * button hands the page to the browser's print dialog.
  */
@@ -77,7 +77,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Description</th>
-                @if (oneOff()) {
+                @if (withQuantity()) {
                   <th scope="col" class="text-end">Quantity</th>
                   <th scope="col" class="text-end">Unit price</th>
                 }
@@ -89,7 +89,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
                 <tr>
                   <td>{{ l.lineNo }}</td>
                   <td>{{ l.description }}</td>
-                  @if (oneOff()) {
+                  @if (withQuantity()) {
                     <td class="text-end">{{ l.quantity | number: '1.0-2' }}</td>
                     <td class="text-end">{{ l.unitPrice | number: '1.2-2' }}</td>
                   }
@@ -146,9 +146,9 @@ export class SubscriptionInvoiceComponent {
   readonly pdfWith = input<((uid: string) => Observable<Blob>) | null>(null);
   readonly closed = output<void>();
 
-  readonly oneOff = computed(() => this.invoice().kind === 'ONE_OFF');
+  readonly withQuantity = computed(() => this.invoice().kind !== 'SUBSCRIPTION');
   /** The columns before the amount. */
-  readonly labelSpan = computed(() => (this.oneOff() ? 4 : 2));
+  readonly labelSpan = computed(() => (this.withQuantity() ? 4 : 2));
   readonly downloading = signal(false);
   readonly pdfError = signal<string | null>(null);
 

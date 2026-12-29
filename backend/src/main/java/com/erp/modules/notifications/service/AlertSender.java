@@ -36,17 +36,20 @@ public class AlertSender {
     private final Mailer                         mailer;
     private final SendingLimits                  limits;
     private final SendQueue                      queue;
+    private final LowCreditWarning               lowCredit;
 
     public AlertSender(NotificationDeliveryRepository deliveries,
                        CompanyRepository companies,
                        Mailer mailer,
                        SendingLimits limits,
-                       SendQueue queue) {
+                       SendQueue queue,
+                       LowCreditWarning lowCredit) {
         this.deliveries = deliveries;
         this.companies  = companies;
         this.mailer     = mailer;
         this.limits     = limits;
         this.queue      = queue;
+        this.lowCredit  = lowCredit;
     }
 
     /** Queues the message for when the current transaction commits; nothing is sent if it rolls back. */
@@ -72,6 +75,7 @@ public class AlertSender {
         if (permit.blocked() != null) {
             delivery.heldBack(permit.blocked().name());
             deliveries.save(delivery);
+            warnIfLow(permit);
             return;
         }
         try {
@@ -84,6 +88,13 @@ public class AlertSender {
             }
         }
         deliveries.save(delivery);
+        warnIfLow(permit);
+    }
+
+    private void warnIfLow(SendingLimits.Permit permit) {
+        if (permit.platformAccount() && permit.organisationId() != null) {
+            lowCredit.check(permit.organisationId(), permit.channel());
+        }
     }
 
     /** The tenant's name as the sender's name, and replies to the company's contact address. */

@@ -1,6 +1,8 @@
 package com.erp.api;
 
 import com.erp.modules.documents.service.SubscriptionInvoicePdf;
+import com.erp.modules.notifications.domain.dto.SmsCreditDto;
+import com.erp.modules.notifications.service.SmsCreditService;
 import com.erp.modules.subscription.domain.dto.BillingEmailRequest;
 import com.erp.modules.subscription.domain.dto.CreateUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.MySubscriptionDto;
@@ -35,11 +37,20 @@ public class MySubscriptionController {
 
     private final SubscriptionBillingService billing;
     private final SubscriptionInvoicePdf pdf;
+    private final SmsCreditService smsCredit;
 
     public MySubscriptionController(SubscriptionBillingService billing,
-                                    SubscriptionInvoicePdf pdf) {
+                                    SubscriptionInvoicePdf pdf, SmsCreditService smsCredit) {
         this.billing = billing;
         this.pdf = pdf;
+        this.smsCredit = smsCredit;
+    }
+
+    @GetMapping("/sms-credit")
+    @Operation(summary = "Your prepaid SMS messages left")
+    @PreAuthorize("@perm.has('COMPANY.MANAGE')")
+    public SmsCreditDto smsCredit() {
+        return smsCredit.mine();
     }
 
     @GetMapping

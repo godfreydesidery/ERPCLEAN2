@@ -21,12 +21,15 @@ import {
   localToday,
   stageLabel,
   stageTagClass,
+  toNumber,
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
 import { SubscriptionInvoiceComponent } from './subscription-invoice.component';
 import { BillingEmailFormComponent } from './billing-email-form.component';
 import { BillingEmailsComponent } from './billing-emails.component';
 import { OneOffInvoiceFormComponent } from './one-off-invoice-form.component';
+import { SmsCreditComponent } from './sms-credit.component';
+import { SmsInvoiceFormComponent } from './sms-invoice-form.component';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -41,7 +44,8 @@ const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PR
 @Component({
   selector: 'app-tenant-subscription',
   imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent,
-    BillingEmailFormComponent, BillingEmailsComponent, OneOffInvoiceFormComponent, ModalComponent],
+    BillingEmailFormComponent, BillingEmailsComponent, OneOffInvoiceFormComponent, SmsInvoiceFormComponent,
+    SmsCreditComponent, ModalComponent],
   templateUrl: './tenant-subscription.component.html',
   styleUrl: './tenant-list.component.scss',
 })
@@ -59,6 +63,7 @@ export class TenantSubscriptionComponent implements OnInit {
 
   readonly cycles = BILLING_CYCLES;
   readonly capLabels = CAP_LABELS;
+  readonly toNumber = toNumber;
   readonly stageLabel = stageLabel;
   readonly stageTagClass = stageTagClass;
 
@@ -102,9 +107,10 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly payOk = signal(false);
   /** Set while the payment is against an invoice (amount and currency come from it). */
   readonly payInvoice = signal<SubscriptionInvoice | null>(null);
-  /** A one-off invoice takes part payments and needs no plan. */
+  /** A one-off invoice takes part payments; an SMS invoice does not. Neither needs a plan. */
   readonly payingOneOff = computed(() => this.payInvoice()?.kind === 'ONE_OFF');
-  readonly canPay = computed(() => this.subscription()?.assigned === true || this.payingOneOff());
+  readonly payingSms = computed(() => this.payInvoice()?.kind === 'SMS');
+  readonly canPay = computed(() => this.subscription()?.assigned === true || this.payingOneOff() || this.payingSms());
   /** True once the operator is asked to confirm moving paid-until earlier. */
   readonly earlierPending = signal(false);
 
@@ -127,14 +133,20 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly voidSubmitted = signal(false);
   readonly voiding = signal(false);
   readonly showOneOff = signal(false);
+  readonly showSmsInvoice = signal(false);
 
-  // ── Cancel a payment on a one-off invoice ──
+  // ── Cancel a payment on a one-off or SMS invoice ──
   readonly cancelPayTarget = signal<SubscriptionPayment | null>(null);
   readonly cancelPayReason = signal('');
   readonly cancelPaySubmitted = signal(false);
   readonly cancellingPay = signal(false);
   readonly cancelPayError = signal<string | null>(null);
   readonly cancelPayOk = signal(false);
+  /** Messages taken back with the payment; null when it is not for an SMS invoice. */
+  readonly cancelPayMessages = computed(() => {
+    const no = this.cancelPayTarget()?.invoiceNo;
+    return this.subscription()?.invoices.find((i) => i.invoiceNo === no)?.smsMessages ?? null;
+  });
 
   /** The catalogue entry for the plan chosen in the form (not yet saved), if any. */
   readonly selectedPlan = computed<PlanDefinition | null>(
@@ -182,6 +194,8 @@ export class TenantSubscriptionComponent implements OnInit {
     else if (inv && this.payingOneOff()) {
       if (amount === 0) errors.push('Enter an amount of more than 0.');
       if (amount > inv.balance) errors.push('The payment cannot be more than the balance of the invoice.');
+    } else if (inv && this.payingSms() && amount !== inv.balance) {
+      errors.push('An SMS invoice must be paid in full. Enter exactly the invoice total.');
     }
     if (!this.payCurrency().trim()) errors.push('Enter the currency.');
     if (!this.payPaidOn()) errors.push('Enter the date paid.');
@@ -254,7 +268,7 @@ export class TenantSubscriptionComponent implements OnInit {
   payAgainstInvoice(inv: SubscriptionInvoice): void {
     this.prefillPayment();
     this.payInvoice.set(inv);
-    this.payAmount.set(inv.kind === 'ONE_OFF' ? inv.balance : inv.total);
+    this.payAmount.set(inv.kind === 'SUBSCRIPTION' ? inv.total : inv.balance);
     this.payCurrency.set(inv.currencyCode);
     this.payPaidUntil.set('');
     this.payOk.set(false);
@@ -401,8 +415,10 @@ export class TenantSubscriptionComponent implements OnInit {
     });
   }
 
-  oneOffIssued(inv: SubscriptionInvoice): void {
+  /** A one-off or SMS invoice was issued from its pop-up. */
+  extraIssued(inv: SubscriptionInvoice): void {
     this.showOneOff.set(false);
+    this.showSmsInvoice.set(false);
     this.invoiceError.set(null);
     this.invoiceOk.set(`Invoice ${inv.invoiceNo} issued.`);
     this.refresh();
@@ -410,7 +426,7 @@ export class TenantSubscriptionComponent implements OnInit {
 
   /** Voiding would hide money received, so the payments are cancelled first. */
   hasPayments(inv: SubscriptionInvoice): boolean {
-    return inv.kind === 'ONE_OFF' && inv.amountPaid > 0;
+    return inv.kind !== 'SUBSCRIPTION' && inv.amountPaid > 0;
   }
 
   startCancelPayment(p: SubscriptionPayment): void {
@@ -502,13 +518,6 @@ export class TenantSubscriptionComponent implements OnInit {
         this.invoiceError.set(this.messageFrom(err, 'Could not void the invoice.'));
       },
     });
-  }
-
-  /** Number-input helper: '' / null / NaN reads as unset. */
-  toNumber(v: unknown): number | null {
-    if (v === null || v === undefined || v === '') return null;
-    const n = Number(v);
-    return Number.isNaN(n) ? null : n;
   }
 
   private limitOf(plan: PlanDefinition, r: CapResource): number | null {

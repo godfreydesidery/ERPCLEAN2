@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
-import { MySubscription, SubscriptionInvoice } from '../platform/subscription.model';
+import { MySubscription, SmsCredit, SubscriptionInvoice } from '../platform/subscription.model';
 
 /** Tenant-administrator API client for the caller's own subscription (COMPANY.MANAGE). */
 @Injectable({ providedIn: 'root' })
@@ -12,6 +12,11 @@ export class MySubscriptionService {
 
   get(): Observable<MySubscription> {
     return this.http.get<MySubscription>(`${this.api}/my-subscription`);
+  }
+
+  /** Prepaid SMS messages left (ADR-0090). */
+  smsCredit(): Observable<SmsCredit> {
+    return this.http.get<SmsCredit>(`${this.api}/my-subscription/sms-credit`);
   }
 
   invoice(uid: string): Observable<SubscriptionInvoice> {

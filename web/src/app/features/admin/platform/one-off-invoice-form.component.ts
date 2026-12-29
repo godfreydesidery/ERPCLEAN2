@@ -2,7 +2,15 @@ import { DecimalPipe } from '@angular/common';
 import { Component, ElementRef, computed, inject, input, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ModalComponent } from '../../../shared/modal/modal.component';
-import { OneOffItem, OneOffLine, SubscriptionInvoice, localToday, serverMessage } from './subscription.model';
+import {
+  OneOffItem,
+  OneOffLine,
+  SubscriptionInvoice,
+  hasTwoDecimals,
+  localToday,
+  serverMessage,
+  toNumber,
+} from './subscription.model';
 import { SubscriptionService } from './subscription.service';
 
 interface LineForm {
@@ -19,8 +27,6 @@ const ITEMS: { code: OneOffItem; label: string; example: string }[] = [
   { code: 'DEVICE', label: 'Device', example: 'Receipt printer, 80 mm' },
   { code: 'OTHER', label: 'Other', example: 'What you are charging for' },
 ];
-
-const hasTwoDecimals = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4;
 
 /** Pop-up for an invoice with the operator's own lines (ADR-0089). The parent renders it when open. */
 @Component({
@@ -128,6 +134,7 @@ export class OneOffInvoiceFormComponent {
   readonly issued = output<SubscriptionInvoice>();
 
   readonly items = ITEMS;
+  readonly toNumber = toNumber;
   readonly today = localToday();
   readonly currency = signal('TZS');
   readonly dueOn = signal('');
@@ -186,12 +193,6 @@ export class OneOffInvoiceFormComponent {
   removeLine(id: number): void {
     this.lines.update((all) => all.filter((l) => l.id !== id));
     this.focus('#ooAddLine');
-  }
-
-  toNumber(v: unknown): number | null {
-    if (v === null || v === undefined || v === '') return null;
-    const n = Number(v);
-    return Number.isNaN(n) ? null : n;
   }
 
   save(): void {

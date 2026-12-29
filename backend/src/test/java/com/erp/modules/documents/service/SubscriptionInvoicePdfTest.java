@@ -34,7 +34,7 @@ class SubscriptionInvoicePdfTest {
                         new BigDecimal("50000.00"),
                         null, null)), "SUBSCRIPTION",
                 "PAID".equals(status) ? new BigDecimal("59000.00") : BigDecimal.ZERO,
-                "PAID".equals(status) ? BigDecimal.ZERO : new BigDecimal("59000.00")), null, methods);
+                "PAID".equals(status) ? BigDecimal.ZERO : new BigDecimal("59000.00"), null), null, methods);
     }
 
     private String text(SubscriptionInvoicePrintDto print) throws IOException {

@@ -62,6 +62,7 @@ class SubscriptionBillingEmailIT extends PostgresIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Africa/Dar_es_Salaam"));
     private static final String METHODS = "/api/v1/subscription-payment-methods";
+    private static final String BUNDLES = "/api/v1/subscription-sms-bundles";
 
     private static final FakeSmtpServer MAIL = new FakeSmtpServer();
 
@@ -83,6 +84,7 @@ class SubscriptionBillingEmailIT extends PostgresIntegrationTest {
     @Autowired private DomainEventDispatcher dispatcher;
     @Autowired private DomainEventRepository events;
     @Autowired private SubscriptionBillingEmailHandler handler;
+    @Autowired private com.erp.modules.notifications.events.SmsCreditHandler smsHandler;
     @Autowired private TransactionTemplate tx;
 
     private record T(Long orgId, String orgUid, Long adminId, String token) {
@@ -402,6 +404,78 @@ class SubscriptionBillingEmailIT extends PostgresIntegrationTest {
     }
 
     @Test
+    @DisplayName("an SMS invoice is paid in full, adds its messages once, and a cancelled payment takes them back")
+    void smsBundle() throws Exception {
+        String bundle = post(BUNDLES, bundle("Small", 1000, 25000, true), operator, 201)
+                .path("uid").asText();
+        assertThat(get("/api/v1/my-subscription", tenant).path("smsBundles")).hasSize(1);
+        JsonNode inv = post(subscriptionUrl() + "/sms-invoices", smsBody(bundle, TODAY.plusDays(14)),
+                operator, 201);
+        assertThat(inv.path("kind").asText()).isEqualTo("SMS");
+        assertThat(inv.path("smsMessages").asInt()).isEqualTo(1000);
+        assertThat(inv.path("total").decimalValue()).isEqualByComparingTo("29500");
+        String uid = inv.path("uid").asText();
+
+        // A new price or size applies to new invoices only.
+        put(BUNDLES + "/uid/" + bundle, bundle("Small", 500, 30000, false), operator, 200);
+        assertThat(get("/api/v1/my-subscription", tenant).path("smsBundles")).isEmpty();
+        post(subscriptionUrl() + "/sms-invoices", smsBody(bundle, TODAY), operator, 409);
+
+        pay(uid, 10000, 400);
+        assertThat(smsEvents()).isEmpty();
+        String payment = pay(uid, 29500, 200).path("payments").get(0).path("uid").asText();
+        assertThat(balance(uid)).isEqualTo("PAID 0");
+        smsEvents().forEach(dispatcher::dispatchOne);
+        assertThat(smsBalance()).isEqualTo(1000);
+        var event = events.findById(smsEvents().get(0)).orElseThrow();
+        tx.executeWithoutResult(s -> smsHandler.handle(event));
+        assertThat(smsBalance()).as("the same event twice").isEqualTo(1000);
+        assertThat(jdbc.queryForObject("SELECT warn_at FROM notification_credits", Integer.class))
+                .isEqualTo(200);
+        dispatchAll();
+        awaitEmails(2);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM subscription_billing_emails WHERE "
+                + "status = 'SENT'", Long.class)).isEqualTo(2L);
+
+        jdbc.update("UPDATE notification_credits SET balance = 900");   // 100 were sent
+        post(subscriptionUrl() + "/payments/uid/" + payment + "/cancel",
+                Map.of("reason", "wrong tenant"), operator, 200);
+        smsEvents().forEach(dispatcher::dispatchOne);
+        assertThat(smsBalance()).isEqualTo(-100);
+        assertThat(balance(uid)).isEqualTo("OPEN 29500");
+
+        JsonNode credit = get(credit(), operator);
+        assertThat(credit.path("moves")).extracting(m -> m.path("kind").asText())
+                .containsExactly("REVERSAL", "PURCHASE");
+        assertThat(credit.path("low").asBoolean()).isTrue();
+        assertThat(post(credit() + "/adjustments", Map.of("messages", 100, "reason", "Goodwill"),
+                operator, 200).path("balance").asInt()).isZero();
+        post(credit() + "/adjustments", Map.of("messages", 100, "reason", " "), operator, 400);
+    }
+
+    @Test
+    @DisplayName("tenants cannot change bundles, sell themselves SMS or correct a balance")
+    void smsIsTheOperatorsWork() throws Exception {
+        String uid = post(BUNDLES, bundle("Small", 1000, 25000, true), operator, 201)
+                .path("uid").asText();
+        post(BUNDLES, bundle("Mine", 1000, 1, true), tenant, 403);
+        put(BUNDLES + "/uid/" + uid, bundle("Mine", 1000, 1, true), tenant, 403);
+        post(subscriptionUrl() + "/sms-invoices", smsBody(uid, TODAY), tenant, 403);
+        post(credit() + "/adjustments", Map.of("messages", 9, "reason", "x"), tenant, 403);
+        for (String path : List.of(BUNDLES, credit())) {
+            assertThat(call(MockMvcRequestBuilders.get(path), tenant).getResponse().getStatus())
+                    .as(path).isEqualTo(403);
+        }
+        assertThat(smsBalance()).isZero();
+        post(BUNDLES, bundle("Bad", 0, 25000, true), operator, 400);
+        post(BUNDLES, bundle("Bad", 10, 0, true), operator, 400);
+        post(subscriptionUrl() + "/sms-invoices", smsBody(uid, TODAY.minusDays(1)), operator, 400);
+        post(subscriptionUrl() + "/sms-invoices", smsBody("NOPE", TODAY), operator, 404);
+        post(credit().replace("/SMS/", "/EMAIL/") + "/adjustments",
+                Map.of("messages", 9, "reason", "x"), operator, 400);
+    }
+
+    @Test
     @DisplayName("a tenant without a plan can be invoiced and pay; bad lines are refused")
     void oneOffWithoutAPlan() throws Exception {
         T other = provision("E", false);
@@ -440,6 +514,28 @@ class SubscriptionBillingEmailIT extends PostgresIntegrationTest {
 
     private JsonNode oneOff(LocalDate dueOn) throws Exception {
         return post(subscriptionUrl() + "/one-off-invoices", oneOffBody(dueOn), operator, 201);
+    }
+
+    private static Map<String, Object> bundle(String name, int messages, int price, boolean on) {
+        return Map.of("name", name, "messages", messages, "price", price, "currencyCode", "tzs",
+                "active", on);
+    }
+
+    private static Map<String, Object> smsBody(String bundleUid, LocalDate dueOn) {
+        return Map.of("bundleUid", bundleUid, "dueOn", dueOn.toString());
+    }
+
+    private String credit() {
+        return "/api/v1/platform/notification-sending/SMS/tenants/uid/" + tenant.orgUid() + "/credit";
+    }
+
+    private int smsBalance() throws Exception {
+        return get("/api/v1/my-subscription/sms-credit", tenant).path("balance").asInt();
+    }
+
+    private List<Long> smsEvents() {
+        return jdbc.queryForList("SELECT id FROM domain_events WHERE event_type = "
+                + "'SUBSCRIPTION.SMS_CREDIT' ORDER BY id", Long.class);
     }
 
     private static Map<String, Object> payment(String invoiceUid, int amount) {

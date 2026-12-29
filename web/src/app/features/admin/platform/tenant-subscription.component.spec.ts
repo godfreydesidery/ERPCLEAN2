@@ -108,7 +108,7 @@ describe('TenantSubscriptionComponent', () => {
   }
 
   afterEach(() => {
-    http.match((r) => r.method === 'GET' && r.url.endsWith('/subscription/emails')); // the email list
+    http.match((r) => r.method === 'GET' && (r.url.endsWith('/subscription/emails') || r.url.endsWith('/credit'))); // the email list
     http.verify({ ignoreCancelled: true });
     TestBed.inject(SessionStore).clear();
     vi.useRealTimers();

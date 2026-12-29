@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
+import { DatePipe, DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { AlertService } from '../../../core/feedback/alert.service';
@@ -45,7 +45,7 @@ const STATUS_TEXT: Record<NotificationAccountStatus, string> = {
  */
 @Component({
   selector: 'app-notification-accounts',
-  imports: [DatePipe, ModalComponent],
+  imports: [DatePipe, DecimalPipe, ModalComponent],
   templateUrl: './notification-accounts.component.html',
 })
 export class NotificationAccountsComponent implements OnInit {

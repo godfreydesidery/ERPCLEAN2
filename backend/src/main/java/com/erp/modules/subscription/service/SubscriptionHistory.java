@@ -104,7 +104,8 @@ class SubscriptionHistory {
                 i.getLines().stream().map(l -> new SubscriptionInvoiceDto.Line(l.getLineNo(),
                         l.getItemCode(), l.getDescription(), l.getAmount(), l.getQuantity(),
                         l.getUnitPrice())).toList(),
-                i.getKind().name(), amountPaid(i, paid), balance(i, paid));
+                i.getKind().name(), amountPaid(i, paid), balance(i, paid),
+                i.getSmsMessages());
     }
 
     private String recordedBy(SubscriptionPayment p) {

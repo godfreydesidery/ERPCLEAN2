@@ -154,9 +154,11 @@ public class SubscriptionInvoicing {
 
     SubscriptionInvoice saveOneOff(Long organisationId, LocalDate issuedOn, LocalDate dueOn,
                                    String currency, List<SubscriptionInvoice.Charge> charges,
-                                   Long actorId) {
-        return invoices.save(SubscriptionInvoice.oneOff(nextNumber(), organisationId, issuedOn,
-                dueOn, currency, charges, vatRate, seller(), buyer(organisationId), actorId));
+                                   Integer smsMessages, Long actorId) {
+        SubscriptionInvoice invoice = SubscriptionInvoice.oneOff(nextNumber(), organisationId,
+                issuedOn, dueOn, currency, charges, vatRate, seller(), buyer(organisationId),
+                actorId);
+        return invoices.save(smsMessages == null ? invoice : invoice.forSms(smsMessages));
     }
 
     /** Void the tenant's open subscription invoice, if any (a plan or price change makes it wrong). */

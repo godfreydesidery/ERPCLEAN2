@@ -45,6 +45,10 @@ public class SubscriptionInvoice extends UidEntity {
     @Column(name = "kind", nullable = false, updatable = false, length = 20)
     private InvoiceKind kind = InvoiceKind.SUBSCRIPTION;
 
+    /** The messages it buys; set on an SMS invoice only (ADR-0090). */
+    @Column(name = "sms_messages", updatable = false)
+    private Integer smsMessages;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "plan_code", updatable = false, length = 20)
     private PlanCode planCode;
@@ -185,6 +189,16 @@ public class SubscriptionInvoice extends UidEntity {
                 charges, vatRate, seller, buyer, actorId);
         inv.kind = InvoiceKind.ONE_OFF;
         return inv;
+    }
+
+    /** Makes a new one-off invoice buy {@code messages} prepaid SMS (ADR-0090). */
+    public SubscriptionInvoice forSms(int messages) {
+        if (getId() != null || kind != InvoiceKind.ONE_OFF || messages < 1) {
+            throw new IllegalStateException("Only a new one-off invoice can be made to buy SMS.");
+        }
+        this.kind = InvoiceKind.SMS;
+        this.smsMessages = messages;
+        return this;
     }
 
     private static SubscriptionInvoice charged(String invoiceNo, Long organisationId,

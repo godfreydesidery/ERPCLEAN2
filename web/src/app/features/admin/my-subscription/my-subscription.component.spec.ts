@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { SessionStore } from '../../../core/auth/session.store';
 import { assertA11y } from '../../../../testing/a11y.helper';
-import { MySubscription } from '../platform/subscription.model';
+import { MySubscription, SmsCredit } from '../platform/subscription.model';
 import { MySubscriptionComponent } from './my-subscription.component';
 import { NotInPlanComponent } from './not-in-plan.component';
 import { UPGRADE_SENT_MESSAGE } from './upgrade-request';
@@ -42,7 +42,7 @@ const mine = (over: Partial<MySubscription> = {}): MySubscription => ({
       vatAmount: 18000, total: 118000, status: 'OPEN', paidOn: null, voidReason: null,
       seller: { name: 'Orbix', tin: '1', vrn: '2' }, buyer: { name: 'Acme', tin: '3', vrn: null },
       lines: [{ lineNo: 1, itemCode: 'STANDARD', description: 'Standard plan', amount: 100000, quantity: null, unitPrice: null }],
-      kind: 'SUBSCRIPTION', amountPaid: 0, balance: 118000,
+      kind: 'SUBSCRIPTION', amountPaid: 0, balance: 118000, smsMessages: null,
     },
   ],
   payments: [
@@ -51,6 +51,7 @@ const mine = (over: Partial<MySubscription> = {}): MySubscription => ({
   upgradeRequestOpen: false,
   billingEmail: null,
   paymentMethods: [],
+  smsBundles: [],
   catalogue: { plans: [], addOns: [] },
   ...over,
 });
@@ -60,7 +61,7 @@ describe('MySubscriptionComponent', () => {
   let comp: MySubscriptionComponent;
   let http: HttpTestingController;
 
-  function setup(s: MySubscription): void {
+  function setup(s: MySubscription, credit: SmsCredit | null = { balance: 0, low: false, moves: [] }): void {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -70,6 +71,9 @@ describe('MySubscriptionComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne(`${api}/my-subscription`).flush(s);
+    const sms = http.expectOne(`${api}/my-subscription/sms-credit`);
+    if (credit) sms.flush(credit);
+    else sms.flush({ errors: ['x'] }, { status: 500, statusText: 'Err' });
     fixture.detectChanges();
   }
 
@@ -88,6 +92,7 @@ describe('MySubscriptionComponent', () => {
     http = TestBed.inject(HttpTestingController);
     fixture.detectChanges();
     http.expectOne(`${api}/my-subscription`).flush({ errors: ['x'] }, { status: 500, statusText: 'Err' });
+    http.expectOne(`${api}/my-subscription/sms-credit`).flush({ balance: 0, low: false, moves: [] });
     fixture.detectChanges();
     expect(el().textContent).toContain('Could not load your subscription');
   });
@@ -230,6 +235,38 @@ describe('MySubscriptionComponent', () => {
     expect(labels).not.toContain('Cancel');
     await assertA11y(fixture);
   }, 20_000);
+
+  const bundle = { uid: 'B1', name: 'Small bundle', messages: 1000, price: 30000, currencyCode: 'TZS', active: true };
+
+  it('SMS: hidden with nothing on sale and no balance, shown for a balance alone', () => {
+    setup(mine());
+    expect(q('my-sms')).toBeNull();
+    comp.smsCredit.set({ balance: -5, low: true, moves: [] });
+    fixture.detectChanges();
+    expect(q('my-sms')!.textContent).toContain('None left');
+    expect(q('my-sms-bundles')).toBeNull();
+  });
+
+  it('SMS: shows the balance, what is on sale and how to buy, also without a plan', async () => {
+    const sms = { ...mine().invoices[0], uid: 'S1', planName: null, periodStart: null, periodEnd: null, kind: 'SMS' as const, smsMessages: 1000 };
+    setup(mine({ planCode: null, planName: null, smsBundles: [bundle], invoices: [sms] }), { balance: 1150, low: true, moves: [] });
+    expect(q('my-sms')!.textContent).toContain('1,150');
+    expect(q('my-sms')!.textContent).toContain('Low');
+    expect(q('my-sms')!.textContent).toContain('Contact your provider to buy');
+    expect(q('my-sms-bundles')!.textContent).toContain('30,000.00 TZS');
+    expect(q('my-invoices')!.textContent).toContain('SMS, 1,000 messages');
+    await assertA11y(fixture);
+  }, 20_000);
+
+  it('SMS: a balance that cannot be read does not hide the page, and can be retried', () => {
+    setup(mine({ smsBundles: [bundle] }), null);
+    expect(q('my-current')).not.toBeNull();
+    expect(q('my-sms')!.textContent).toContain('Could not load your messages');
+    comp.loadSms();
+    http.expectOne(`${api}/my-subscription/sms-credit`).flush({ balance: 7, low: false, moves: [] });
+    fixture.detectChanges();
+    expect(q('my-sms-balance')!.textContent).toBe('7');
+  });
 
   it('has no axe violations', async () => {
     setup(mine());

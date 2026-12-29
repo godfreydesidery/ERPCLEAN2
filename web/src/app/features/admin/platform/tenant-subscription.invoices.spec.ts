@@ -34,7 +34,7 @@ const invoice = (over: Partial<SubscriptionInvoice> = {}): SubscriptionInvoice =
   seller: { name: 'Orbix Systems', tin: '111-222-333', vrn: '40-000111-X' },
   buyer: { name: 'Acme Traders', tin: '444-555-666', vrn: null },
   lines: [{ lineNo: 1, itemCode: 'BASIC', description: 'Basic plan, 1 Dec to 31 Dec 2026', amount: 70000, quantity: null, unitPrice: null }],
-  kind: 'SUBSCRIPTION', amountPaid: 0, balance: 82600,
+  kind: 'SUBSCRIPTION', amountPaid: 0, balance: 82600, smsMessages: null,
   ...over,
 });
 
@@ -91,7 +91,7 @@ describe('TenantSubscriptionComponent: invoices, contract price, earlier paid-un
   }
 
   afterEach(() => {
-    http.match((r) => r.method === 'GET' && r.url.endsWith('/subscription/emails')); // the email list
+    http.match((r) => r.method === 'GET' && (r.url.endsWith('/subscription/emails') || r.url.endsWith('/credit'))); // the email list
     http.verify({ ignoreCancelled: true });
     TestBed.inject(SessionStore).clear();
   });

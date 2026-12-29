@@ -60,14 +60,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 class TenantExportPurgeIT extends PostgresIntegrationTest {
 
     private static final Set<String> EXPECTED_GLOBAL =
-            // subscription_prices and _payment_methods: the operator's own price list and bank details,
+            // subscription_prices, _payment_methods and sms_bundles: the operator's prices and bank details,
             // the same for every tenant (ADR-0075, ADR-0089).
             Set.of("currencies", "permissions", "processed_events", "subscription_prices",
-                    "subscription_payment_methods");
+                    "subscription_payment_methods", "sms_bundles");
     private static final Set<String> EXPECTED_REDACTED = Set.of(
             "app_users.password_hash", "app_users.mfa_secret", "app_users.pos_pin_hash",
             "refresh_tokens.token_hash", "gift_vouchers.code_hash",
-            "notification_accounts.secrets", "notification_platform_limits.stop_reason");
+            "notification_accounts.secrets", "notification_platform_limits.stop_reason",
+            "notification_credit_moves.reason");
 
     @Autowired private OrganisationRepository organisations;
     @Autowired private CompanyRepository companies;

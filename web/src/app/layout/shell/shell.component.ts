@@ -226,6 +226,14 @@ export class ShellComponent {
           keywords: ['bank', 'mobile money', 'how to pay', 'm-pesa', 'subscription'],
         },
         {
+          label: 'SMS bundles',
+          route: '/admin/platform/sms-bundles',
+          icon: 'bi-chat-dots',
+          available: true,
+          permission: 'ORG.CREATE',
+          keywords: ['sms', 'prepaid', 'messages', 'price', 'subscription'],
+        },
+        {
           label: 'Platform sending accounts',
           route: '/admin/platform/notification-accounts',
           icon: 'bi-envelope-at',
@@ -723,6 +731,7 @@ export class ShellComponent {
     '/admin/platform/subscriptions',
     '/admin/platform/subscription-prices',
     '/admin/platform/subscription-payment-methods',
+    '/admin/platform/sms-bundles',
     '/admin/platform/notification-accounts',
     '/admin/platform/notification-sending',
     '/admin/users',

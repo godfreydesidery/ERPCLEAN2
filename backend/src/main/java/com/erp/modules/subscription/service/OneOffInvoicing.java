@@ -2,10 +2,15 @@ package com.erp.modules.subscription.service;
 
 import com.erp.modules.iam.domain.entity.Organisation;
 import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueSmsInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.RecordSubscriptionPaymentRequest;
+import com.erp.modules.subscription.domain.dto.SmsCreditPayload;
+import com.erp.modules.subscription.domain.entity.SmsBundle;
 import com.erp.modules.subscription.domain.entity.SubscriptionInvoice;
 import com.erp.modules.subscription.domain.entity.SubscriptionPayment;
 import com.erp.modules.subscription.domain.enums.InvoiceStatus;
+import com.erp.modules.subscription.repository.OrganisationSubscriptionRepository;
+import com.erp.modules.subscription.repository.SmsBundleRepository;
 import com.erp.modules.subscription.repository.SubscriptionInvoiceRepository;
 import com.erp.modules.subscription.repository.SubscriptionPaymentRepository;
 import com.erp.platform.audit.AuditActions;
@@ -13,6 +18,8 @@ import com.erp.platform.audit.AuditEvent;
 import com.erp.platform.audit.AuditService;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.events.DomainEventType;
+import com.erp.platform.events.OutboxPublisher;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -24,7 +31,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Invoices with the operator's own lines (ADR-0089): setup, training, devices. They take part
+ * Invoices with the operator's own lines (ADR-0089): setup, training, devices, and invoices for
+ * SMS bundles (ADR-0090), which are paid in full and then add their messages. They take part
  * payments, never move the subscription's paid-until date and never limit access. Every change to
  * the balance locks the invoice row first, so two payments at once cannot pay more than the total.
  */
@@ -38,11 +46,16 @@ public class OneOffInvoicing {
     private final SubscriptionBillingEmails emails;
     private final SubscriptionGate gate;
     private final AuditService audit;
+    private final SmsBundleRepository bundles;
+    private final OrganisationSubscriptionRepository subscriptions;
+    private final OutboxPublisher outbox;
 
     public OneOffInvoicing(SubscriptionInvoiceRepository invoices,
                            SubscriptionPaymentRepository payments, SubscriptionInvoicing invoicing,
                            SubscriptionHistory history, SubscriptionBillingEmails emails,
-                           SubscriptionGate gate, AuditService audit) {
+                           SubscriptionGate gate, AuditService audit, SmsBundleRepository bundles,
+                           OrganisationSubscriptionRepository subscriptions,
+                           OutboxPublisher outbox) {
         this.invoices = invoices;
         this.payments = payments;
         this.invoicing = invoicing;
@@ -50,15 +63,14 @@ public class OneOffInvoicing {
         this.emails = emails;
         this.gate = gate;
         this.audit = audit;
+        this.bundles = bundles;
+        this.subscriptions = subscriptions;
+        this.outbox = outbox;
     }
 
     @Transactional
     public SubscriptionInvoice issue(Organisation org, IssueOneOffInvoiceRequest request,
                                      Long actorId) {
-        LocalDate today = LocalDate.now(gate.zoneOf(org.getId()));
-        if (request.dueOn().isBefore(today)) {
-            throw new IllegalArgumentException("The due date cannot be in the past.");
-        }
         List<SubscriptionInvoice.Charge> charges = request.lines().stream()
                 .map(l -> SubscriptionInvoice.Charge.of(l.item(), l.description().trim(),
                         l.quantity(), l.unitPrice()))
@@ -66,8 +78,35 @@ public class OneOffInvoicing {
         if (charges.stream().allMatch(c -> c.amount().signum() == 0)) {
             throw new IllegalArgumentException("The invoice total must be more than 0.");
         }
-        SubscriptionInvoice invoice = invoicing.saveOneOff(org.getId(), today, request.dueOn(),
-                request.currencyCode().toUpperCase(Locale.ROOT), charges, actorId);
+        return save(org, request.dueOn(), request.currencyCode().toUpperCase(Locale.ROOT), charges,
+                null, actorId);
+    }
+
+    /** One bundle at today's price. The invoice keeps the size and price it was sold with. */
+    @Transactional
+    public SubscriptionInvoice issueSms(Organisation org, IssueSmsInvoiceRequest request,
+                                        Long actorId) {
+        SmsBundle bundle = bundles.findByUid(request.bundleUid().trim())
+                .orElseThrow(() -> new NotFoundException("SMS bundle not found."));
+        if (!bundle.isActive()) {
+            throw new ConflictException("This bundle is no longer sold. Choose another one.");
+        }
+        String text = bundle.getName() + " ("
+                + String.format(Locale.ENGLISH, "%,d", bundle.getMessages()) + " SMS messages)";
+        return save(org, request.dueOn(), bundle.getCurrencyCode(),
+                List.of(new SubscriptionInvoice.Charge("SMS", text, BigDecimal.ONE,
+                        bundle.getPrice(), bundle.getPrice())), bundle.getMessages(), actorId);
+    }
+
+    private SubscriptionInvoice save(Organisation org, LocalDate dueOn, String currency,
+                                     List<SubscriptionInvoice.Charge> charges, Integer smsMessages,
+                                     Long actorId) {
+        LocalDate today = LocalDate.now(gate.zoneOf(org.getId()));
+        if (dueOn.isBefore(today)) {
+            throw new IllegalArgumentException("The due date cannot be in the past.");
+        }
+        SubscriptionInvoice invoice = invoicing.saveOneOff(org.getId(), today, dueOn, currency,
+                charges, smsMessages, actorId);
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("invoiceNo", invoice.getInvoiceNo());
         detail.put("kind", invoice.getKind().name());
@@ -97,6 +136,10 @@ public class OneOffInvoicing {
                     + " is " + currency + " " + String.format(Locale.ROOT, "%,.2f", balance)
                     + ". The payment cannot be more than that.");
         }
+        if (invoice.getSmsMessages() != null && r.amount().compareTo(balance) < 0) {
+            throw new IllegalArgumentException("An SMS invoice must be paid in full: " + currency
+                    + " " + String.format(Locale.ROOT, "%,.2f", balance) + ".");
+        }
         SubscriptionPayment payment = payments.saveAndFlush(new SubscriptionPayment(org.getId(),
                 r.amount(), currency, r.paidOn(), null, trimmed(r.reference()), trimmed(r.note()),
                 actorId, invoice.getId()));
@@ -104,6 +147,7 @@ public class OneOffInvoicing {
         if (left.signum() == 0) {
             invoice.markPaid(r.paidOn(), actorId);
             invoices.save(invoice);
+            changeSmsBalance(payment, invoice, 1, actorId);
         }
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("paymentUid", payment.getUid());
@@ -123,8 +167,8 @@ public class OneOffInvoicing {
                 .filter(p -> p.getOrganisationId().equals(org.getId()))
                 .orElseThrow(() -> new NotFoundException("Payment not found."));
         if (payment.getPaidUntil() != null) {
-            throw new ConflictException("Only a payment on a one-off invoice can be cancelled. To "
-                    + "correct a subscription payment, record a new one.");
+            throw new ConflictException("Only a payment on a one-off or SMS invoice can be cancelled. "
+                    + "To correct a subscription payment, record a new one.");
         }
         lock(payment.getInvoiceId());
         // Checked by the update itself: a second cancel at the same moment changes no row.
@@ -136,6 +180,7 @@ public class OneOffInvoicing {
         if (invoice.getStatus() == InvoiceStatus.PAID) {
             invoice.reopen(actorId);
             invoices.save(invoice);
+            changeSmsBalance(payment, invoice, -1, actorId);
         }
         Map<String, Object> detail = new LinkedHashMap<>();
         detail.put("paymentUid", payment.getUid());
@@ -144,6 +189,21 @@ public class OneOffInvoicing {
         detail.put("currency", payment.getCurrencyCode());
         detail.put("reason", why);
         record(AuditActions.ORG_SUBSCRIPTION_PAYMENT_CANCEL, org, detail);
+    }
+
+    /** The notifications module keeps the balance, so it is told through the outbox. */
+    private void changeSmsBalance(SubscriptionPayment payment, SubscriptionInvoice invoice,
+                                  int sign, Long actorId) {
+        if (invoice.getSmsMessages() == null) {
+            return;
+        }
+        Long companyId = subscriptions.primaryCompanyId(payment.getOrganisationId())
+                .orElseThrow(() -> new ConflictException(
+                        "This tenant has no active company, so its SMS balance cannot be changed."));
+        outbox.publish(DomainEventType.SUBSCRIPTION_SMS_CREDIT, DomainEventType.AGG_SUBSCRIPTION,
+                payment.getId(), payment.getUid(), companyId, null, new SmsCreditPayload(
+                        payment.getOrganisationId(), payment.getId(),
+                        sign * invoice.getSmsMessages(), actorId));
     }
 
     private SubscriptionInvoice lock(Long invoiceId) {
