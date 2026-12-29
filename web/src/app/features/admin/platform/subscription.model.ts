@@ -86,6 +86,10 @@ export interface TenantSubscription {
   contractCurrency: string | null;
   /** Newest first. */
   invoices: SubscriptionInvoice[];
+  /** Where invoices are emailed; null = the tenant's administrators. */
+  billingEmail: string | null;
+  /** How to pay, as shown on unpaid invoices. */
+  paymentMethods: PaymentMethod[];
 }
 
 export interface SaveSubscriptionRequest {
@@ -250,6 +254,48 @@ export interface SubscriptionOverview {
   tenantsWithoutPrice: number;
 }
 
+export type PaymentMethodKind = 'BANK' | 'MOBILE_MONEY';
+
+export interface SavePaymentMethodRequest {
+  kind: PaymentMethodKind;
+  providerName: string;
+  accountName: string;
+  accountNo: string;
+  bankBranch: string | null;
+  swiftBic: string | null;
+  /** Null = any currency. */
+  currencyCode: string | null;
+  instructions: string | null;
+  sortOrder: number;
+  active: boolean;
+}
+
+/** GET /subscription-payment-methods (ADR-0089). */
+export interface PaymentMethod extends SavePaymentMethodRequest {
+  uid: string;
+}
+
+/** GET /organisations/uid/{uid}/subscription/emails. */
+export interface BillingEmail {
+  uid: string;
+  kind: 'INVOICE' | 'PAYMENT';
+  invoiceNo: string | null;
+  /** Empty when there was nobody to send to. */
+  sentTo: string;
+  /** UNKNOWN: it may or may not have arrived. */
+  status: 'PENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
+  problem: string | null;
+  createdAt: string;
+  /** Null = sent automatically. */
+  requestedBy: string | null;
+}
+
+/** The server's user-safe text for a failed call, else the fallback. */
+export function serverMessage(err: unknown, fallback: string): string {
+  const errors = (err as { error?: { errors?: string[] } })?.error?.errors;
+  return errors?.length ? errors.join(' ') : fallback;
+}
+
 export type UpgradeRequestStatus = 'OPEN' | 'DONE' | 'DECLINED';
 
 export interface UpgradeRequest {
@@ -288,6 +334,8 @@ export interface MySubscription {
   invoices: SubscriptionInvoice[];
   payments: SubscriptionPayment[];
   upgradeRequestOpen: boolean;
+  billingEmail: string | null;
+  paymentMethods: PaymentMethod[];
   catalogue: PlanCatalogue;
 }
 

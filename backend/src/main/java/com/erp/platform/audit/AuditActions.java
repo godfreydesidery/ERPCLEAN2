@@ -116,6 +116,12 @@ public final class AuditActions {
     public static final String ORG_SUBSCRIPTION_INVOICE_ISSUE = "ORG.SUBSCRIPTION.INVOICE_ISSUE";
     /** ADR-0075: an open subscription invoice was voided. */
     public static final String ORG_SUBSCRIPTION_INVOICE_VOID = "ORG.SUBSCRIPTION.INVOICE_VOID";
+    /** ADR-0089: the operator changed the bank or mobile money details tenants pay into. */
+    public static final String ORG_SUBSCRIPTION_PAYMENT_METHOD_CHANGE =
+            "ORG.SUBSCRIPTION.PAYMENT_METHOD_CHANGE";
+    /** ADR-0089: a tenant's billing email was changed, by the operator or the tenant. */
+    public static final String ORG_SUBSCRIPTION_BILLING_EMAIL_CHANGE =
+            "ORG.SUBSCRIPTION.BILLING_EMAIL_CHANGE";
     /** ADR-0075: a tenant admin asked for an upgrade. */
     public static final String ORG_SUBSCRIPTION_UPGRADE_REQUEST = "ORG.SUBSCRIPTION.UPGRADE_REQUEST";
     /** ADR-0075: the operator closed an upgrade request. */

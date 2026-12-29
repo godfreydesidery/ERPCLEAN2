@@ -218,6 +218,14 @@ export class ShellComponent {
           keywords: ['prices', 'plans', 'pricing', 'subscription'],
         },
         {
+          label: 'Payment details',
+          route: '/admin/platform/subscription-payment-methods',
+          icon: 'bi-bank',
+          available: true,
+          permission: 'ORG.CREATE',
+          keywords: ['bank', 'mobile money', 'how to pay', 'm-pesa', 'subscription'],
+        },
+        {
           label: 'Platform sending accounts',
           route: '/admin/platform/notification-accounts',
           icon: 'bi-envelope-at',
@@ -714,6 +722,7 @@ export class ShellComponent {
     '/admin/platform/tenants',
     '/admin/platform/subscriptions',
     '/admin/platform/subscription-prices',
+    '/admin/platform/subscription-payment-methods',
     '/admin/platform/notification-accounts',
     '/admin/platform/notification-sending',
     '/admin/users',

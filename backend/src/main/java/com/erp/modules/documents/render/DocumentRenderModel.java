@@ -42,16 +42,25 @@ public record DocumentRenderModel(
      *                      column for the line's kind ("Earning" / "Deduction"), not an item code
      * @param descriptionHeading heading over the description column; null = "Product Description".
      *                      Only documents that do not list products (payslip, debit note) set it
+     * @param howToPay      lines printed under a "How to pay" heading below the totals; empty = none
      */
     public record Layout(
             boolean      showItemCode,
             List<String> signatories,
             String       printFooter,
             String       codeHeading,
-            String       descriptionHeading
+            String       descriptionHeading,
+            List<String> howToPay
     ) {
         public Layout {
             signatories = signatories != null ? List.copyOf(signatories) : List.of();
+            howToPay = howToPay != null ? List.copyOf(howToPay) : List.of();
+        }
+
+        /** Documents that do not say how to pay. */
+        public Layout(boolean showItemCode, List<String> signatories, String printFooter,
+                      String codeHeading, String descriptionHeading) {
+            this(showItemCode, signatories, printFooter, codeHeading, descriptionHeading, List.of());
         }
 
         /** Product documents: the standard "Code" / "Product Description" headings. */

@@ -34,6 +34,7 @@ public class PlatformOrganisationWriteGuard implements HandlerInterceptor {
             // Subscription operator desk (ADR-0075): the price list, invoice void, upgrade requests.
             "/api/v1/subscription-prices",
             "/api/v1/subscription-invoices",
+            "/api/v1/subscription-payment-methods",
             "/api/v1/subscriptions");
 
     static final String MESSAGE = "The platform organisation holds no business data. Enter a tenant "

@@ -316,6 +316,7 @@ class TenantScopedRepositoryRulesTest {
         a("OrganisationSubscriptionRepository#partyOfCompany", "invoice seller/buyer snapshot (ADR-0075): the company id comes from primaryCompanyId(organisation) of the invoiced tenant or the platform organisation, never request input");
         a("SubscriptionInvoiceRepository#findByStatus", "platform operator only (requireOperator: root) - the due list, overview and nightly run span every tenant by design");
         a("SubscriptionInvoiceRepository#findByUid", "operator paths are root-only; the tenant paths (myInvoice, recordPayment) filter the loaded invoice by the caller's / named tenant's organisation id before use (tenant-isolation-model: scope from the loaded entity)");
+        a("SubscriptionPaymentRepository#findByUid", "platform operator only (requireOperator: root) - emailPayment filters the loaded payment to the organisation in the path (ADR-0089)");
         a("SubscriptionInvoiceRepository#nextNumber", "nextval of the platform-wide invoice number sequence; reads no tenant data");
         a("SubscriptionUpgradeRequestRepository#findByStatusOrderByCreatedAtAsc", "platform operator only (requireOperator: root) - the operator's queue spans every tenant by design");
         a("SubscriptionUpgradeRequestRepository#findByUid", "platform operator only (requireOperator: root) - handling a request from the operator's queue");

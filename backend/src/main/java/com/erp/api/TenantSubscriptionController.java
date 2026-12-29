@@ -1,5 +1,8 @@
 package com.erp.api;
 
+import com.erp.modules.notifications.domain.dto.BillingEmailDto;
+import com.erp.modules.notifications.service.BillingEmailQuery;
+import com.erp.modules.subscription.domain.dto.BillingEmailRequest;
 import com.erp.modules.subscription.domain.dto.RecordSubscriptionPaymentRequest;
 import com.erp.modules.subscription.domain.dto.TenantSubscriptionDto;
 import com.erp.modules.subscription.domain.dto.UpdateTenantSubscriptionRequest;
@@ -7,6 +10,8 @@ import com.erp.modules.subscription.service.SubscriptionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -14,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -28,11 +34,14 @@ public class TenantSubscriptionController {
 
     private final SubscriptionService subscriptions;
     private final com.erp.modules.subscription.service.SubscriptionBillingService billing;
+    private final BillingEmailQuery emails;
 
     public TenantSubscriptionController(SubscriptionService subscriptions,
-            com.erp.modules.subscription.service.SubscriptionBillingService billing) {
+            com.erp.modules.subscription.service.SubscriptionBillingService billing,
+            BillingEmailQuery emails) {
         this.subscriptions = subscriptions;
         this.billing = billing;
+        this.emails = emails;
     }
 
     @GetMapping
@@ -56,6 +65,30 @@ public class TenantSubscriptionController {
     public TenantSubscriptionDto recordPayment(
             @PathVariable String uid, @Valid @RequestBody RecordSubscriptionPaymentRequest request) {
         return subscriptions.recordPayment(uid, request);
+    }
+
+    @GetMapping("/emails")
+    @Operation(summary = "The tenant's latest invoice and payment emails, and whether they were sent")
+    @PreAuthorize("@perm.has('ORG.CREATE')")
+    public List<BillingEmailDto> emails(@PathVariable String uid) {
+        return emails.forOrganisation(uid);
+    }
+
+    @PostMapping("/payments/uid/{paymentUid}/emails")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @Operation(summary = "Email the confirmation of a payment again")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public void emailPayment(@PathVariable String uid, @PathVariable String paymentUid) {
+        billing.emailPayment(uid, paymentUid);
+    }
+
+    @PutMapping("/billing-email")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Where the tenant's invoices are emailed; blank = its administrators")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public void billingEmail(@PathVariable String uid,
+                             @Valid @RequestBody BillingEmailRequest request) {
+        billing.setBillingEmail(uid, request);
     }
 
     @PostMapping("/invoices")

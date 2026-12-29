@@ -33,7 +33,9 @@ public record TenantSubscriptionDto(
         List<CapUsage> caps,
         List<PlanCatalogueDto.ModuleDto> modules,
         List<Payment> payments,
-        List<SubscriptionInvoiceDto> invoices) {
+        List<SubscriptionInvoiceDto> invoices,
+        String billingEmail,
+        List<PaymentMethodDto> paymentMethods) {
 
     /**
      * {@code planLimit}/{@code effectiveLimit} null = unlimited; {@code override} null = none.

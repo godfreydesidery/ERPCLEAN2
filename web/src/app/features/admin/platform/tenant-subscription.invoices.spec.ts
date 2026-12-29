@@ -61,6 +61,8 @@ const sub = (over: Partial<TenantSubscription> = {}): TenantSubscription => ({
   payments: [],
   contractAmount: null,
   contractCurrency: null,
+  billingEmail: null,
+  paymentMethods: [],
   invoices: [invoice()],
   ...over,
 });
@@ -88,6 +90,7 @@ describe('TenantSubscriptionComponent: invoices, contract price, earlier paid-un
   }
 
   afterEach(() => {
+    http.match((r) => r.method === 'GET' && r.url.endsWith('/subscription/emails')); // the email list
     http.verify({ ignoreCancelled: true });
     TestBed.inject(SessionStore).clear();
   });
@@ -102,6 +105,29 @@ describe('TenantSubscriptionComponent: invoices, contract price, earlier paid-un
     setup(sub());
     expect(fixture.nativeElement.querySelector('[data-testid="invoices"]').textContent).toContain('SUB-000001');
     expect(text()).toContain('Products');
+  });
+
+  it('sends an invoice again and shows how each email ended', async () => {
+    setup(sub());
+    http.expectOne(`${subUrl}/emails`).flush([
+      { uid: 'E2', kind: 'INVOICE', invoiceNo: 'SUB-000001', sentTo: 'boss@acme.example', status: 'UNKNOWN', problem: 'No answer.', createdAt: '2026-12-29T08:00:00Z', requestedBy: 'root' },
+      { uid: 'E1', kind: 'INVOICE', invoiceNo: 'SUB-000001', sentTo: '', status: 'FAILED', problem: 'No billing email is set.', createdAt: '2026-12-28T08:00:00Z', requestedBy: null },
+    ]);
+    fixture.detectChanges();
+    const table = fixture.nativeElement.querySelector('[data-testid="emails"]').textContent as string;
+    for (const s of ['Unclear', 'Not sent', 'Nobody', 'Automatic', 'boss@acme.example']) expect(table).toContain(s);
+
+    button('Send again').click();
+    http.expectOne(`${api}/subscription-invoices/uid/I1/emails`).flush(null, { status: 202, statusText: 'Accepted' });
+    fixture.detectChanges();
+    expect(text()).toContain('Invoice SUB-000001 is being sent.');
+    await assertA11y(fixture);
+  });
+
+  it('without ORG.SUSPEND nothing can be sent or changed', () => {
+    setup(sub(), ['ORG.CREATE']);
+    expect(button('Send again')).toBeUndefined();
+    expect(button('Save email')).toBeUndefined();
   });
 
   it('save request carries the products override and the contract price', () => {

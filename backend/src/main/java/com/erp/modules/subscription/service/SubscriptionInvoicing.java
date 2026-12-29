@@ -59,6 +59,7 @@ public class SubscriptionInvoicing {
     private final SubscriptionGate gate;
     private final AuditService audit;
     private final BigDecimal vatRate;
+    private final SubscriptionBillingEmails emails;
 
     public SubscriptionInvoicing(SubscriptionInvoiceRepository invoices,
                                  SubscriptionPriceRepository prices,
@@ -66,6 +67,7 @@ public class SubscriptionInvoicing {
                                  OrganisationRepository organisations,
                                  PlatformOrganisationRegistry platformRegistry,
                                  SubscriptionGate gate, AuditService audit,
+                                 SubscriptionBillingEmails emails,
                                  @Value("${erp.subscriptions.vat-rate:18.00}") BigDecimal vatRate) {
         this.invoices = invoices;
         this.prices = prices;
@@ -75,6 +77,7 @@ public class SubscriptionInvoicing {
         this.gate = gate;
         this.audit = audit;
         this.vatRate = vatRate;
+        this.emails = emails;
     }
 
     /** What the next invoice would charge, or why it cannot be issued. */
@@ -138,9 +141,11 @@ public class SubscriptionInvoicing {
         detail.put("total", invoice.getTotal().toPlainString());
         detail.put("currency", invoice.getCurrencyCode());
         detail.put("by", manual ? "operator" : "nightly run");
-        organisations.findScopedById(orgId).ifPresent(o -> audit.record(
+        Optional<Organisation> org = organisations.findScopedById(orgId);
+        org.ifPresent(o -> audit.record(
                 AuditEvent.of(AuditActions.ORG_SUBSCRIPTION_INVOICE_ISSUE, "organisations",
                         o.getId(), o.getUid()).detail(detail)));
+        emails.invoice(invoice, org.orElse(null), null);
         return Optional.of(invoice);
     }
 

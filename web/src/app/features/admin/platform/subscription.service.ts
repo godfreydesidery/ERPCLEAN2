@@ -3,7 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
 import {
+  BillingEmail,
   DueTenant,
+  PaymentMethod,
   PlanCatalogue,
   PriceChange,
   SubscriptionInvoice,
@@ -11,6 +13,7 @@ import {
   SubscriptionPrice,
   UpgradeRequest,
   RecordPaymentRequest,
+  SavePaymentMethodRequest,
   SaveSubscriptionRequest,
   TenantSubscription,
 } from './subscription.model';
@@ -74,6 +77,46 @@ export class SubscriptionService {
       `${this.api}/subscription-invoices/uid/${uid}/void`,
       { reason },
     );
+  }
+
+  invoicePdf(uid: string): Observable<Blob> {
+    return this.http.get(`${this.api}/subscription-invoices/uid/${uid}/pdf`, { responseType: 'blob' });
+  }
+
+  // ── Emails and payment details (ADR-0089) ──
+
+  /** 202: it is sent in the background; billingEmails() shows the result. */
+  emailInvoice(uid: string): Observable<void> {
+    return this.http.post<void>(`${this.api}/subscription-invoices/uid/${uid}/emails`, null);
+  }
+
+  emailPayment(orgUid: string, paymentUid: string): Observable<void> {
+    return this.http.post<void>(
+      `${this.api}/organisations/uid/${orgUid}/subscription/payments/uid/${paymentUid}/emails`,
+      null,
+    );
+  }
+
+  billingEmails(orgUid: string): Observable<BillingEmail[]> {
+    return this.http.get<BillingEmail[]>(`${this.api}/organisations/uid/${orgUid}/subscription/emails`);
+  }
+
+  setBillingEmail(orgUid: string, billingEmail: string | null): Observable<void> {
+    return this.http.put<void>(`${this.api}/organisations/uid/${orgUid}/subscription/billing-email`, {
+      billingEmail,
+    });
+  }
+
+  paymentMethods(): Observable<PaymentMethod[]> {
+    return this.http.get<PaymentMethod[]>(`${this.api}/subscription-payment-methods`);
+  }
+
+  /** Adds when uid is null, otherwise changes that one. */
+  savePaymentMethod(uid: string | null, request: SavePaymentMethodRequest): Observable<PaymentMethod> {
+    const url = `${this.api}/subscription-payment-methods`;
+    return uid
+      ? this.http.put<PaymentMethod>(`${url}/uid/${uid}`, request)
+      : this.http.post<PaymentMethod>(url, request);
   }
 
   // ── Subscriptions desk ──

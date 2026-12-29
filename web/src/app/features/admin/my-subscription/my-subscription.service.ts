@@ -18,6 +18,15 @@ export class MySubscriptionService {
     return this.http.get<SubscriptionInvoice>(`${this.api}/my-subscription/invoices/uid/${uid}`);
   }
 
+  invoicePdf(uid: string): Observable<Blob> {
+    return this.http.get(`${this.api}/my-subscription/invoices/uid/${uid}/pdf`, { responseType: 'blob' });
+  }
+
+  /** Where the tenant's invoices are emailed; null = its administrators. */
+  setBillingEmail(billingEmail: string | null): Observable<void> {
+    return this.http.put<void>(`${this.api}/my-subscription/billing-email`, { billingEmail });
+  }
+
   /** 204. 409 when a request is already open. */
   requestUpgrade(moduleCode: string | null, note: string | null): Observable<void> {
     return this.http.post<void>(`${this.api}/my-subscription/upgrade-requests`, {

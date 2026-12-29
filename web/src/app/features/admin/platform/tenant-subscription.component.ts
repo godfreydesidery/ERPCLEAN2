@@ -2,7 +2,7 @@ import { Component, OnInit, WritableSignal, computed, inject, input, signal } fr
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   BILLING_CYCLES,
@@ -15,6 +15,7 @@ import {
   RecordPaymentRequest,
   SaveSubscriptionRequest,
   SubscriptionInvoice,
+  SubscriptionPayment,
   TenantSubscription,
   addCycle,
   localToday,
@@ -23,6 +24,8 @@ import {
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
 import { SubscriptionInvoiceComponent } from './subscription-invoice.component';
+import { BillingEmailFormComponent } from './billing-email-form.component';
+import { BillingEmailsComponent } from './billing-emails.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
@@ -35,7 +38,8 @@ const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PR
  */
 @Component({
   selector: 'app-tenant-subscription',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent,
+    BillingEmailFormComponent, BillingEmailsComponent],
   templateUrl: './tenant-subscription.component.html',
   styleUrl: './tenant-list.component.scss',
 })
@@ -98,6 +102,14 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly payInvoice = signal<SubscriptionInvoice | null>(null);
   /** True once the operator is asked to confirm moving paid-until earlier. */
   readonly earlierPending = signal(false);
+
+  // ── Emails (ADR-0089) ──
+  readonly emailing = signal(false);
+  readonly emailOk = signal<string | null>(null);
+  readonly emailError = signal<string | null>(null);
+  readonly saveBillingEmail = (email: string | null): Observable<void> =>
+    this.service.setBillingEmail(this.uid(), email);
+  readonly fetchPdf = (uid: string): Observable<Blob> => this.service.invoicePdf(uid);
 
   // ── Invoices ──
   readonly viewedInvoice = signal<SubscriptionInvoice | null>(null);
@@ -365,6 +377,31 @@ export class TenantSubscriptionComponent implements OnInit {
       error: (err) => {
         this.issuing.set(false);
         this.invoiceError.set(this.messageFrom(err, 'Could not issue the invoice.'));
+      },
+    });
+  }
+
+  emailInvoice(inv: SubscriptionInvoice): void {
+    this.sendEmail(this.service.emailInvoice(inv.uid), `Invoice ${inv.invoiceNo}`);
+  }
+
+  emailPayment(p: SubscriptionPayment): void {
+    this.sendEmail(this.service.emailPayment(this.uid(), p.uid), 'The payment confirmation');
+  }
+
+  private sendEmail(call: Observable<void>, what: string): void {
+    if (this.emailing()) return;
+    this.emailing.set(true);
+    this.emailOk.set(null);
+    this.emailError.set(null);
+    call.subscribe({
+      next: () => {
+        this.emailing.set(false);
+        this.emailOk.set(`${what} is being sent. Press Refresh under Invoice and payment emails to see the result.`);
+      },
+      error: (err) => {
+        this.emailing.set(false);
+        this.emailError.set(this.messageFrom(err, 'Could not send the email.'));
       },
     });
   }

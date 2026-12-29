@@ -12,6 +12,7 @@ import java.util.Properties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailSendException;
@@ -137,11 +138,16 @@ public class SmtpAdapter implements ChannelAdapter {
             throws SendFailure {
         try {
             MimeMessage mime = sender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(mime, false, "UTF-8");
+            MimeMessageHelper helper = new MimeMessageHelper(mime, message.attachment() != null, "UTF-8");
             helper.setTo(message.to());
             applyIdentity(helper, from, message.senderName(), message.replyTo());
             helper.setSubject(oneLine(message.subject()));
             helper.setText(message.body(), false);
+            if (message.attachment() != null) {
+                helper.addAttachment(message.attachment().fileName(),
+                        new ByteArrayResource(message.attachment().content()),
+                        message.attachment().contentType());
+            }
             sender.send(mime);
         } catch (MailException | MessagingException | java.io.UnsupportedEncodingException e) {
             if (e instanceof MailSendException send && send.getFailedMessages().isEmpty()) {

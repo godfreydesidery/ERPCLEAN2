@@ -968,6 +968,27 @@ On the Tenants list, click **Subscription** on a tenant's row (`/admin/platform/
 
 Every subscription change and every payment is written to the audit trail.
 
+### Invoices by email, and how to pay
+
+**Payment details.** Open **Platform → Payment details** and click **Add payment details** for each bank account or mobile money number tenants may pay into. Choose the **Type** (Bank or Mobile money), then enter the bank or service, the number and the account name. Choose a **Currency** to show it only on invoices in that currency, or leave **Any currency**. Clear **Show on invoices** to stop using one; nothing is deleted. The details appear on every unpaid invoice, on its PDF and in its email. A change applies at once, but PDFs already emailed keep the old details, so tell tenants when an account closes.
+
+**Emails sent automatically.** The tenant gets an email with the invoice PDF attached when an invoice is issued, and another when you record a payment. They are sent from the platform's mail account (**Platform sending accounts**). When an invoice was issued in the last 7 days before the due date, it replaces the 7-day reminder. The later reminders are still sent, to the tenant's administrators.
+
+**Billing email.** On the tenant's subscription page, under **Invoices**, enter one address and click **Save email**. Leave it empty to send to the tenant's administrators. The tenant's administrator can change it too, under **My subscription**.
+
+**Did it arrive?** The **Invoice and payment emails** list on the same page shows each email, its address and its result:
+
+| Result | Meaning |
+|---|---|
+| **Sending** | Waiting to be sent. Click **Refresh**. |
+| **Sent** | The mail server accepted it. |
+| **Not sent** | It did not leave. The reason is shown below. Fix it, then click **Send again**. |
+| **Unclear** | The mail server gave no clear answer. Ask the tenant before you send it again, or they may get it twice. |
+
+**Send again** is on each invoice and each payment. Voiding an invoice sends no email, so tell the tenant yourself if they already have the PDF.
+
+**What the tenant sees.** Under **My subscription**, an administrator can open an invoice, see how to pay it, click **Download PDF**, and change the billing email. This also works while the tenant is read-only or suspended.
+
 ### When a customer leaves: export and removal
 
 When a tenant departs, its data can be handed over and then removed from the shared server. These two operations have **no button on screen**; the system administrator runs them for the operator.

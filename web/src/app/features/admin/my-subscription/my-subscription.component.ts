@@ -1,6 +1,7 @@
 import { DecimalPipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Observable } from 'rxjs';
 import {
   CAP_LABELS,
   CapUsage,
@@ -9,6 +10,7 @@ import {
   stageLabel,
   stageTagClass,
 } from '../platform/subscription.model';
+import { BillingEmailFormComponent } from '../platform/billing-email-form.component';
 import { SubscriptionInvoiceComponent } from '../platform/subscription-invoice.component';
 import { MySubscriptionService } from './my-subscription.service';
 import { UPGRADE_SENT_MESSAGE, upgradeErrorMessage } from './upgrade-request';
@@ -22,7 +24,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
  */
 @Component({
   selector: 'app-my-subscription',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, SubscriptionInvoiceComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, SubscriptionInvoiceComponent, BillingEmailFormComponent],
   templateUrl: './my-subscription.component.html',
   styleUrl: '../platform/tenant-list.component.scss',
 })
@@ -32,6 +34,9 @@ export class MySubscriptionComponent implements OnInit {
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
   readonly sub = signal<MySubscription | null>(null);
   readonly viewedInvoice = signal<SubscriptionInvoice | null>(null);
+
+  readonly saveBillingEmail = (email: string | null): Observable<void> => this.service.setBillingEmail(email);
+  readonly fetchPdf = (uid: string): Observable<Blob> => this.service.invoicePdf(uid);
 
   readonly stageLabel = stageLabel;
   readonly stageTagClass = stageTagClass;

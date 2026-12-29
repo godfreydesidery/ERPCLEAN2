@@ -80,6 +80,10 @@ public class OrganisationSubscription extends UidEntity {
     @Column(name = "contract_currency", length = 3)
     private String contractCurrency;
 
+    /** ADR-0089: where invoices go; null = the tenant's administrators. */
+    @Column(name = "billing_email", length = 160)
+    private String billingEmail;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
@@ -152,6 +156,11 @@ public class OrganisationSubscription extends UidEntity {
     /** A recorded payment moves the paid-until date (D-8). */
     public void paidUntil(LocalDate paidUntil, Long actorId) {
         this.paidUntil = paidUntil;
+        touch(actorId);
+    }
+
+    public void billingEmail(String billingEmail, Long actorId) {
+        this.billingEmail = billingEmail;
         touch(actorId);
     }
 

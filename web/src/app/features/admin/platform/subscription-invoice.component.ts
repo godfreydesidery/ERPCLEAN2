@@ -1,6 +1,8 @@
 import { DecimalPipe } from '@angular/common';
-import { Component, input, output } from '@angular/core';
-import { SubscriptionInvoice, stageTagClass } from './subscription.model';
+import { Component, computed, input, output, signal } from '@angular/core';
+import { Observable } from 'rxjs';
+import { blobErrorMessage } from '../../../core/api/blob-error';
+import { PaymentMethod, SubscriptionInvoice, stageTagClass } from './subscription.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
@@ -21,11 +23,17 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
           <span class="status-tag ms-2" [class]="'status-tag ' + statusClass(inv.status)">{{ inv.status | enumLabel }}</span>
         </h3>
         <span class="d-print-none">
+          @if (pdfWith()) {
+            <button type="button" class="btn btn-sm btn-outline-secondary me-1" [disabled]="downloading()" (click)="download()">
+              {{ downloading() ? 'Downloading…' : 'Download PDF' }}
+            </button>
+          }
           <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="print()">Print</button>
           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="closed.emit()">Close</button>
         </span>
       </div>
       <div class="erp-card__body">
+        @if (pdfError(); as msg) { <p class="text-danger d-print-none" role="alert">{{ msg }}</p> }
         <div class="row g-3 mb-3">
           <div class="col-sm-6">
             <h4 class="h6">From</h4>
@@ -92,13 +100,39 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
             </tfoot>
           </table>
         </div>
+        @if (howToPay().length > 0) {
+          <h4 class="h6 mt-3">How to pay</h4>
+          <ul class="mb-1" data-testid="how-to-pay">
+            @for (m of howToPay(); track m.uid) {
+              <li>
+                <strong>{{ m.providerName }}: {{ m.accountNo }}</strong>, {{ payTo(m) }}
+                @if (m.instructions) { <div class="small text-muted">{{ m.instructions }}</div> }
+              </li>
+            }
+          </ul>
+          <p class="small text-muted mb-0">Use {{ inv.invoiceNo }} as the payment reference.</p>
+        }
       </div>
     </article>
   `,
 })
 export class SubscriptionInvoiceComponent {
   readonly invoice = input.required<SubscriptionInvoice>();
+  readonly paymentMethods = input<PaymentMethod[]>([]);
+  /** Fetches the PDF; the operator and the tenant use different endpoints. */
+  readonly pdfWith = input<((uid: string) => Observable<Blob>) | null>(null);
   readonly closed = output<void>();
+
+  readonly downloading = signal(false);
+  readonly pdfError = signal<string | null>(null);
+
+  /** Only while the invoice is unpaid, and only what takes its currency. */
+  readonly howToPay = computed(() => {
+    const inv = this.invoice();
+    return inv.status === 'OPEN'
+      ? this.paymentMethods().filter((m) => !m.currencyCode || m.currencyCode === inv.currencyCode)
+      : [];
+  });
 
   statusClass(status: string): string {
     switch (status) {
@@ -106,6 +140,36 @@ export class SubscriptionInvoiceComponent {
       case 'OPEN': return stageTagClass('GRACE');
       default: return stageTagClass('UNRESTRICTED');
     }
+  }
+
+  /** "Orbix Systems, branch Samora, SWIFT CORUTZTZ" */
+  payTo(m: PaymentMethod): string {
+    return [m.accountName, m.bankBranch && `branch ${m.bankBranch}`, m.swiftBic && `SWIFT ${m.swiftBic}`]
+      .filter(Boolean)
+      .join(', ');
+  }
+
+  download(): void {
+    const fetchPdf = this.pdfWith();
+    const inv = this.invoice();
+    if (!fetchPdf || this.downloading()) return;
+    this.downloading.set(true);
+    this.pdfError.set(null);
+    fetchPdf(inv.uid).subscribe({
+      next: (blob) => {
+        this.downloading.set(false);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${inv.invoiceNo}.pdf`;
+        a.click();
+        URL.revokeObjectURL(url);
+      },
+      error: (err) => {
+        this.downloading.set(false);
+        void blobErrorMessage(err, 'Could not download the PDF.').then((m) => this.pdfError.set(m));
+      },
+    });
   }
 
   print(): void {

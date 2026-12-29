@@ -57,6 +57,8 @@ public final class DomainEventType {
     public static final String SUBSCRIPTION_NOTICE    = "SUBSCRIPTION.NOTICE";
     /** ADR-0075 D-5: the platform operator's daily list of tenants due, by email. */
     public static final String SUBSCRIPTION_OPERATOR_SUMMARY = "SUBSCRIPTION.OPERATOR_SUMMARY";
+    /** ADR-0089: email a tenant one invoice, or confirm one payment. */
+    public static final String SUBSCRIPTION_BILLING_EMAIL = "SUBSCRIPTION.BILLING_EMAIL";
 
     public static final String AGG_SALES_INVOICE  = "SALES_INVOICE";
     public static final String AGG_SUBSCRIPTION   = "SUBSCRIPTION";

@@ -108,6 +108,7 @@ class SubscriptionAccessGuardTest {
         assertThat(pass("POST", s + "/x-read/authorised")).isTrue();
         assertThat(pass("POST", s + "/z-read/authorised")).isTrue();
         assertThat(pass("POST", "/api/v1/my-subscription/upgrade-requests")).isTrue();
+        assertThat(pass("PUT", "/api/v1/my-subscription/billing-email")).isTrue();
         assertThatThrownBy(() -> pass("POST", s + "/payouts"))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> pass("POST", "/api/v1/pos/sessions"))
@@ -128,6 +129,8 @@ class SubscriptionAccessGuardTest {
         assertThat(withAdmin.preHandle(request("POST", "/api/v1/documents/render"),
                 new MockHttpServletResponse(), null)).isTrue();
         assertThat(withAdmin.preHandle(request("POST", "/api/v1/my-subscription/upgrade-requests"),
+                new MockHttpServletResponse(), null)).isTrue();
+        assertThat(withAdmin.preHandle(request("PUT", "/api/v1/my-subscription/billing-email"),
                 new MockHttpServletResponse(), null)).isTrue();
         assertThatThrownBy(() -> withAdmin.preHandle(request("POST", "/api/v1/customers"),
                 new MockHttpServletResponse(), null)).isInstanceOf(ForbiddenException.class);

@@ -53,6 +53,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final AuditService audit;
     private final SubscriptionInvoiceRepository invoices;
     private final SubscriptionInvoicing invoicing;
+    private final SubscriptionBillingEmails emails;
+    private final SubscriptionPaymentMethodService paymentMethods;
 
     public SubscriptionServiceImpl(OrganisationSubscriptionRepository subscriptions,
                                    SubscriptionPaymentRepository payments,
@@ -61,7 +63,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                                    SubscriptionGate gate,
                                    AuditService audit,
                                    SubscriptionInvoiceRepository invoices,
-                                   SubscriptionInvoicing invoicing) {
+                                   SubscriptionInvoicing invoicing,
+                                   SubscriptionBillingEmails emails,
+                                   SubscriptionPaymentMethodService paymentMethods) {
         this.subscriptions = subscriptions;
         this.payments = payments;
         this.organisations = organisations;
@@ -70,6 +74,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         this.audit = audit;
         this.invoices = invoices;
         this.invoicing = invoicing;
+        this.emails = emails;
+        this.paymentMethods = paymentMethods;
     }
 
     @Override
@@ -207,6 +213,9 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         }
         audit.record(AuditEvent.of(AuditActions.ORG_SUBSCRIPTION_PAYMENT, "organisations",
                 org.getId(), org.getUid()).detail(detail));
+        if (payment.getAmount().signum() > 0) {   // zero = free time given, not money received
+            emails.payment(payment, invoice, org, null);
+        }
         return toDto(org, sub);
     }
 
@@ -288,7 +297,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                     .map(PlanCatalogueDto.ModuleDto::of).toList();
             return new TenantSubscriptionDto(org.getUid(), org.getName(), false, null, null,
                     false, false, false, null, null, null, 7, 7, null, null, null, "UNRESTRICTED",
-                    null, null, null, caps, all, List.of(), List.of());
+                    null, null, null, caps, all, List.of(), List.of(), null,
+                    paymentMethods.active());
         }
         Entitlement e = Entitlement.of(sub, gate.zoneOf(org.getId()));
         List<TenantSubscriptionDto.CapUsage> caps = Arrays.stream(CapResource.values())
@@ -314,7 +324,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 e.stageOn(LocalDate.now(e.zone())).name(), e.dueDate(), e.readOnlyFrom(),
                 e.suspendedFrom(), caps, modules, history,
                 invoices.findByOrganisationIdOrderByPeriodStartDescIdDesc(org.getId()).stream()
-                        .map(i -> SubscriptionInvoicing.toDto(i, org)).toList());
+                        .map(i -> SubscriptionInvoicing.toDto(i, org)).toList(),
+                sub.getBillingEmail(), paymentMethods.active());
     }
 
     private static String describe(OrganisationSubscription s) {

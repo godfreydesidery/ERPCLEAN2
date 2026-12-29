@@ -27,5 +27,7 @@ public record MySubscriptionDto(
         List<SubscriptionInvoiceDto> invoices,
         List<TenantSubscriptionDto.Payment> payments,
         boolean upgradeRequestOpen,
-        PlanCatalogueDto catalogue) {
+        PlanCatalogueDto catalogue,
+        String billingEmail,
+        List<PaymentMethodDto> paymentMethods) {
 }

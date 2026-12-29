@@ -52,6 +52,8 @@ const unassigned = (): TenantSubscription => ({
   payments: [],
   contractAmount: null,
   contractCurrency: null,
+  billingEmail: null,
+  paymentMethods: [],
   invoices: [],
 });
 
@@ -105,6 +107,7 @@ describe('TenantSubscriptionComponent', () => {
   }
 
   afterEach(() => {
+    http.match((r) => r.method === 'GET' && r.url.endsWith('/subscription/emails')); // the email list
     http.verify({ ignoreCancelled: true });
     TestBed.inject(SessionStore).clear();
     vi.useRealTimers();

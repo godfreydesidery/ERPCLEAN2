@@ -48,6 +48,8 @@ const mine = (over: Partial<MySubscription> = {}): MySubscription => ({
     { uid: 'P1', amount: 118000, currencyCode: 'TZS', paidOn: '2026-11-30', paidUntil: '2026-12-31', reference: 'MP-1', note: null, recordedAt: '2026-11-30T08:00:00Z', recordedBy: null },
   ],
   upgradeRequestOpen: false,
+  billingEmail: null,
+  paymentMethods: [],
   catalogue: { plans: [], addOns: [] },
   ...over,
 });
@@ -107,6 +109,51 @@ describe('MySubscriptionComponent', () => {
     comp.viewedInvoice.set(mine().invoices[0]);
     fixture.detectChanges();
     expect(q('invoice-detail')!.textContent).toContain('118,000.00');
+  });
+
+  it('shows how to pay an unpaid invoice, in its own currency only, and downloads the PDF', () => {
+    const pay = { kind: 'BANK' as const, accountName: 'Orbix', bankBranch: null, swiftBic: null, instructions: null, sortOrder: 1, active: true };
+    setup(mine({ paymentMethods: [
+      { ...pay, uid: 'M1', providerName: 'CRDB Bank', accountNo: '0150', currencyCode: 'TZS' },
+      { ...pay, uid: 'M2', providerName: 'NMB Bank', accountNo: '0999', currencyCode: 'USD' },
+    ] }));
+    comp.viewedInvoice.set(mine().invoices[0]);
+    fixture.detectChanges();
+    expect(q('how-to-pay')!.textContent).toContain('CRDB Bank: 0150');
+    expect(q('how-to-pay')!.textContent).not.toContain('NMB');
+
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    Array.from(el().querySelectorAll('button')).find((b) => b.textContent!.includes('Download PDF'))!.click();
+    http.expectOne(`${api}/my-subscription/invoices/uid/I1/pdf`).flush(new Blob(['%PDF']));
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+
+    comp.viewedInvoice.set({ ...mine().invoices[0], status: 'PAID' });
+    fixture.detectChanges();
+    expect(q('how-to-pay')).toBeNull();
+  });
+
+  it('saves the billing email, and refuses two addresses', async () => {
+    setup(mine({ billingEmail: 'old@acme.example' }));
+    await fixture.whenStable();
+    const box = el().querySelector('#billingEmail') as HTMLInputElement;
+    expect(box.value).toBe('old@acme.example');
+    const save = (v: string): void => {
+      box.type = 'text'; // jsdom trims type=email itself; the trimming under test is ours
+      box.value = v;
+      box.dispatchEvent(new Event('input'));
+      Array.from(el().querySelectorAll('button')).find((b) => b.textContent!.includes('Save email'))!.click();
+      fixture.detectChanges();
+    };
+    save('a@b.example, c@d.example');
+    expect(el().textContent).toContain('Enter one email address');
+    save(' accounts@acme.example ');
+    const put = http.expectOne(`${api}/my-subscription/billing-email`);
+    expect(put.request.body).toEqual({ billingEmail: 'accounts@acme.example' });
+    put.flush(null, { status: 204, statusText: 'No Content' });
+    fixture.detectChanges();
+    expect(el().textContent).toContain('Billing email saved.');
   });
 
   it('shows payments', () => {

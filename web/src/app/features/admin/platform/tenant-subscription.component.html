@@ -236,6 +236,15 @@
         <div class="erp-card mb-3" aria-labelledby="subInvoicesTitle">
           <div class="erp-card__head"><h2 id="subInvoicesTitle">Invoices</h2></div>
           <div class="erp-card__body">
+            @if (sub.assigned) {
+              <div class="mb-3">
+                <app-billing-email-form [email]="sub.billingEmail" [canEdit]="canEdit()" [saveWith]="saveBillingEmail" />
+              </div>
+            }
+            <div aria-live="polite">
+              @if (emailOk(); as msg) { <p class="text-success mb-2" role="status">{{ msg }}</p> }
+            </div>
+            @if (emailError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
             @if (canEdit() && sub.assigned) {
               <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
                 @if (sub.billingCycle === 'CUSTOM') {
@@ -287,6 +296,11 @@
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewInvoice(inv)"
                                   [attr.aria-label]="'View invoice ' + inv.invoiceNo">View</button>
+                          @if (canEdit() && inv.status !== 'VOID') {
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1" [disabled]="emailing()"
+                                    (click)="emailInvoice(inv)"
+                                    [attr.aria-label]="'Send again: email invoice ' + inv.invoiceNo">Send again</button>
+                          }
                           @if (canEdit() && inv.status === 'OPEN') {
                             <button type="button" class="btn btn-sm btn-outline-primary me-1" data-testid="pay-invoice"
                                     (click)="payAgainstInvoice(inv)"
@@ -320,7 +334,7 @@
 
             @if (viewedInvoice(); as vi) {
               <div class="mt-3">
-                <app-subscription-invoice [invoice]="vi" (closed)="viewedInvoice.set(null)" />
+                <app-subscription-invoice [invoice]="vi" [paymentMethods]="sub.paymentMethods" [pdfWith]="fetchPdf" (closed)="viewedInvoice.set(null)" />
               </div>
             }
           </div>
@@ -434,6 +448,7 @@
                       <th scope="col">Reference</th>
                       <th scope="col">Note</th>
                       <th scope="col">Recorded</th>
+                      @if (canEdit()) { <th scope="col">Email</th> }
                     </tr>
                   </thead>
                   <tbody>
@@ -445,6 +460,13 @@
                         <td>{{ p.reference || '—' }}</td>
                         <td>{{ p.note || '—' }}</td>
                         <td>{{ p.recordedAt | appDate:'datetime' }}{{ p.recordedBy ? ' by ' + p.recordedBy : '' }}</td>
+                        @if (canEdit()) {
+                          <td>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="emailing()"
+                                    (click)="emailPayment(p)"
+                                    [attr.aria-label]="'Send again: email the confirmation of the payment of ' + (p.paidOn | appDate)">Send again</button>
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>
@@ -453,6 +475,10 @@
             }
           </div>
         </div>
+
+        @if (sub.assigned) {
+          <app-billing-emails [uid]="uid()" [version]="sub" />
+        }
 
         <!-- Enabled modules -->
         <div class="erp-card mb-3" aria-labelledby="subModulesTitle">

@@ -316,7 +316,7 @@ class PlatformOrganisationIT extends PostgresIntegrationTest {
                 // home; every write here needs ORG.CREATE / ORG.SUSPEND, which the seed keeps out of
                 // tenant roles. Mirrors PlatformOrganisationWriteGuard.ALLOWED_PREFIXES.
                 "/api/v1/subscription-prices", "/api/v1/subscription-invoices",
-                "/api/v1/subscriptions")) {
+                "/api/v1/subscription-payment-methods", "/api/v1/subscriptions")) {
             if (pattern.equals(p) || pattern.startsWith(p + "/")) {
                 return true;
             }
