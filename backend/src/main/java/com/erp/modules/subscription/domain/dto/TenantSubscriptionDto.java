@@ -46,8 +46,10 @@ public record TenantSubscriptionDto(
                            Integer effectiveLimit, int inUse) {
     }
 
+    /** {@code paidUntil} is null for a payment on a one-off invoice, the only kind that can be cancelled. */
     public record Payment(String uid, BigDecimal amount, String currencyCode, LocalDate paidOn,
                           LocalDate paidUntil, String reference, String note, Instant recordedAt,
-                          String recordedBy) {
+                          String recordedBy, String invoiceNo, Instant cancelledAt,
+                          String cancelReason) {
     }
 }

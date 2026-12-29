@@ -18,7 +18,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** Writes and sends one invoice or payment email, and records the outcome (ADR-0089). */
+/** Writes and sends one invoice, payment or reminder email, and records the outcome (ADR-0089). */
 @Component
 public class BillingEmailSender {
 
@@ -76,7 +76,12 @@ public class BillingEmailSender {
         if (SubscriptionBillingEmailPayload.PAYMENT.equals(p.kind())) {
             return "Payment received: " + money(p.payment().currencyCode(), p.payment().amount());
         }
-        return "Invoice " + p.print().invoice().invoiceNo()
+        SubscriptionInvoiceDto inv = p.print().invoice();
+        if (SubscriptionBillingEmailPayload.REMINDER.equals(p.kind())) {
+            return "Reminder: invoice " + inv.invoiceNo() + (overdue(p) ? " is overdue"
+                    : " is due on " + day(inv.dueOn()));
+        }
+        return "Invoice " + inv.invoiceNo()
                 + (p.sellerName() == null ? "" : " from " + p.sellerName());
     }
 
@@ -89,12 +94,21 @@ public class BillingEmailSender {
 
     private static String invoiceBody(SubscriptionBillingEmailPayload p) {
         SubscriptionInvoiceDto inv = p.print().invoice();
-        String text = "Invoice " + inv.invoiceNo() + " for the " + inv.planName() + " plan, "
-                + day(inv.periodStart()) + " to " + day(inv.periodEnd()) + ", is attached.";
+        String text = SubscriptionBillingEmailPayload.REMINDER.equals(p.kind())
+                ? "Invoice " + inv.invoiceNo() + (overdue(p) ? " was due on " : " is due on ")
+                        + day(inv.dueOn()) + " and is not fully paid yet. A copy is attached."
+                : inv.planName() == null ? "Invoice " + inv.invoiceNo() + " is attached."
+                : "Invoice " + inv.invoiceNo() + " for the " + inv.planName() + " plan, "
+                        + day(inv.periodStart()) + " to " + day(inv.periodEnd()) + ", is attached.";
         if (inv.paidOn() != null) {
             return text + "\n\nIt was paid on " + day(inv.paidOn()) + ".";
         }
-        text += "\n\nAmount to pay: " + money(inv.currencyCode(), inv.total())
+        text += "\n\n";
+        if (inv.amountPaid().signum() > 0) {
+            text += "Invoice total: " + money(inv.currencyCode(), inv.total())
+                    + "\nAlready paid: " + money(inv.currencyCode(), inv.amountPaid()) + "\n";
+        }
+        text += "Amount to pay: " + money(inv.currencyCode(), inv.balance())
                 + "\nDue date: " + day(inv.dueOn());
         List<PaymentMethodDto> methods = p.print().paymentMethods();
         if (methods.isEmpty()) {
@@ -106,17 +120,26 @@ public class BillingEmailSender {
                 + ", as the payment reference.";
     }
 
+    private static boolean overdue(SubscriptionBillingEmailPayload p) {
+        return p.reminderKey() != null && p.reminderKey().contains(":overdue");
+    }
+
     private static String paymentBody(SubscriptionBillingEmailPayload p) {
         SubscriptionBillingEmailPayload.Payment pay = p.payment();
         String text = "Thank you. We received your payment of "
-                + money(pay.currencyCode(), pay.amount()) + " on " + day(pay.paidOn()) + "."
-                + "\n\nYour subscription is paid until " + day(pay.paidUntil()) + ".";
+                + money(pay.currencyCode(), pay.amount()) + " on " + day(pay.paidOn()) + ".";
+        if (pay.paidUntil() != null) {
+            text += "\n\nYour subscription is paid until " + day(pay.paidUntil()) + ".";
+        }
         if (pay.reference() != null) {
             text += "\nPayment reference: " + pay.reference();
         }
         if (p.print() != null) {
-            text += "\nInvoice " + p.print().invoice().invoiceNo()
-                    + " is now paid. A copy is attached.";
+            SubscriptionInvoiceDto inv = p.print().invoice();
+            text += "\nInvoice " + inv.invoiceNo() + (inv.balance().signum() > 0
+                    ? " has " + money(inv.currencyCode(), inv.balance()) + " left to pay, due on "
+                            + day(inv.dueOn()) + ". A copy is attached."
+                    : " is now paid. A copy is attached.");
         }
         return text;
     }

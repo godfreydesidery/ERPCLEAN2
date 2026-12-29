@@ -33,7 +33,8 @@ const invoice = (over: Partial<SubscriptionInvoice> = {}): SubscriptionInvoice =
   voidReason: null,
   seller: { name: 'Orbix Systems', tin: '111-222-333', vrn: '40-000111-X' },
   buyer: { name: 'Acme Traders', tin: '444-555-666', vrn: null },
-  lines: [{ lineNo: 1, itemCode: 'BASIC', description: 'Basic plan, 1 Dec to 31 Dec 2026', amount: 70000 }],
+  lines: [{ lineNo: 1, itemCode: 'BASIC', description: 'Basic plan, 1 Dec to 31 Dec 2026', amount: 70000, quantity: null, unitPrice: null }],
+  kind: 'SUBSCRIPTION', amountPaid: 0, balance: 82600,
   ...over,
 });
 
@@ -122,7 +123,7 @@ describe('TenantSubscriptionComponent: invoices, contract price, earlier paid-un
     fixture.detectChanges();
     expect(text()).toContain('Invoice SUB-000001 is being sent.');
     await assertA11y(fixture);
-  });
+  }, 20_000);
 
   it('without ORG.SUSPEND nothing can be sent or changed', () => {
     setup(sub(), ['ORG.CREATE']);

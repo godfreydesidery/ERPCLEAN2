@@ -56,27 +56,35 @@ public class SubscriptionInvoicePdf {
         meta.add(new MetaPair("Invoice No.", inv.invoiceNo()));
         meta.add(new MetaPair("Issued", day(inv.issuedOn())));
         meta.add(new MetaPair("Due", day(inv.dueOn())));
-        meta.add(new MetaPair("Plan", inv.planName()));
-        meta.add(new MetaPair("Period", day(inv.periodStart()) + " to " + day(inv.periodEnd())));
+        if (inv.planName() != null) {
+            meta.add(new MetaPair("Plan", inv.planName()));
+            meta.add(new MetaPair("Period",
+                    day(inv.periodStart()) + " to " + day(inv.periodEnd())));
+        }
         meta.add(new MetaPair("Currency", inv.currencyCode()));
         if (inv.paidOn() != null) {
             meta.add(new MetaPair("Paid on", day(inv.paidOn())));
         }
 
         List<DocLine> lines = inv.lines().stream()
-                .map(l -> new DocLine(l.lineNo(), null, l.description(), null, null, null, null,
-                        null, l.amount()))
+                .map(l -> new DocLine(l.lineNo(), null, l.description(), l.quantity(), null,
+                        l.unitPrice(), null, null, l.amount()))
                 .toList();
-        List<TotalRow> totals = List.of(
+        List<TotalRow> totals = new ArrayList<>(List.of(
                 new TotalRow("Subtotal", inv.subtotal(), false),
                 new TotalRow("VAT " + inv.vatRate().stripTrailingZeros().toPlainString() + "%",
                         inv.vatAmount(), false),
-                new TotalRow("Total " + inv.currencyCode(), inv.total(), true));
+                new TotalRow("Total " + inv.currencyCode(), inv.total(), true)));
+        if ("OPEN".equals(inv.status()) && inv.amountPaid().signum() > 0) {
+            totals.add(new TotalRow("Paid", inv.amountPaid(), false));
+            totals.add(new TotalRow("Balance " + inv.currencyCode(), inv.balance(), true));
+        }
 
         SubscriptionInvoiceDto.Party buyer = inv.buyer();
         PartyBlock party = new PartyBlock(buyer.name(),
                 buyer.vrn() == null ? List.of() : List.of("VRN: " + buyer.vrn()), buyer.tin());
-        return new DocumentRenderModel("SUBSCRIPTION INVOICE", seller(print, branding), meta,
+        return new DocumentRenderModel(
+                inv.planName() == null ? "INVOICE" : "SUBSCRIPTION INVOICE", seller(print, branding), meta,
                 party, lines, List.of(), totals, inv.currencyCode(), Instant.now().toString(),
                 "VOID".equals(inv.status()) ? "VOID" : null,
                 new Layout(false, List.of(), null, null, "Description", howToPay(print)));

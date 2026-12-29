@@ -2,7 +2,9 @@ package com.erp.modules.subscription.domain.entity;
 
 import com.erp.modules.subscription.domain.enums.BillableItem;
 import com.erp.modules.subscription.domain.enums.BillingCycle;
+import com.erp.modules.subscription.domain.enums.InvoiceKind;
 import com.erp.modules.subscription.domain.enums.InvoiceStatus;
+import com.erp.modules.subscription.domain.enums.OneOffItem;
 import com.erp.modules.subscription.domain.enums.PlanCode;
 import com.erp.platform.common.domain.UidEntity;
 import jakarta.persistence.CascadeType;
@@ -25,7 +27,8 @@ import lombok.Getter;
 /**
  * A subscription invoice (ADR-0075 D-2). Amounts, seller and buyer are fixed at issue: a later price
  * change or company edit never alters an issued tax document. OPEN until paid (its period end then
- * becomes the subscription's paid-until) or voided; at most one OPEN invoice per tenant.
+ * becomes the subscription's paid-until) or voided; at most one OPEN subscription invoice per tenant.
+ * A one-off invoice (ADR-0089) has no plan or period and is paid when its payments reach the total.
  */
 @Getter
 @Entity
@@ -39,17 +42,21 @@ public class SubscriptionInvoice extends UidEntity {
     private Long organisationId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "plan_code", nullable = false, updatable = false, length = 20)
+    @Column(name = "kind", nullable = false, updatable = false, length = 20)
+    private InvoiceKind kind = InvoiceKind.SUBSCRIPTION;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "plan_code", updatable = false, length = 20)
     private PlanCode planCode;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "billing_cycle", nullable = false, updatable = false, length = 20)
+    @Column(name = "billing_cycle", updatable = false, length = 20)
     private BillingCycle billingCycle;
 
-    @Column(name = "period_start", nullable = false, updatable = false)
+    @Column(name = "period_start", updatable = false)
     private LocalDate periodStart;
 
-    @Column(name = "period_end", nullable = false, updatable = false)
+    @Column(name = "period_end", updatable = false)
     private LocalDate periodEnd;
 
     @Column(name = "issued_on", nullable = false, updatable = false)
@@ -127,8 +134,19 @@ public class SubscriptionInvoice extends UidEntity {
     public record Party(String name, String tin, String vrn) {
     }
 
-    /** One charge before VAT. */
-    public record Charge(BillableItem item, String description, BigDecimal amount) {
+    /** One charge before VAT. Quantity and unit price are set on a one-off invoice only. */
+    public record Charge(String itemCode, String description, BigDecimal quantity,
+                         BigDecimal unitPrice, BigDecimal amount) {
+
+        public Charge(BillableItem item, String description, BigDecimal amount) {
+            this(item.name(), description, null, null, amount);
+        }
+
+        public static Charge of(OneOffItem item, String description, BigDecimal quantity,
+                                BigDecimal unitPrice) {
+            return new Charge(item.name(), description, quantity, unitPrice,
+                    quantity.multiply(unitPrice).setScale(2, RoundingMode.HALF_UP));
+        }
     }
 
     protected SubscriptionInvoice() {
@@ -148,16 +166,38 @@ public class SubscriptionInvoice extends UidEntity {
         if (periodEnd.isBefore(periodStart)) {
             throw new IllegalArgumentException("The period cannot end before it starts.");
         }
+        SubscriptionInvoice inv = charged(invoiceNo, organisationId, issuedOn, dueOn, currencyCode,
+                charges, vatRate, seller, buyer, actorId);
+        inv.planCode = plan;
+        inv.billingCycle = cycle;
+        inv.periodStart = periodStart;
+        inv.periodEnd = periodEnd;
+        return inv;
+    }
+
+    /** An invoice with the operator's own lines (ADR-0089). */
+    public static SubscriptionInvoice oneOff(String invoiceNo, Long organisationId,
+                                             LocalDate issuedOn, LocalDate dueOn,
+                                             String currencyCode, List<Charge> charges,
+                                             BigDecimal vatRate, Party seller, Party buyer,
+                                             Long actorId) {
+        SubscriptionInvoice inv = charged(invoiceNo, organisationId, issuedOn, dueOn, currencyCode,
+                charges, vatRate, seller, buyer, actorId);
+        inv.kind = InvoiceKind.ONE_OFF;
+        return inv;
+    }
+
+    private static SubscriptionInvoice charged(String invoiceNo, Long organisationId,
+                                               LocalDate issuedOn, LocalDate dueOn,
+                                               String currencyCode, List<Charge> charges,
+                                               BigDecimal vatRate, Party seller, Party buyer,
+                                               Long actorId) {
         if (charges.isEmpty()) {
             throw new IllegalArgumentException("An invoice needs at least one charge.");
         }
         SubscriptionInvoice inv = new SubscriptionInvoice();
         inv.invoiceNo = invoiceNo;
         inv.organisationId = organisationId;
-        inv.planCode = plan;
-        inv.billingCycle = cycle;
-        inv.periodStart = periodStart;
-        inv.periodEnd = periodEnd;
         inv.issuedOn = issuedOn;
         inv.dueOn = dueOn;
         inv.currencyCode = currencyCode;
@@ -165,8 +205,7 @@ public class SubscriptionInvoice extends UidEntity {
         int lineNo = 1;
         for (Charge c : charges) {
             BigDecimal amount = c.amount().setScale(2, RoundingMode.HALF_UP);
-            inv.lines.add(new SubscriptionInvoiceLine(inv, lineNo++, c.item(), c.description(),
-                    amount));
+            inv.lines.add(new SubscriptionInvoiceLine(inv, lineNo++, c, amount));
             subtotal = subtotal.add(amount);
         }
         inv.subtotal = subtotal;
@@ -196,7 +235,22 @@ public class SubscriptionInvoice extends UidEntity {
         return status == InvoiceStatus.OPEN;
     }
 
-    /** Settled by a payment of exactly {@link #total}. */
+    public boolean isSubscription() {
+        return kind == InvoiceKind.SUBSCRIPTION;
+    }
+
+    /** A payment on a paid one-off invoice was cancelled, so there is a balance again. */
+    public void reopen(Long actorId) {
+        if (isSubscription() || status != InvoiceStatus.PAID) {
+            throw new IllegalStateException("Only a paid one-off invoice can be opened again.");
+        }
+        this.status = InvoiceStatus.OPEN;
+        this.paidOn = null;
+        this.updatedAt = Instant.now();
+        this.updatedBy = actorId;
+    }
+
+    /** Settled: its payments reach exactly {@link #total}. */
     public void markPaid(LocalDate paidOn, Long actorId) {
         if (!isOpen()) {
             throw new IllegalStateException("Invoice " + invoiceNo + " is "

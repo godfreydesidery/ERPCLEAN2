@@ -16,6 +16,9 @@ import java.time.LocalDate;
  * currency must be the invoice's, and paid-until becomes the invoice's period end ({@code paidUntil}
  * may then be left out). Without it {@code paidUntil} is required, and a date earlier than the
  * current paid-until is refused unless {@code allowEarlierPaidUntil} is true.
+ *
+ * <p>ADR-0089: on a one-off invoice the amount may be any part of the balance, and paid-until is not
+ * used.
  */
 public record RecordSubscriptionPaymentRequest(
         @NotNull @DecimalMin("0.00") @Digits(integer = 17, fraction = 2) BigDecimal amount,

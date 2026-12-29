@@ -989,6 +989,20 @@ Every subscription change and every payment is written to the audit trail.
 
 **What the tenant sees.** Under **My subscription**, an administrator can open an invoice, see how to pay it, click **Download PDF**, and change the billing email. This also works while the tenant is read-only or suspended.
 
+### One-off invoices: setup, training and devices
+
+Use a one-off invoice for anything that is not the subscription itself. It can be open at the same time as the subscription invoice, and the tenant does not need a plan.
+
+**Issue one.** On the tenant's subscription page, click **New one-off invoice**. Choose the currency and the due date, then add a line for each charge: what it is for, a description, the quantity and the price before VAT. VAT is added for you. The invoice is emailed to the tenant at once.
+
+**Part payments.** Record a payment on the invoice for the full balance or any part of it. The invoice shows what has been paid and what is left, and becomes **Paid** when nothing is left. The tenant gets a confirmation each time. These payments never change the subscription's paid-until date.
+
+**Correct a payment.** In **Payment history**, click **Cancel** beside the payment and enter the reason. The payment stays in the list, marked as cancelled, and its amount is owed again. The tenant is not emailed and does not see your reason. A subscription payment cannot be cancelled; record a new one instead.
+
+**Void the invoice.** If it has payments, cancel them first.
+
+**Reminders.** An unpaid one-off invoice is reminded by email from 3 days before the due date, then from 1, 7, 14 and 30 days after it. It never makes the tenant read-only or suspended. All unpaid one-off invoices are listed under **Platform → Subscriptions desk**.
+
 ### When a customer leaves: export and removal
 
 When a tenant departs, its data can be handed over and then removed from the shared server. These two operations have **no button on screen**; the system administrator runs them for the operator.

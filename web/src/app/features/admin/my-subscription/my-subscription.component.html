@@ -115,20 +115,24 @@
             } @else {
               <div class="erp-table-wrap">
                 <table class="erp-table" data-testid="my-invoices">
-                  <caption class="sr-only">Your subscription invoices</caption>
+                  <caption class="sr-only">Your invoices</caption>
                   <thead>
                     <tr>
                       <th scope="col">Invoice</th><th scope="col">Period</th><th scope="col">Due</th>
-                      <th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
+                      <th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (inv of s.invoices; track inv.uid) {
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
-                        <td>{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</td>
+                        <td>
+                          @if (inv.kind === 'ONE_OFF') { One-off } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
+                        </td>
                         <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                        <td>{{ inv.amountPaid | number: '1.2-2' }}</td>
+                        <td>{{ inv.balance | number: '1.2-2' }}</td>
                         <td>{{ inv.status | enumLabel }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="viewedInvoice.set(inv)"
@@ -158,14 +162,18 @@
                 <table class="erp-table" data-testid="my-payments">
                   <caption class="sr-only">Payments received</caption>
                   <thead>
-                    <tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Paid until</th><th scope="col">Reference</th></tr>
+                    <tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Invoice</th><th scope="col">Paid until</th><th scope="col">Reference</th></tr>
                   </thead>
                   <tbody>
                     @for (p of s.payments; track p.uid) {
                       <tr>
                         <td class="text-nowrap">{{ p.paidOn | appDate }}</td>
-                        <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
-                        <td class="text-nowrap">{{ p.paidUntil | appDate }}</td>
+                        <td>
+                          {{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}
+                          @if (p.cancelledAt) { <span class="status-tag status-tag--neutral ms-2">Cancelled</span> }
+                        </td>
+                        <td>{{ p.invoiceNo || '—' }}</td>
+                        <td class="text-nowrap">{{ p.paidUntil ? (p.paidUntil | appDate) : '—' }}</td>
                         <td>{{ p.reference || '—' }}</td>
                       </tr>
                     }

@@ -119,6 +119,8 @@ public final class AuditActions {
     /** ADR-0089: the operator changed the bank or mobile money details tenants pay into. */
     public static final String ORG_SUBSCRIPTION_PAYMENT_METHOD_CHANGE =
             "ORG.SUBSCRIPTION.PAYMENT_METHOD_CHANGE";
+    /** ADR-0089: a payment on a one-off invoice was cancelled and no longer counts. */
+    public static final String ORG_SUBSCRIPTION_PAYMENT_CANCEL = "ORG.SUBSCRIPTION.PAYMENT_CANCEL";
     /** ADR-0089: a tenant's billing email was changed, by the operator or the tenant. */
     public static final String ORG_SUBSCRIPTION_BILLING_EMAIL_CHANGE =
             "ORG.SUBSCRIPTION.BILLING_EMAIL_CHANGE";

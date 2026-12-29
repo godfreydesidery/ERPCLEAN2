@@ -5,6 +5,7 @@ import { environment } from '../../../../environments/environment';
 import {
   BillingEmail,
   DueTenant,
+  IssueOneOffInvoiceRequest,
   PaymentMethod,
   PlanCatalogue,
   PriceChange,
@@ -47,6 +48,14 @@ export class SubscriptionService {
     );
   }
 
+  /** Only a payment on a one-off invoice can be cancelled. */
+  cancelPayment(orgUid: string, paymentUid: string, reason: string): Observable<TenantSubscription> {
+    return this.http.post<TenantSubscription>(
+      `${this.api}/organisations/uid/${orgUid}/subscription/payments/uid/${paymentUid}/cancel`,
+      { reason },
+    );
+  }
+
   // ── Price list ──
 
   prices(): Observable<SubscriptionPrice[]> {
@@ -66,6 +75,19 @@ export class SubscriptionService {
       `${this.api}/organisations/uid/${orgUid}/subscription/invoices`,
       periodEnd ? { periodEnd } : {},
     );
+  }
+
+  /** An invoice with your own lines, such as setup, training or devices. */
+  issueOneOffInvoice(orgUid: string, request: IssueOneOffInvoiceRequest): Observable<SubscriptionInvoice> {
+    return this.http.post<SubscriptionInvoice>(
+      `${this.api}/organisations/uid/${orgUid}/subscription/one-off-invoices`,
+      request,
+    );
+  }
+
+  /** Every tenant's unpaid one-off invoices, longest overdue first. */
+  unpaidOneOff(): Observable<SubscriptionInvoice[]> {
+    return this.http.get<SubscriptionInvoice[]>(`${this.api}/subscription-invoices/unpaid-one-off`);
   }
 
   invoice(uid: string): Observable<SubscriptionInvoice> {

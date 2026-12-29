@@ -7,7 +7,8 @@ import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
 /**
- * One subscription invoice (ADR-0075): seller and buyer TIN/VRN, lines, subtotal, VAT, total.
+ * One invoice (ADR-0075): seller and buyer TIN/VRN, lines, subtotal, VAT, total. A one-off invoice
+ * (ADR-0089) has no plan or period, and shows quantities, unit prices and what is left to pay.
  * Shared by the operator console and the tenant's My subscription page. Print-friendly: the Print
  * button hands the page to the browser's print dialog.
  */
@@ -53,9 +54,13 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
           </div>
         </div>
         <dl class="row mb-3">
-          <dt class="col-sm-3">Plan</dt><dd class="col-sm-9">{{ inv.planName }}</dd>
-          <dt class="col-sm-3">Period</dt>
-          <dd class="col-sm-9">{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</dd>
+          @if (inv.planName) {
+            <dt class="col-sm-3">Plan</dt><dd class="col-sm-9">{{ inv.planName }}</dd>
+          }
+          @if (inv.periodStart) {
+            <dt class="col-sm-3">Period</dt>
+            <dd class="col-sm-9">{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</dd>
+          }
           <dt class="col-sm-3">Issued</dt><dd class="col-sm-9">{{ inv.issuedOn | appDate }}</dd>
           <dt class="col-sm-3">Due</dt><dd class="col-sm-9">{{ inv.dueOn | appDate }}</dd>
           @if (inv.paidOn) {
@@ -72,6 +77,10 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
               <tr>
                 <th scope="col">#</th>
                 <th scope="col">Description</th>
+                @if (oneOff()) {
+                  <th scope="col" class="text-end">Quantity</th>
+                  <th scope="col" class="text-end">Unit price</th>
+                }
                 <th scope="col" class="text-end">Amount ({{ inv.currencyCode }})</th>
               </tr>
             </thead>
@@ -80,23 +89,37 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
                 <tr>
                   <td>{{ l.lineNo }}</td>
                   <td>{{ l.description }}</td>
+                  @if (oneOff()) {
+                    <td class="text-end">{{ l.quantity | number: '1.0-2' }}</td>
+                    <td class="text-end">{{ l.unitPrice | number: '1.2-2' }}</td>
+                  }
                   <td class="text-end">{{ l.amount | number: '1.2-2' }}</td>
                 </tr>
               }
             </tbody>
             <tfoot>
               <tr>
-                <th scope="row" colspan="2" class="text-end">Subtotal</th>
+                <th scope="row" [attr.colspan]="labelSpan()" class="text-end">Subtotal</th>
                 <td class="text-end" data-testid="inv-subtotal">{{ inv.subtotal | number: '1.2-2' }}</td>
               </tr>
               <tr>
-                <th scope="row" colspan="2" class="text-end">VAT ({{ inv.vatRate | number: '1.0-2' }}%)</th>
+                <th scope="row" [attr.colspan]="labelSpan()" class="text-end">VAT ({{ inv.vatRate | number: '1.0-2' }}%)</th>
                 <td class="text-end" data-testid="inv-vat">{{ inv.vatAmount | number: '1.2-2' }}</td>
               </tr>
               <tr>
-                <th scope="row" colspan="2" class="text-end">Total</th>
+                <th scope="row" [attr.colspan]="labelSpan()" class="text-end">Total</th>
                 <td class="text-end fw-semibold" data-testid="inv-total">{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
               </tr>
+              @if (inv.status === 'OPEN' && inv.amountPaid > 0) {
+                <tr>
+                  <th scope="row" [attr.colspan]="labelSpan()" class="text-end">Paid</th>
+                  <td class="text-end" data-testid="inv-paid">{{ inv.amountPaid | number: '1.2-2' }}</td>
+                </tr>
+                <tr>
+                  <th scope="row" [attr.colspan]="labelSpan()" class="text-end">Balance</th>
+                  <td class="text-end fw-semibold" data-testid="inv-balance">{{ inv.balance | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                </tr>
+              }
             </tfoot>
           </table>
         </div>
@@ -123,6 +146,9 @@ export class SubscriptionInvoiceComponent {
   readonly pdfWith = input<((uid: string) => Observable<Blob>) | null>(null);
   readonly closed = output<void>();
 
+  readonly oneOff = computed(() => this.invoice().kind === 'ONE_OFF');
+  /** The columns before the amount. */
+  readonly labelSpan = computed(() => (this.oneOff() ? 4 : 2));
   readonly downloading = signal(false);
   readonly pdfError = signal<string | null>(null);
 

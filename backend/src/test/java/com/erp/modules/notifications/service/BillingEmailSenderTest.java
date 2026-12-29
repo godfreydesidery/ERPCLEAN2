@@ -51,7 +51,10 @@ class BillingEmailSenderTest {
                 new SubscriptionInvoiceDto.Party("Orbix Systems", "111-222-333", "40-000111-X"),
                 new SubscriptionInvoiceDto.Party("Shop Ltd", "444-555-666", null),
                 List.of(new SubscriptionInvoiceDto.Line(1, "BASIC", "Basic (Monthly)",
-                        new BigDecimal("50000.00"))));
+                        new BigDecimal("50000.00"),
+                        null, null)), "SUBSCRIPTION",
+                paid ? new BigDecimal("59000.00") : BigDecimal.ZERO,
+                paid ? BigDecimal.ZERO : new BigDecimal("59000.00"));
         return new SubscriptionInvoicePrintDto(invoice, null, paid ? List.of() : List.of(
                 new PaymentMethodDto("M1", "BANK", "CRDB Bank", "Orbix Systems", "0150111222333",
                         "Samora", "CORUTZTZ", "TZS", null, 1, true),
@@ -61,7 +64,7 @@ class BillingEmailSenderTest {
 
     private static SubscriptionBillingEmailPayload invoice(boolean paid) {
         return new SubscriptionBillingEmailPayload("INVOICE", 5L, 9L, null, null, null,
-                "Orbix Systems", print(paid), null);
+                "Orbix Systems", print(paid), null, null);
     }
 
     @Test
@@ -93,7 +96,7 @@ class BillingEmailSenderTest {
         SubscriptionBillingEmailPayload p = new SubscriptionBillingEmailPayload("PAYMENT", 5L, 9L, 3L,
                 null, null, "Orbix Systems", print(true), new SubscriptionBillingEmailPayload.Payment(
                         new BigDecimal("59000.00"), "TZS", LocalDate.of(2026, 12, 28),
-                        LocalDate.of(2027, 1, 31), "TX-1"));
+                        LocalDate.of(2027, 1, 31), "TX-1"), null);
         assertThat(BillingEmailSender.subject(p)).isEqualTo("Payment received: TZS 59,000.00");
         assertThat(BillingEmailSender.body(p)).contains("paid until 31 Jan 2027", "TX-1",
                 "Invoice SUB-000007 is now paid");

@@ -1,6 +1,6 @@
-# ADR-0089: Tenant invoices by email, and how to pay
+# ADR-0089: Tenant invoices by email, how to pay, and one-off invoices
 
-Status: Accepted (owner approval 2026-12-29). Migration V151. Step 1 of issue #580. Extends ADR-0075 and ADR-0088.
+Status: Accepted (owner approval 2026-12-29). Migrations V151 and V152. Steps 1 and 2 of issue #580. Extends ADR-0075 and ADR-0088.
 
 Before this, a subscription invoice was visible in the app only. It did not say how to pay, and nobody was told that it had been issued.
 
@@ -13,7 +13,14 @@ Before this, a subscription invoice was visible in the app only. It did not say 
 4. An email is sent when an invoice is issued (nightly or by hand) and when a payment is recorded. The PDF is attached to both.
 5. An email with no clear outcome is marked and never sent again automatically. The operator decides, with **Send again**.
 
-One-off charges with part payments, and prepaid SMS, are steps 2 and 3 of the issue. They are not covered here.
+6. The operator can issue an invoice with their own lines (setup, training, devices). It may be open at the same time as the
+   subscription invoice and uses the same number series.
+7. Only one-off invoices take part payments. A subscription invoice is still paid in full before the subscription is extended.
+8. An unpaid one-off invoice leads to reminders only. It never limits access.
+9. A payment on a one-off invoice can be cancelled with a reason. It stays on record and the balance goes back up. An invoice with
+   payments cannot be voided until they are cancelled.
+
+Prepaid SMS bundles are step 3 of the issue. They are not covered here.
 
 ## Design
 
@@ -36,6 +43,17 @@ the invoice was issued. A paid or void invoice does not say how to pay.
 **Reminder.** The reminder 7 days before the due date is skipped when the invoice was issued within those 7 days, because
 the invoice email carries the same news. The other reminders are unchanged and still go to the administrators.
 
+**One-off invoices.** They share the invoice table, with a kind and without a plan or period. The balance is never stored: it is the total
+less the payments that are not cancelled. Recording or cancelling a payment, voiding, and reminding all lock the invoice row first, so
+two payments at the same moment cannot exceed the total. The tenant does not need a plan.
+
+**Cancelling a payment.** Allowed only when the payment has no paid-until date. A subscription payment has already moved the plan's date, so it is
+corrected with a new payment, as before. The tenant sees that a payment was cancelled, but not the operator's reason.
+
+**One-off reminders.** Sent by the nightly run to the billing email, with the PDF: once from 3 days before the due date, then once
+from 1, 7, 14 and 30 days after it. A missed night does not lose one. The first is skipped when the invoice was issued in those 3 days.
+After the last one, the operator follows up from the list of unpaid one-off invoices.
+
 **Access.** Payment details, sending and the billing email are changed with `ORG.SUSPEND` and read with `ORG.CREATE`. The tenant's side needs
 `COMPANY.MANAGE`. There are no new permission codes. Payment details are never deleted, only hidden, and every change is audited.
 
@@ -43,6 +61,6 @@ the invoice email carries the same news. The other reminders are unchanged and s
 
 - Until the operator adds payment details and turns on a platform mail account, invoices are still issued, but they do not say how to
   pay and each email is marked as not sent.
-- Voiding an invoice sends nothing. A tenant may still hold the PDF of a voided invoice, so the operator must tell them.
+- Voiding an invoice or cancelling a payment sends nothing. A tenant may still hold the PDF of a voided invoice, so the operator must tell them.
 - A payment recorded with amount zero (free time given) is not confirmed by email.
 - Emails waiting in memory are lost if the server stops at that moment. They show as UNKNOWN and can be sent again.

@@ -32,7 +32,7 @@ import { SubscriptionService } from './subscription.service';
                 @for (e of emails(); track e.uid) {
                   <tr>
                     <td>{{ e.createdAt | appDate: 'datetime' }}</td>
-                    <td>{{ e.kind === 'PAYMENT' ? 'Payment received' : 'Invoice' }}{{ e.invoiceNo ? ' ' + e.invoiceNo : '' }}</td>
+                    <td>{{ about[e.kind] }}{{ e.invoiceNo ? ' ' + e.invoiceNo : '' }}</td>
                     <td>{{ e.sentTo || 'Nobody' }}</td>
                     <td>
                       <span [class]="'status-tag ' + tag(e)">{{ label(e) }}</span>
@@ -57,6 +57,11 @@ export class BillingEmailsComponent {
   /** Any change reloads the list. */
   readonly version = input<unknown>();
 
+  readonly about: Record<BillingEmail['kind'], string> = {
+    INVOICE: 'Invoice',
+    PAYMENT: 'Payment received',
+    REMINDER: 'Reminder',
+  };
   readonly emails = signal<BillingEmail[]>([]);
   readonly loading = signal(false);
   readonly failed = signal(false);

@@ -9,6 +9,7 @@ import com.erp.modules.reporting.export.ExportResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -33,6 +34,13 @@ public class SubscriptionInvoiceController {
                                          SubscriptionInvoicePdf pdf) {
         this.billing = billing;
         this.pdf = pdf;
+    }
+
+    @GetMapping("/unpaid-one-off")
+    @Operation(summary = "Every tenant's unpaid one-off invoices, longest overdue first")
+    @PreAuthorize("@perm.has('ORG.CREATE')")
+    public List<SubscriptionInvoiceDto> unpaidOneOff() {
+        return billing.unpaidOneOffInvoices();
     }
 
     @GetMapping("/uid/{uid}")

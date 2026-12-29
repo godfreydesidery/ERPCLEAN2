@@ -2,7 +2,6 @@ package com.erp.modules.subscription.service;
 
 import com.erp.modules.iam.domain.entity.Organisation;
 import com.erp.modules.iam.repository.OrganisationRepository;
-import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
 import com.erp.modules.subscription.domain.entity.OrganisationSubscription;
 import com.erp.modules.subscription.domain.entity.SubscriptionInvoice;
 import com.erp.modules.subscription.domain.entity.SubscriptionPrice;
@@ -95,7 +94,7 @@ public class SubscriptionInvoicing {
                                                Long actorId) {
         Long orgId = sub.getOrganisationId();
         Optional<SubscriptionInvoice> open =
-                invoices.findFirstByOrganisationIdAndStatus(orgId, InvoiceStatus.OPEN);
+                invoices.openSubscriptionInvoice(orgId);
         if (open.isPresent()) {
             return refuse(manual, "Invoice " + open.get().getInvoiceNo()
                     + " is still open. Void it before issuing another.");
@@ -129,8 +128,7 @@ public class SubscriptionInvoicing {
             return refuse(manual, quote.problem());
         }
 
-        String number = String.format(Locale.ROOT, "SUB-%06d", invoices.nextNumber());
-        SubscriptionInvoice invoice = invoices.save(SubscriptionInvoice.issue(number, orgId,
+        SubscriptionInvoice invoice = invoices.save(SubscriptionInvoice.issue(nextNumber(), orgId,
                 sub.getPlanCode(), cycle, start, end, today, dueOn, quote.currency(),
                 quote.charges(), vatRate, seller(), buyer(orgId), actorId));
 
@@ -149,12 +147,24 @@ public class SubscriptionInvoicing {
         return Optional.of(invoice);
     }
 
-    /** Void the tenant's open invoice, if any (a plan or price change makes it wrong). */
+    /** One number series for every kind of invoice. */
+    private String nextNumber() {
+        return String.format(Locale.ROOT, "SUB-%06d", invoices.nextNumber());
+    }
+
+    SubscriptionInvoice saveOneOff(Long organisationId, LocalDate issuedOn, LocalDate dueOn,
+                                   String currency, List<SubscriptionInvoice.Charge> charges,
+                                   Long actorId) {
+        return invoices.save(SubscriptionInvoice.oneOff(nextNumber(), organisationId, issuedOn,
+                dueOn, currency, charges, vatRate, seller(), buyer(organisationId), actorId));
+    }
+
+    /** Void the tenant's open subscription invoice, if any (a plan or price change makes it wrong). */
     @Transactional
     public Optional<SubscriptionInvoice> voidOpen(Long organisationId, String reason,
                                                   Long actorId) {
         Optional<SubscriptionInvoice> open =
-                invoices.findFirstByOrganisationIdAndStatus(organisationId, InvoiceStatus.OPEN);
+                invoices.openSubscriptionInvoice(organisationId);
         open.ifPresent(inv -> {
             inv.voidIt(reason, actorId);
             invoices.save(inv);
@@ -250,22 +260,5 @@ public class SubscriptionInvoicing {
             throw new ConflictException(message);
         }
         return Optional.empty();
-    }
-
-    // -------------------------------------------------------------------------
-
-    static SubscriptionInvoiceDto toDto(SubscriptionInvoice i, Organisation org) {
-        return new SubscriptionInvoiceDto(i.getUid(), i.getInvoiceNo(),
-                org == null ? null : org.getUid(), org == null ? null : org.getName(),
-                i.getPlanCode().name(), i.getPlanCode().displayName(), i.getBillingCycle().name(),
-                i.getPeriodStart(), i.getPeriodEnd(), i.getIssuedOn(), i.getDueOn(),
-                i.getCurrencyCode(), i.getSubtotal(), i.getVatRate(), i.getVatAmount(),
-                i.getTotal(), i.getStatus().name(), i.getPaidOn(), i.getVoidReason(),
-                new SubscriptionInvoiceDto.Party(i.getSellerName(), i.getSellerTin(),
-                        i.getSellerVrn()),
-                new SubscriptionInvoiceDto.Party(i.getBuyerName(), i.getBuyerTin(),
-                        i.getBuyerVrn()),
-                i.getLines().stream().map(l -> new SubscriptionInvoiceDto.Line(l.getLineNo(),
-                        l.getItem().name(), l.getDescription(), l.getAmount())).toList());
     }
 }

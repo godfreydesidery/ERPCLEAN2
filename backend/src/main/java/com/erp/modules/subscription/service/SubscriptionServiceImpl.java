@@ -2,6 +2,7 @@ package com.erp.modules.subscription.service;
 
 import com.erp.modules.iam.domain.entity.Organisation;
 import com.erp.modules.iam.repository.OrganisationRepository;
+import com.erp.modules.subscription.domain.dto.CancelPaymentRequest;
 import com.erp.modules.subscription.domain.dto.LockedModuleDto;
 import com.erp.modules.subscription.domain.dto.PlanCatalogueDto;
 import com.erp.modules.subscription.domain.dto.RecordSubscriptionPaymentRequest;
@@ -13,7 +14,6 @@ import com.erp.modules.subscription.domain.entity.SubscriptionInvoice;
 import com.erp.modules.subscription.domain.entity.SubscriptionPayment;
 import com.erp.modules.subscription.domain.enums.AddOn;
 import com.erp.modules.subscription.domain.enums.CapResource;
-import com.erp.modules.subscription.domain.enums.InvoiceStatus;
 import com.erp.modules.subscription.domain.enums.PlanCode;
 import com.erp.modules.subscription.domain.enums.PlanModule;
 import com.erp.modules.subscription.repository.OrganisationSubscriptionRepository;
@@ -55,6 +55,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     private final SubscriptionInvoicing invoicing;
     private final SubscriptionBillingEmails emails;
     private final SubscriptionPaymentMethodService paymentMethods;
+    private final SubscriptionHistory history;
+    private final OneOffInvoicing oneOff;
 
     public SubscriptionServiceImpl(OrganisationSubscriptionRepository subscriptions,
                                    SubscriptionPaymentRepository payments,
@@ -65,7 +67,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                                    SubscriptionInvoiceRepository invoices,
                                    SubscriptionInvoicing invoicing,
                                    SubscriptionBillingEmails emails,
-                                   SubscriptionPaymentMethodService paymentMethods) {
+                                   SubscriptionPaymentMethodService paymentMethods,
+                                   SubscriptionHistory history, OneOffInvoicing oneOff) {
         this.subscriptions = subscriptions;
         this.payments = payments;
         this.organisations = organisations;
@@ -76,6 +79,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
         this.invoicing = invoicing;
         this.emails = emails;
         this.paymentMethods = paymentMethods;
+        this.history = history;
+        this.oneOff = oneOff;
     }
 
     @Override
@@ -139,28 +144,29 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public TenantSubscriptionDto recordPayment(String organisationUid,
                                                RecordSubscriptionPaymentRequest r) {
         Organisation org = requireTenant(organisationUid);
-        OrganisationSubscription sub = subscriptions.findByOrganisationId(org.getId())
-                .orElseThrow(() -> new ConflictException(
-                        "Assign a plan to this tenant before recording a payment."));
         LocalDate today = LocalDate.now(gate.zoneOf(org.getId()));
         if (r.paidOn().isAfter(today)) {
             throw new IllegalArgumentException("The payment date cannot be in the future.");
         }
+        SubscriptionInvoice invoice = r.invoiceUid() == null || r.invoiceUid().isBlank() ? null
+                : invoices.lockByUid(r.invoiceUid().trim())
+                        .filter(i -> i.getOrganisationId().equals(org.getId()))
+                        .orElseThrow(() -> new NotFoundException("Invoice not found."));
+        if (invoice != null && !invoice.isSubscription()) {
+            oneOff.pay(org, invoice, r, actorId());
+            return get(organisationUid);
+        }
+        OrganisationSubscription sub = subscriptions.findByOrganisationId(org.getId())
+                .orElseThrow(() -> new ConflictException(
+                        "Assign a plan to this tenant before recording a payment."));
         String currency = r.currencyCode().toUpperCase(Locale.ROOT);
         Long actor = actorId();
         LocalDate previous = sub.getPaidUntil();
 
-        SubscriptionInvoice invoice = null;
         LocalDate paidUntil;
-        if (r.invoiceUid() != null && !r.invoiceUid().isBlank()) {
-            // ADR-0075 D-2: a payment against an invoice settles exactly that invoice.
-            invoice = invoices.findByUid(r.invoiceUid().trim())
-                    .filter(i -> i.getOrganisationId().equals(org.getId()))
-                    .orElseThrow(() -> new NotFoundException("Invoice not found."));
-            if (!invoice.isOpen()) {
-                throw new ConflictException("Invoice " + invoice.getInvoiceNo() + " is "
-                        + invoice.getStatus().name().toLowerCase(Locale.ROOT) + ".");
-            }
+        if (invoice != null) {
+            // ADR-0075 D-2: a payment against a subscription invoice settles exactly that invoice.
+            OneOffInvoicing.requireOpen(invoice);
             if (!invoice.getCurrencyCode().equals(currency)
                     || invoice.getTotal().compareTo(r.amount()) != 0) {
                 throw new IllegalArgumentException("A payment against invoice "
@@ -221,6 +227,15 @@ public class SubscriptionServiceImpl implements SubscriptionService {
 
     @Override
     @Transactional
+    public TenantSubscriptionDto cancelPayment(String organisationUid, String paymentUid,
+                                               CancelPaymentRequest request) {
+        Organisation org = requireTenant(organisationUid);
+        oneOff.cancelPayment(org, paymentUid, request.reason(), actorId());
+        return get(organisationUid);
+    }
+
+    @Override
+    @Transactional
     public void startTrial(Long organisationId, PlanCode plan, boolean restaurant,
                            boolean orbixHq) {
         if (subscriptions.findByOrganisationId(organisationId).isPresent()) {
@@ -239,7 +254,7 @@ public class SubscriptionServiceImpl implements SubscriptionService {
     public Optional<SubscriptionSummaryDto> summaryFor(Long organisationId) {
         return gate.entitlementOf(organisationId).map(e -> {
             Optional<SubscriptionInvoice> open =
-                    invoices.findFirstByOrganisationIdAndStatus(organisationId, InvoiceStatus.OPEN);
+                    invoices.openSubscriptionInvoice(organisationId);
             return new SubscriptionSummaryDto(
                     e.plan().name(), e.plan().displayName(),
                     gate.stageOf(organisationId).name(), e.dueDate(), e.readOnlyFrom(),
@@ -297,7 +312,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                     .map(PlanCatalogueDto.ModuleDto::of).toList();
             return new TenantSubscriptionDto(org.getUid(), org.getName(), false, null, null,
                     false, false, false, null, null, null, 7, 7, null, null, null, "UNRESTRICTED",
-                    null, null, null, caps, all, List.of(), List.of(), null,
+                    null, null, null, caps, all, history.paymentsOf(org, true),
+                    history.invoicesOf(org, true), null,
                     paymentMethods.active());
         }
         Entitlement e = Entitlement.of(sub, gate.zoneOf(org.getId()));
@@ -307,14 +323,6 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 .toList();
         List<PlanCatalogueDto.ModuleDto> modules = Arrays.stream(PlanModule.values())
                 .filter(e::includes).map(PlanCatalogueDto.ModuleDto::of).toList();
-        List<TenantSubscriptionDto.Payment> history =
-                payments.findByOrganisationIdOrderByPaidOnDescIdDesc(org.getId()).stream()
-                        .map(p -> new TenantSubscriptionDto.Payment(p.getUid(), p.getAmount(),
-                                p.getCurrencyCode(), p.getPaidOn(), p.getPaidUntil(),
-                                p.getReference(), p.getNote(), p.getCreatedAt(),
-                                p.getCreatedBy() == null ? null
-                                        : subscriptions.usernameOf(p.getCreatedBy()).orElse(null)))
-                        .toList();
         return new TenantSubscriptionDto(org.getUid(), org.getName(), true, e.plan().name(),
                 e.plan().displayName(), e.restaurant(), e.orbixHq(), e.has(AddOn.MOBILE_POS),
                 sub.getBillingCycle().name(),
@@ -322,9 +330,8 @@ public class SubscriptionServiceImpl implements SubscriptionService {
                 sub.getReadOnlyDays(), sub.getNotes(), sub.getContractAmount(),
                 sub.getContractCurrency(),
                 e.stageOn(LocalDate.now(e.zone())).name(), e.dueDate(), e.readOnlyFrom(),
-                e.suspendedFrom(), caps, modules, history,
-                invoices.findByOrganisationIdOrderByPeriodStartDescIdDesc(org.getId()).stream()
-                        .map(i -> SubscriptionInvoicing.toDto(i, org)).toList(),
+                e.suspendedFrom(), caps, modules, history.paymentsOf(org, true),
+                history.invoicesOf(org, true),
                 sub.getBillingEmail(), paymentMethods.active());
     }
 

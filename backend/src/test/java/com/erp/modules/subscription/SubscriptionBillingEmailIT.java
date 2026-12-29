@@ -24,15 +24,20 @@ import com.erp.support.IamTestData;
 import com.erp.support.PostgresIntegrationTest;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -273,7 +278,198 @@ class SubscriptionBillingEmailIT extends PostgresIntegrationTest {
         }
     }
 
+    @Test
+    @DisplayName("a one-off invoice is open beside the subscription's, and takes part payments")
+    void oneOffInvoiceTakesPartPayments() throws Exception {
+        String subscriptionInvoice = issue();
+        JsonNode inv = oneOff(TODAY.plusDays(14));
+        assertThat(inv.path("kind").asText()).isEqualTo("ONE_OFF");
+        assertThat(inv.path("invoiceNo").asText()).startsWith("SUB-");
+        assertThat(inv.path("planName").isNull()).isTrue();
+        assertThat(inv.path("total").decimalValue()).isEqualByComparingTo("295000");
+        assertThat(inv.path("lines").get(1).path("quantity").decimalValue())
+                .isEqualByComparingTo("2");
+        String uid = inv.path("uid").asText();
+        String paidUntil = get(subscriptionUrl(), operator).path("paidUntil").asText();
+
+        pay(uid, 295001, 400);
+        pay(uid, 0, 400);
+        JsonNode part = pay(uid, 100000, 200);
+        assertThat(part.path("paidUntil").asText()).as("never moves the plan").isEqualTo(paidUntil);
+        assertThat(balance(uid)).isEqualTo("OPEN 195000");
+        assertThat(outstanding()).isEqualByComparingTo("254000");   // 195,000 + 59,000
+        assertThat(get("/api/v1/subscription-invoices/unpaid-one-off", operator)).hasSize(1);
+        post("/api/v1/subscription-invoices/uid/" + uid + "/void", Map.of("reason", "x"), operator,
+                409);
+
+        pay(uid, 195000, 200);
+        assertThat(balance(uid)).isEqualTo("PAID 0");
+        pay(uid, 1, 409);
+        assertThat(get("/api/v1/subscription-invoices/unpaid-one-off", operator)).isEmpty();
+        assertThat(balance(subscriptionInvoice)).isEqualTo("OPEN 59000");
+
+        dispatchAll();
+        awaitEmails(4);
+        assertThat(String.join("\n", MAIL.messages())).contains("Amount to pay: TZS 295,000.00",
+                "TZS 195,000.00 left to pay", "is now paid");
+    }
+
+    @Test
+    @DisplayName("a cancelled payment stays on record, and its amount is owed again")
+    void cancelPayment() throws Exception {
+        String uid = oneOff(TODAY.plusDays(14)).path("uid").asText();
+        String payment = pay(uid, 295000, 200).path("payments").get(0).path("uid").asText();
+        String cancel = subscriptionUrl() + "/payments/uid/" + payment + "/cancel";
+        assertThat(balance(uid)).isEqualTo("PAID 0");
+        post(cancel, Map.of("reason", " "), operator, 400);
+        post(cancel, Map.of("reason", "mine"), tenant, 403);
+
+        JsonNode row = post(cancel, Map.of("reason", "wrong tenant"), operator, 200)
+                .path("payments").get(0);
+        assertThat(row.path("cancelledAt").isNull()).isFalse();
+        assertThat(row.path("cancelReason").asText()).isEqualTo("wrong tenant");
+        assertThat(balance(uid)).isEqualTo("OPEN 295000");
+        post(cancel, Map.of("reason", "again"), operator, 409);
+        post(subscriptionUrl() + "/payments/uid/" + payment + "/emails", null, operator, 409);
+        JsonNode mine = get("/api/v1/my-subscription", tenant).path("payments").get(0);
+        assertThat(mine.path("cancelledAt").isNull()).isFalse();
+        assertThat(mine.path("cancelReason").isNull()).as("the operator's own words").isTrue();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE action = ?", Long.class,
+                "ORG.SUBSCRIPTION.PAYMENT_CANCEL")).isEqualTo(1L);
+        post("/api/v1/subscription-invoices/uid/" + uid + "/void", Map.of("reason", "wrong"),
+                operator, 200);
+
+        // A subscription payment moved the paid-until date, so it cannot be cancelled.
+        post(subscriptionUrl() + "/payments", payment(issue(), 59000), operator, 200);
+        String sub = jdbc.queryForObject("SELECT uid FROM subscription_payments WHERE paid_until "
+                + "IS NOT NULL", String.class);
+        post(subscriptionUrl() + "/payments/uid/" + sub + "/cancel", Map.of("reason", "x"), operator,
+                409);
+    }
+
+    @Test
+    @DisplayName("two payments at the same moment cannot pay more than the balance")
+    void paymentsAtTheSameMoment() throws Exception {
+        String uid = oneOff(TODAY.plusDays(14)).path("uid").asText();
+        Callable<Integer> pay = () -> call(with(MockMvcRequestBuilders
+                .post(subscriptionUrl() + "/payments"), payment(uid, 200000)), operator)
+                .getResponse().getStatus();
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            List<Integer> statuses = new ArrayList<>();
+            for (var f : pool.invokeAll(List.of(pay, pay))) {
+                statuses.add(f.get());
+            }
+            assertThat(statuses).containsExactlyInAnyOrder(200, 400);
+        }
+        assertThat(balance(uid)).isEqualTo("OPEN 95000");
+    }
+
+    @Test
+    @DisplayName("an unpaid one-off invoice is reminded once per step and never limits access")
+    void oneOffReminders() throws Exception {
+        String uid = oneOff(TODAY.plusDays(10)).path("uid").asText();
+        pay(uid, 95000, 200);
+        billing.runLifecycle(TODAY.plusDays(6));
+        assertThat(reminders()).isZero();
+        billing.runLifecycle(TODAY.plusDays(7));
+        billing.runLifecycle(TODAY.plusDays(8));
+        assertThat(reminders()).isEqualTo(1L);
+        billing.runLifecycle(TODAY.plusDays(11));
+        billing.runLifecycle(TODAY.plusDays(12));
+        assertThat(reminders()).isEqualTo(2L);
+        assertThat(get(subscriptionUrl(), operator).path("stage").asText()).isEqualTo("ACTIVE");
+
+        MAIL.clear();
+        dispatchAll();
+        awaitEmails(billingEvents().size());
+        assertThat(String.join("\n", MAIL.messages())).contains("Already paid: TZS 95,000.00",
+                "Amount to pay: TZS 200,000.00", "is overdue");
+        pay(uid, 200000, 200);
+        billing.runLifecycle(TODAY.plusDays(17));
+        assertThat(reminders()).isEqualTo(2L);
+    }
+
+    @Test
+    @DisplayName("changing the plan voids the subscription's invoice, not a one-off one")
+    void planChangeKeepsOneOffInvoices() throws Exception {
+        String sub = issue();
+        String uid = oneOff(TODAY.plusDays(14)).path("uid").asText();
+        put(subscriptionUrl(), Map.of("planCode", "STANDARD", "addOnRestaurant", false,
+                "addOnOrbixHq", false, "billingCycle", "MONTHLY", "paidUntil",
+                TODAY.plusDays(20).toString(), "graceDays", 7, "readOnlyDays", 7), operator, 200);
+        assertThat(balance(sub)).isEqualTo("VOID 0");
+        assertThat(balance(uid)).isEqualTo("OPEN 295000");
+    }
+
+    @Test
+    @DisplayName("a tenant without a plan can be invoiced and pay; bad lines are refused")
+    void oneOffWithoutAPlan() throws Exception {
+        T other = provision("E", false);
+        jdbc.update("DELETE FROM organisation_subscriptions WHERE organisation_id = ?",
+                other.orgId());
+        String url = "/api/v1/organisations/uid/" + other.orgUid() + "/subscription";
+        String uid = post(url + "/one-off-invoices", oneOffBody(TODAY), operator, 201)
+                .path("uid").asText();
+        JsonNode after = post(url + "/payments", payment(uid, 1000), operator, 200);
+        assertThat(after.path("invoices")).hasSize(1);
+        assertThat(after.path("payments")).hasSize(1);
+        assertThat(get("/api/v1/my-subscription", other).path("invoices")).hasSize(1);
+        // Another tenant's invoice cannot be paid through this one.
+        post(subscriptionUrl() + "/payments", payment(uid, 1000), operator, 404);
+
+        post(url + "/one-off-invoices", oneOffBody(TODAY.minusDays(1)), operator, 400);
+        post(url + "/one-off-invoices", oneOffBody(TODAY), other, 403);
+        for (List<?> lines : List.of(List.of(), List.of(line("SETUP", "Free", 1, 0)),
+                List.of(line("SETUP", "", 1, 10)), List.of(line("BASIC", "Plan", 1, 10)),
+                List.of(line("SETUP", "None", 0, 10)))) {
+            post(url + "/one-off-invoices", Map.of("currencyCode", "TZS", "dueOn",
+                    TODAY.toString(), "lines", lines), operator, 400);
+        }
+    }
+
     // -------------------------------------------------------------------------
+
+    private static Map<String, Object> line(String item, String text, int quantity, int price) {
+        return Map.of("item", item, "description", text, "quantity", quantity, "unitPrice", price);
+    }
+
+    private static Map<String, Object> oneOffBody(LocalDate dueOn) {
+        return Map.of("currencyCode", "tzs", "dueOn", dueOn.toString(), "lines", List.of(
+                line("SETUP", "Setup", 1, 100000), line("DEVICE", "Receipt printer", 2, 75000)));
+    }
+
+    private JsonNode oneOff(LocalDate dueOn) throws Exception {
+        return post(subscriptionUrl() + "/one-off-invoices", oneOffBody(dueOn), operator, 201);
+    }
+
+    private static Map<String, Object> payment(String invoiceUid, int amount) {
+        return Map.of("amount", amount, "currencyCode", "TZS", "paidOn", TODAY.toString(),
+                "invoiceUid", invoiceUid);
+    }
+
+    private JsonNode pay(String invoiceUid, int amount, int status) throws Exception {
+        return post(subscriptionUrl() + "/payments", payment(invoiceUid, amount), operator, status);
+    }
+
+    private String balance(String invoiceUid) throws Exception {
+        JsonNode i = get("/api/v1/subscription-invoices/uid/" + invoiceUid, operator);
+        return i.path("status").asText() + " " + i.path("balance").decimalValue().toBigInteger();
+    }
+
+    private BigDecimal outstanding() {
+        RequestContext.set(new RequestContext.Principal(operator.adminId(), "root", true, null, null,
+                null, operator.orgId()));
+        try {
+            return billing.overview().outstanding().get(0).amount();
+        } finally {
+            RequestContext.clear();
+        }
+    }
+
+    private long reminders() {
+        return jdbc.queryForObject("SELECT count(*) FROM domain_events WHERE event_type = "
+                + "'SUBSCRIPTION.BILLING_EMAIL' AND payload ->> 'kind' = 'REMINDER'", Long.class);
+    }
 
     /** The platform's mail account, on a small mail server that really receives the message. */
     private void turnOnMail() {

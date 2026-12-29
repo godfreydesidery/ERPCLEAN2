@@ -3,6 +3,9 @@ package com.erp.api;
 import com.erp.modules.notifications.domain.dto.BillingEmailDto;
 import com.erp.modules.notifications.service.BillingEmailQuery;
 import com.erp.modules.subscription.domain.dto.BillingEmailRequest;
+import com.erp.modules.subscription.domain.dto.CancelPaymentRequest;
+import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
 import com.erp.modules.subscription.domain.dto.RecordSubscriptionPaymentRequest;
 import com.erp.modules.subscription.domain.dto.TenantSubscriptionDto;
 import com.erp.modules.subscription.domain.dto.UpdateTenantSubscriptionRequest;
@@ -65,6 +68,24 @@ public class TenantSubscriptionController {
     public TenantSubscriptionDto recordPayment(
             @PathVariable String uid, @Valid @RequestBody RecordSubscriptionPaymentRequest request) {
         return subscriptions.recordPayment(uid, request);
+    }
+
+    @PostMapping("/payments/uid/{paymentUid}/cancel")
+    @Operation(summary = "Cancel a payment on a one-off invoice; it stays on record")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public TenantSubscriptionDto cancelPayment(@PathVariable String uid,
+                                               @PathVariable String paymentUid,
+                                               @Valid @RequestBody CancelPaymentRequest request) {
+        return subscriptions.cancelPayment(uid, paymentUid, request);
+    }
+
+    @PostMapping("/one-off-invoices")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operation(summary = "Issue an invoice with your own lines, such as setup, training or devices")
+    @PreAuthorize("@perm.has('ORG.SUSPEND')")
+    public SubscriptionInvoiceDto issueOneOffInvoice(
+            @PathVariable String uid, @Valid @RequestBody IssueOneOffInvoiceRequest request) {
+        return billing.issueOneOffInvoice(uid, request);
     }
 
     @GetMapping("/emails")

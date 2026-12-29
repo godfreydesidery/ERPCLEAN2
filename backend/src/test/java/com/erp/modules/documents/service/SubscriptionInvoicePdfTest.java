@@ -31,7 +31,10 @@ class SubscriptionInvoicePdfTest {
                 new SubscriptionInvoiceDto.Party("Orbix Systems", "111-222-333", "40-000111-X"),
                 new SubscriptionInvoiceDto.Party("Shop Ltd", "444-555-666", null),
                 List.of(new SubscriptionInvoiceDto.Line(1, "BASIC", "Basic (Monthly)",
-                        new BigDecimal("50000.00")))), null, methods);
+                        new BigDecimal("50000.00"),
+                        null, null)), "SUBSCRIPTION",
+                "PAID".equals(status) ? new BigDecimal("59000.00") : BigDecimal.ZERO,
+                "PAID".equals(status) ? BigDecimal.ZERO : new BigDecimal("59000.00")), null, methods);
     }
 
     private String text(SubscriptionInvoicePrintDto print) throws IOException {

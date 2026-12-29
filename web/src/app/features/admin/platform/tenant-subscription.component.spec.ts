@@ -79,6 +79,7 @@ const assigned = (over: Partial<TenantSubscription> = {}): TenantSubscription =>
     {
       uid: 'P1', amount: 150000, currencyCode: 'TZS', paidOn: '2026-10-30', paidUntil: '2026-11-30',
       reference: 'MPESA-1', note: null, recordedAt: '2026-10-30T08:00:00Z', recordedBy: 'rootadmin',
+      invoiceNo: null, cancelledAt: null, cancelReason: null,
     },
   ],
   ...over,
@@ -163,7 +164,7 @@ describe('TenantSubscriptionComponent', () => {
       fixture.nativeElement.querySelectorAll('[data-testid="payments"] tbody td') as NodeListOf<HTMLElement>,
     ).map((c) => c.textContent!.trim());
     expect(cells).not.toContain('None');
-    expect(cells.filter((c) => c === '—').length).toBe(2);
+    expect(cells.filter((c) => c === '—').length).toBe(3);
   });
 
   it('shows plan limits beside overrides and in-use counts; null limit reads Unlimited', async () => {

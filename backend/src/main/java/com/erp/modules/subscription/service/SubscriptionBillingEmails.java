@@ -9,6 +9,7 @@ import com.erp.modules.subscription.domain.entity.SubscriptionInvoice;
 import com.erp.modules.subscription.domain.entity.SubscriptionPayment;
 import com.erp.modules.subscription.domain.enums.InvoiceStatus;
 import com.erp.modules.subscription.repository.OrganisationSubscriptionRepository;
+import com.erp.platform.events.DomainEventRepository;
 import com.erp.platform.events.DomainEventType;
 import com.erp.platform.events.OutboxPublisher;
 import com.erp.platform.security.PlatformOrganisationRegistry;
@@ -27,15 +28,20 @@ public class SubscriptionBillingEmails {
     private final SubscriptionPaymentMethodService methods;
     private final PlatformOrganisationRegistry platformRegistry;
     private final OutboxPublisher outbox;
+    private final SubscriptionHistory history;
+    private final DomainEventRepository events;
 
     public SubscriptionBillingEmails(OrganisationSubscriptionRepository subscriptions,
                                      SubscriptionPaymentMethodService methods,
                                      PlatformOrganisationRegistry platformRegistry,
-                                     OutboxPublisher outbox) {
+                                     OutboxPublisher outbox, SubscriptionHistory history,
+                                     DomainEventRepository events) {
         this.subscriptions = subscriptions;
         this.methods = methods;
         this.platformRegistry = platformRegistry;
         this.outbox = outbox;
+        this.history = history;
+        this.events = events;
     }
 
     /**
@@ -47,7 +53,27 @@ public class SubscriptionBillingEmails {
                 new SubscriptionBillingEmailPayload(SubscriptionBillingEmailPayload.INVOICE,
                         invoice.getOrganisationId(), invoice.getId(), null, requestedBy,
                         billingEmail(invoice.getOrganisationId()), invoice.getSellerName(),
-                        print(invoice, org), null));
+                        print(invoice, org), null, null));
+    }
+
+    /**
+     * Remind of an unpaid one-off invoice, once per {@code which}.
+     *
+     * @return false when that reminder was sent before, or there is no company to raise it under
+     */
+    boolean reminder(SubscriptionInvoice invoice, Organisation org, String which) {
+        String key = invoice.getUid() + ":" + which;
+        Optional<Long> companyId = subscriptions.primaryCompanyId(invoice.getOrganisationId());
+        if (companyId.isEmpty() || events.existsInCompanyWithPayloadValue(companyId.get(),
+                DomainEventType.AGG_SUBSCRIPTION, invoice.getId(),
+                DomainEventType.SUBSCRIPTION_BILLING_EMAIL, "reminderKey", key)) {
+            return false;
+        }
+        return publish(invoice.getOrganisationId(), invoice.getId(), invoice.getUid(),
+                new SubscriptionBillingEmailPayload(SubscriptionBillingEmailPayload.REMINDER,
+                        invoice.getOrganisationId(), invoice.getId(), null, null,
+                        billingEmail(invoice.getOrganisationId()), invoice.getSellerName(),
+                        print(invoice, org), null, key));
     }
 
     /** @param invoice the invoice it settled, or null */
@@ -63,14 +89,14 @@ public class SubscriptionBillingEmails {
                         seller, invoice == null ? null : print(invoice, org),
                         new SubscriptionBillingEmailPayload.Payment(payment.getAmount(),
                                 payment.getCurrencyCode(), payment.getPaidOn(),
-                                payment.getPaidUntil(), payment.getReference())));
+                                payment.getPaidUntil(), payment.getReference()), null));
     }
 
     /** The invoice as it prints now: with today's payment details while it is unpaid. */
     SubscriptionInvoicePrintDto print(SubscriptionInvoice invoice, Organisation org) {
         List<PaymentMethodDto> howToPay = invoice.getStatus() != InvoiceStatus.OPEN ? List.of()
                 : methods.active().stream().filter(m -> m.takes(invoice.getCurrencyCode())).toList();
-        return new SubscriptionInvoicePrintDto(SubscriptionInvoicing.toDto(invoice, org),
+        return new SubscriptionInvoicePrintDto(history.toDto(invoice, org),
                 platformCompanyId().orElse(null), howToPay);
     }
 

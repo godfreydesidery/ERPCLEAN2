@@ -48,12 +48,17 @@ export interface SubscriptionPayment {
   amount: number;
   currencyCode: string;
   paidOn: string;
-  paidUntil: string;
+  /** Null for a payment on a one-off invoice, the only kind that can be cancelled. */
+  paidUntil: string | null;
   reference: string | null;
   note: string | null;
   /** ISO instant. */
   recordedAt: string;
   recordedBy: string | null;
+  invoiceNo: string | null;
+  /** ISO instant; a cancelled payment no longer counts. */
+  cancelledAt: string | null;
+  cancelReason: string | null;
 }
 
 /** GET/PUT /organisations/uid/{uid}/subscription. */
@@ -121,7 +126,10 @@ export interface RecordPaymentRequest {
   paidUntil: string | null;
   reference: string | null;
   note: string | null;
-  /** Pays this invoice: amount and currency must equal its total; paidUntil is ignored. */
+  /**
+   * Pays this invoice; paidUntil is ignored. A subscription invoice needs exactly its total, a one-off
+   * invoice takes any part of its balance.
+   */
   invoiceUid?: string;
   /** Explicit confirmation to move paid-until earlier than it is now (free-form payments only). */
   allowEarlierPaidUntil?: boolean;
@@ -196,18 +204,38 @@ export interface InvoiceLine {
   itemCode: string;
   description: string;
   amount: number;
+  /** Quantity and unit price are set on a one-off invoice only. */
+  quantity: number | null;
+  unitPrice: number | null;
 }
 
+export type OneOffItem = 'SETUP' | 'TRAINING' | 'DEVICE' | 'OTHER';
+
+export interface OneOffLine {
+  item: OneOffItem;
+  description: string;
+  quantity: number;
+  /** Before VAT. */
+  unitPrice: number;
+}
+
+export interface IssueOneOffInvoiceRequest {
+  currencyCode: string;
+  dueOn: string;
+  lines: OneOffLine[];
+}
+
+/** Plan, billing cycle and period are null on a one-off invoice (ADR-0089). */
 export interface SubscriptionInvoice {
   uid: string;
   invoiceNo: string;
   organisationUid: string;
   organisationName: string;
-  planCode: PlanCode;
-  planName: string;
-  billingCycle: BillingCycle;
-  periodStart: string;
-  periodEnd: string;
+  planCode: PlanCode | null;
+  planName: string | null;
+  billingCycle: BillingCycle | null;
+  periodStart: string | null;
+  periodEnd: string | null;
   issuedOn: string;
   dueOn: string;
   currencyCode: string;
@@ -222,6 +250,11 @@ export interface SubscriptionInvoice {
   seller: InvoiceParty;
   buyer: InvoiceParty;
   lines: InvoiceLine[];
+  kind: 'SUBSCRIPTION' | 'ONE_OFF';
+  /** Without cancelled payments. */
+  amountPaid: number;
+  /** What is left to pay; 0 once it is paid or void. */
+  balance: number;
 }
 
 export interface DueTenant {
@@ -278,7 +311,7 @@ export interface PaymentMethod extends SavePaymentMethodRequest {
 /** GET /organisations/uid/{uid}/subscription/emails. */
 export interface BillingEmail {
   uid: string;
-  kind: 'INVOICE' | 'PAYMENT';
+  kind: 'INVOICE' | 'PAYMENT' | 'REMINDER';
   invoiceNo: string | null;
   /** Empty when there was nobody to send to. */
   sentTo: string;

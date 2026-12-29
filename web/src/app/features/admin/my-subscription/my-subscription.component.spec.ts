@@ -41,11 +41,12 @@ const mine = (over: Partial<MySubscription> = {}): MySubscription => ({
       issuedOn: '2026-12-20', dueOn: '2027-01-01', currencyCode: 'TZS', subtotal: 100000, vatRate: 18,
       vatAmount: 18000, total: 118000, status: 'OPEN', paidOn: null, voidReason: null,
       seller: { name: 'Orbix', tin: '1', vrn: '2' }, buyer: { name: 'Acme', tin: '3', vrn: null },
-      lines: [{ lineNo: 1, itemCode: 'STANDARD', description: 'Standard plan', amount: 100000 }],
+      lines: [{ lineNo: 1, itemCode: 'STANDARD', description: 'Standard plan', amount: 100000, quantity: null, unitPrice: null }],
+      kind: 'SUBSCRIPTION', amountPaid: 0, balance: 118000,
     },
   ],
   payments: [
-    { uid: 'P1', amount: 118000, currencyCode: 'TZS', paidOn: '2026-11-30', paidUntil: '2026-12-31', reference: 'MP-1', note: null, recordedAt: '2026-11-30T08:00:00Z', recordedBy: null },
+    { uid: 'P1', amount: 118000, currencyCode: 'TZS', paidOn: '2026-11-30', paidUntil: '2026-12-31', reference: 'MP-1', note: null, recordedAt: '2026-11-30T08:00:00Z', recordedBy: null, invoiceNo: null, cancelledAt: null, cancelReason: null },
   ],
   upgradeRequestOpen: false,
   billingEmail: null,
@@ -205,6 +206,30 @@ describe('MySubscriptionComponent', () => {
     expect(q('my-caps')).toBeNull();
     expect(upgradeButton()).toBeUndefined();
   });
+
+  it('without a plan it still shows one-off invoices and their payments, with nothing to change', async () => {
+    const base = mine();
+    const oneOff = {
+      ...base.invoices[0], uid: 'O1', invoiceNo: 'SUB-000007', planCode: null, planName: null, billingCycle: null,
+      periodStart: null, periodEnd: null, kind: 'ONE_OFF' as const, amountPaid: 18000, balance: 100000,
+    };
+    const paid = { ...base.payments[0], paidUntil: null, invoiceNo: 'SUB-000007' };
+    setup(mine({
+      planCode: null, planName: null, stage: 'UNRESTRICTED', caps: [], modules: [], lockedModules: [],
+      invoices: [oneOff],
+      payments: [{ ...paid, amount: 18000 }, { ...paid, uid: 'P2', cancelledAt: '2026-12-02T08:00:00Z' }],
+    }));
+    expect(q('my-invoices')!.textContent).toContain('One-off');
+    expect(q('my-invoices')!.textContent).toContain('100,000.00');
+    expect(q('my-payments')!.textContent).toContain('Cancelled');
+    comp.viewedInvoice.set(oneOff);
+    fixture.detectChanges();
+    expect(q('inv-balance')!.textContent).toContain('100,000.00');
+    const labels = Array.from(el().querySelectorAll('button')).map((b) => b.textContent!.trim());
+    expect(labels).not.toContain('Void');
+    expect(labels).not.toContain('Cancel');
+    await assertA11y(fixture);
+  }, 20_000);
 
   it('has no axe violations', async () => {
     setup(mine());

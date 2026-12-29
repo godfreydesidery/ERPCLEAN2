@@ -5,6 +5,7 @@ import com.erp.modules.subscription.domain.dto.CreateUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.DueTenantDto;
 import com.erp.modules.subscription.domain.dto.HandleUpgradeRequest;
 import com.erp.modules.subscription.domain.dto.IssueInvoiceRequest;
+import com.erp.modules.subscription.domain.dto.IssueOneOffInvoiceRequest;
 import com.erp.modules.subscription.domain.dto.MySubscriptionDto;
 import com.erp.modules.subscription.domain.dto.SavePricesRequest;
 import com.erp.modules.subscription.domain.dto.SubscriptionInvoiceDto;
@@ -47,6 +48,13 @@ public interface SubscriptionBillingService {
 
     /** Where this tenant's invoices go; blank = its administrators. */
     void setBillingEmail(String organisationUid, BillingEmailRequest request);
+
+    /** An invoice with the operator's own lines, such as setup, training or devices. */
+    SubscriptionInvoiceDto issueOneOffInvoice(String organisationUid,
+                                              IssueOneOffInvoiceRequest request);
+
+    /** Every tenant's unpaid one-off invoices, longest overdue first. */
+    List<SubscriptionInvoiceDto> unpaidOneOffInvoices();
 
     /** Tenants due within {@code days}, or already in grace, read-only or suspended. */
     List<DueTenantDto> dueList(int days);
