@@ -64,6 +64,8 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
     @Autowired PlatformMailer platformMailer;
     @Autowired PlatformSendingService sending;
     @Autowired com.erp.modules.notifications.service.channel.SendingLimits limits;
+    @Autowired com.erp.modules.notifications.service.channel.SendingCredits credits;
+    @Autowired SmsCreditService smsCredit;
     @Autowired TenantDataCatalog catalog;
     @Autowired OrganisationRepository organisations;
     @Autowired CompanyRepository companies;
@@ -374,7 +376,8 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         assertThat(reasons()).containsExactly("CHANNEL_OFF");
         grant(admin, second);
         assertThatThrownBy(() -> accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.PLATFORM))
-                .as("not before tenants can buy credit").isInstanceOf(ConflictException.class);
+                .as("the platform has no SMS account").isInstanceOf(ConflictException.class);
+        assertThat(smsChoice().platformOffered()).isFalse();
         assertThatThrownBy(() -> accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OWN))
                 .isInstanceOf(ConflictException.class);
         assertThat(BEEM.received()).isEmpty();
@@ -452,6 +455,107 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
                 .isInstanceOf(IllegalArgumentException.class);
         BEEM.answer(400, "{\"code\":111}");
         assertThat(accounts.test(Owner.TENANT, a.uid(), "0712345678").error()).contains("sender name");
+    }
+
+    // ---- prepaid SMS through the platform's account (V153) ----
+
+    @Test
+    void platformSmsIsPrepaidAndTheTenantIsWarnedOnceWhenItIsLow() {
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        turnOnPlatform(MAIL);
+        usePlatformSms();
+        assertThat(smsChoice().credit()).isZero();
+
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("NO_CREDIT")));
+        assertThat(BEEM.received()).isEmpty();
+        assertThat(tenantRow(NotificationChannel.SMS).platform())
+                .as("the place in the day is not used").isEqualTo(new Count(0, 0, 1));
+
+        adjust(3, "Welcome messages");
+        jdbc.update("UPDATE notification_credits SET warn_at = 1");
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("SENT")));
+        assertThat(balance()).isEqualTo(2);
+        assertThat(MAIL.messages()).isEmpty();
+        raise("APPROVAL_PENDING");
+        await(() -> MAIL.messages().size() == 1);
+        assertThat(MAIL.messages()).singleElement().asString()
+                .contains("Your SMS balance is low: 1 left").contains("To: admin@a.example");
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("SENT", "SENT", "SENT")));
+        raise("APPROVAL_PENDING");
+        await(() -> reasons().equals(List.of("NO_CREDIT", "NO_CREDIT")));
+        assertThat(BEEM.received()).hasSize(3);
+        assertThat(balance()).isZero();
+        assertThat(MAIL.messages()).as("warned once").hasSize(1);
+        assertThat(outcomes("IN_APP")).as("alerts in the app continue").hasSize(5);
+        assertThat(tenantRow(NotificationChannel.SMS).credit()).isZero();
+    }
+
+    @Test
+    void aRefusedSmsIsGivenBackAnUnclearOneIsNotAndOwnAccountsAreNotCharged() {
+        phone(admin, "0712345678");
+        smsApprovals(admin);
+        usePlatformSms();
+        adjust(5, "Start");
+
+        BEEM.answer(400, "{\"code\":111}");
+        raise("APPROVAL_PENDING");
+        await(() -> tenantRow(NotificationChannel.SMS).platform().equals(new Count(0, 1, 0)));
+        assertThat(balance()).isEqualTo(5);
+        BEEM.answer(500, "oops");
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("FAILED", "FAILED")));
+        assertThat(balance()).as("it may have been sent").isEqualTo(4);
+
+        BEEM.clear();
+        turnOnSms();
+        raise("APPROVAL_PENDING");
+        await(() -> outcomes("SMS").equals(List.of("FAILED", "FAILED", "SENT")));
+        assertThat(balance()).isEqualTo(4);
+    }
+
+    @Test
+    void manySendersAtOnceNeverSpendMoreThanTheBalanceAndTheDailyLimitCostsNothing() throws Exception {
+        adjust(5, "Start");
+        Long id = org.getId();
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(8)) {
+            for (int i = 0; i < 40; i++) {
+                pool.submit(() -> limits.take(id, NotificationChannel.SMS, true));
+            }
+        }
+        assertThat(balance()).isZero();
+        assertThat(tenantRow(NotificationChannel.SMS).platform()).isEqualTo(new Count(5, 0, 35));
+
+        adjust(5, "More");
+        asRoot(() -> sending.limit(NotificationChannel.SMS, org.getUid(), 6));
+        limits.take(id, NotificationChannel.SMS, true);
+        assertThat(limits.take(id, NotificationChannel.SMS, true).blocked()).hasToString("DAILY_LIMIT");
+        assertThat(balance()).isEqualTo(4);
+    }
+
+    @Test
+    void onlyTheOperatorCorrectsABalanceAndNeverBelowZero() {
+        var three = new com.erp.modules.notifications.domain.dto.AdjustSmsCreditRequest(3, "x");
+        assertThatThrownBy(() -> smsCredit.adjust(org.getUid(), three))
+                .isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> smsCredit.of(org.getUid())).isInstanceOf(ForbiddenException.class);
+        adjust(3, "Goodwill");
+        assertThatThrownBy(() -> adjust(-4, "Too many")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> adjust(0, "Nothing")).isInstanceOf(IllegalArgumentException.class);
+        adjust(-1, "Correction");
+        assertThat(balance()).isEqualTo(2);
+        assertThat(smsCredit.mine().moves()).as("the operator's own words").isEmpty();
+        asRoot(() -> assertThat(smsCredit.of(org.getUid()).moves())
+                .extracting(m -> m.messages() + " " + m.reason() + " " + m.createdBy())
+                .containsExactly("-1 Correction admin", "3 Goodwill admin"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_logs WHERE action="
+                + "'NOTIFICATION.CREDIT.ADJUST'", Integer.class)).isEqualTo(2);
+        assertThat(catalog.planFor(org.getId()).tables())
+                .filteredOn(t -> t.name().equals("notification_credit_moves")).singleElement()
+                .satisfies(t -> assertThat(t.redactedColumns()).containsExactly("reason"));
     }
 
     // ---- the platform operator's controls (V149) ----
@@ -589,9 +693,37 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
         }
     }
 
+    private int balance() {
+        return smsCredit.mine().balance();
+    }
+
+    private void adjust(int messages, String reason) {
+        asRoot(() -> smsCredit.adjust(org.getUid(),
+                new com.erp.modules.notifications.domain.dto.AdjustSmsCreditRequest(messages, reason)));
+    }
+
+    /** The platform's own Beem account, chosen by the tenant. */
+    private void usePlatformSms() {
+        asRoot(() -> {
+            NotificationAccountDto a = accounts.add(Owner.PLATFORM, new SaveNotificationAccountRequest(
+                    NotificationChannel.SMS, "beem", "Orbix SMS", 1, false, Map.of("senderId", "ORBIX"),
+                    Map.of("apiKey", "beem-api-key", "secretKey", "beem-secret-key")));
+            assertThat(accounts.test(Owner.PLATFORM, a.uid(), "0712345678").accepted()).isTrue();
+            accounts.changeStatus(Owner.PLATFORM, a.uid(), NotificationAccountStatus.ACTIVE);
+        });
+        grant(admin, second);
+        assertThat(smsChoice().platformOffered()).isTrue();
+        accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.PLATFORM);
+        BEEM.clear();
+    }
+
     private TenantSending tenantRow() {
+        return tenantRow(NotificationChannel.EMAIL);
+    }
+
+    private TenantSending tenantRow(NotificationChannel channel) {
         List<TenantSending> found = new java.util.ArrayList<>();
-        asRoot(() -> sending.view(NotificationChannel.EMAIL, null).tenants().stream()
+        asRoot(() -> sending.view(channel, null).tenants().stream()
                 .filter(t -> t.organisationUid().equals(org.getUid())).forEach(found::add));
         return found.getFirst();
     }
@@ -679,7 +811,9 @@ class NotificationAccountsIT extends PostgresIntegrationTest {
 
     private void turnOnSms() {
         turnOnBeem("Beem");
-        grant(admin, second);
+        if (!accounts.list(Owner.TENANT).canManageTenant()) {
+            grant(admin, second);
+        }
         accounts.chooseChannel(NotificationChannel.SMS, ChannelMode.OWN);
         BEEM.clear();
     }

@@ -1,0 +1,163 @@
+<section class="admin-page">
+  <header class="page-head d-flex justify-content-between align-items-start flex-wrap gap-2">
+    <div>
+      <h1 class="h4 mb-1">Payment details</h1>
+      <p class="text-muted mb-0">The bank accounts and mobile money numbers tenants pay into. They are shown on every unpaid invoice, its PDF and its email.</p>
+    </div>
+    @if (canEdit()) {
+      <button type="button" class="btn btn-primary" (click)="add()">Add payment details</button>
+    }
+  </header>
+
+  <div aria-live="polite">
+    @if (savedText(); as msg) { <p class="text-success" role="status">{{ msg }}</p> }
+  </div>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="state text-muted d-flex align-items-center gap-2" aria-live="polite">
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>Loading payment details…
+      </p>
+    }
+    @case ('error') {
+      <p class="state text-danger" role="alert">
+        Could not load the payment details. Please try again.
+        <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="load()">Retry</button>
+      </p>
+    }
+    @default {
+      @if (methods().length === 0) {
+        <p class="text-muted" data-testid="no-methods">No payment details yet. Until you add some, invoices do not say how to pay.</p>
+      } @else {
+        <div class="erp-card">
+          <div class="erp-card__body">
+            <div class="erp-table-wrap">
+              <table class="erp-table" data-testid="methods">
+                <caption class="sr-only">Payment details, in the order they appear on invoices</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Pay with</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Number</th>
+                    <th scope="col">Account name</th>
+                    <th scope="col">Currency</th>
+                    <th scope="col">On invoices</th>
+                    @if (canEdit()) { <th scope="col">Action</th> }
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (m of methods(); track m.uid) {
+                    <tr>
+                      <th scope="row">{{ m.providerName }}</th>
+                      <td>{{ kindLabel(m.kind) }}</td>
+                      <td>{{ m.accountNo }}</td>
+                      <td>{{ m.accountName }}</td>
+                      <td>{{ m.currencyCode || 'Any' }}</td>
+                      <td>
+                        <span [class]="'status-tag ' + (m.active ? 'status-tag--ok' : 'status-tag--neutral')">{{ m.active ? 'Shown' : 'Hidden' }}</span>
+                      </td>
+                      @if (canEdit()) {
+                        <td>
+                          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="edit(m)"
+                                  [attr.aria-label]="'Edit ' + m.providerName + ' ' + m.accountNo">Edit</button>
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      }
+      <p class="small text-muted mt-2">A change applies to unpaid invoices from now on. PDFs already emailed keep the old details. <a routerLink="/admin/platform/subscriptions">Subscriptions desk</a></p>
+    }
+  }
+
+  @if (editing() !== null) {
+    <app-modal [title]="editing() ? 'Edit payment details' : 'Add payment details'" [busy]="saving()" (closed)="close()">
+      <form (ngSubmit)="save()" novalidate aria-label="Payment details">
+        <fieldset [disabled]="saving()">
+          <legend class="sr-only">Payment details</legend>
+          <div class="row g-2 mb-3">
+            <div class="col-sm-4">
+              <label class="form-label small mb-1" for="pmKind">Type</label>
+              <select id="pmKind" name="pmKind" class="form-select" [ngModel]="form().kind" (ngModelChange)="patch({ kind: $event })">
+                <option value="BANK">Bank</option>
+                <option value="MOBILE_MONEY">Mobile money</option>
+              </select>
+            </div>
+            <div class="col-sm-8">
+              <label class="form-label small mb-1" for="pmProvider">{{ isBank() ? 'Bank' : 'Service' }} <span aria-hidden="true">*</span></label>
+              <input id="pmProvider" name="pmProvider" type="text" class="form-control" maxlength="120" list="pmProviders"
+                     autocomplete="off" [placeholder]="isBank() ? 'e.g. CRDB Bank' : 'e.g. M-Pesa'"
+                     [ngModel]="form().providerName" (ngModelChange)="patch({ providerName: $event ?? '' })" />
+              <datalist id="pmProviders">@for (p of providers(); track p) { <option [value]="p"></option> }</datalist>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="pmNo">{{ isBank() ? 'Account number' : 'Phone or pay number' }} <span aria-hidden="true">*</span></label>
+              <input id="pmNo" name="pmNo" type="text" class="form-control" maxlength="60" autocomplete="off"
+                     [placeholder]="isBank() ? 'e.g. 0150123456789' : 'e.g. 0712 345 678 or Lipa number 123456'"
+                     [ngModel]="form().accountNo" (ngModelChange)="patch({ accountNo: $event ?? '' })" />
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="pmName">Account name <span aria-hidden="true">*</span></label>
+              <input id="pmName" name="pmName" type="text" class="form-control" maxlength="120" autocomplete="off"
+                     placeholder="The name the payer sees"
+                     [ngModel]="form().accountName" (ngModelChange)="patch({ accountName: $event ?? '' })" />
+            </div>
+            @if (isBank()) {
+              <div class="col-sm-6">
+                <label class="form-label small mb-1" for="pmBranch">Bank branch</label>
+                <input id="pmBranch" name="pmBranch" type="text" class="form-control" maxlength="120" placeholder="e.g. Samora"
+                       [ngModel]="form().bankBranch" (ngModelChange)="patch({ bankBranch: $event ?? '' })" />
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label small mb-1" for="pmSwift">SWIFT code</label>
+                <input id="pmSwift" name="pmSwift" type="text" class="form-control" maxlength="11" placeholder="e.g. CORUTZTZ"
+                       aria-describedby="pmSwiftHelp"
+                       [ngModel]="form().swiftBic" (ngModelChange)="patch({ swiftBic: $event ?? '' })" />
+                <p id="pmSwiftHelp" class="small text-muted mb-0">Only needed for payments from abroad.</p>
+              </div>
+            }
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="pmCurrency">Currency</label>
+              <select id="pmCurrency" name="pmCurrency" class="form-select" aria-describedby="pmCurrencyHelp"
+                      [ngModel]="form().currencyCode" (ngModelChange)="patch({ currencyCode: $event })">
+                <option value="">Any currency</option>
+                @for (c of currencies(); track c) { <option [value]="c">{{ c }}</option> }
+              </select>
+              <p id="pmCurrencyHelp" class="small text-muted mb-0">Shown only on invoices in this currency.</p>
+            </div>
+            <div class="col-sm-6">
+              <label class="form-label small mb-1" for="pmOrder">Position on the invoice</label>
+              <input id="pmOrder" name="pmOrder" type="number" min="0" max="999" step="1" class="form-control" placeholder="1 is first"
+                     [ngModel]="form().sortOrder" (ngModelChange)="patch({ sortOrder: $event })" />
+            </div>
+            <div class="col-12">
+              <label class="form-label small mb-1" for="pmNote">Instructions</label>
+              <input id="pmNote" name="pmNote" type="text" class="form-control" maxlength="300"
+                     placeholder="e.g. Choose Pay by phone, then Lipa number"
+                     [ngModel]="form().instructions" (ngModelChange)="patch({ instructions: $event ?? '' })" />
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input id="pmActive" name="pmActive" type="checkbox" class="form-check-input"
+                       [ngModel]="form().active" (ngModelChange)="patch({ active: $event })" />
+                <label class="form-check-label" for="pmActive">Show on invoices</label>
+              </div>
+            </div>
+          </div>
+        </fieldset>
+        @if (submitted() && errors().length > 0) {
+          <ul class="text-danger small mb-2" role="alert">@for (e of errors(); track e) { <li>{{ e }}</li> }</ul>
+        }
+        @if (saveError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+        <div class="app-modal__actions">
+          <button type="button" class="btn btn-outline-secondary" [disabled]="saving()" (click)="close()">Cancel</button>
+          <button type="submit" class="btn btn-primary" [disabled]="saving()">{{ saving() ? 'Saving…' : 'Save' }}</button>
+        </div>
+      </form>
+    </app-modal>
+  }
+</section>

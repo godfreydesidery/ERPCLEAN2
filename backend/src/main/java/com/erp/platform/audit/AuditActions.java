@@ -116,6 +116,16 @@ public final class AuditActions {
     public static final String ORG_SUBSCRIPTION_INVOICE_ISSUE = "ORG.SUBSCRIPTION.INVOICE_ISSUE";
     /** ADR-0075: an open subscription invoice was voided. */
     public static final String ORG_SUBSCRIPTION_INVOICE_VOID = "ORG.SUBSCRIPTION.INVOICE_VOID";
+    /** ADR-0089: the operator changed the bank or mobile money details tenants pay into. */
+    public static final String ORG_SUBSCRIPTION_PAYMENT_METHOD_CHANGE =
+            "ORG.SUBSCRIPTION.PAYMENT_METHOD_CHANGE";
+    /** ADR-0089: a payment on a one-off invoice was cancelled and no longer counts. */
+    public static final String ORG_SUBSCRIPTION_SMS_BUNDLE_CHANGE =
+            "ORG.SUBSCRIPTION.SMS_BUNDLE_CHANGE";
+    public static final String ORG_SUBSCRIPTION_PAYMENT_CANCEL = "ORG.SUBSCRIPTION.PAYMENT_CANCEL";
+    /** ADR-0089: a tenant's billing email was changed, by the operator or the tenant. */
+    public static final String ORG_SUBSCRIPTION_BILLING_EMAIL_CHANGE =
+            "ORG.SUBSCRIPTION.BILLING_EMAIL_CHANGE";
     /** ADR-0075: a tenant admin asked for an upgrade. */
     public static final String ORG_SUBSCRIPTION_UPGRADE_REQUEST = "ORG.SUBSCRIPTION.UPGRADE_REQUEST";
     /** ADR-0075: the operator closed an upgrade request. */
@@ -615,6 +625,8 @@ public final class AuditActions {
     public static final String NOTIFICATION_PLATFORM_STOP = "NOTIFICATION.PLATFORM.STOP";
     public static final String NOTIFICATION_PLATFORM_RESUME = "NOTIFICATION.PLATFORM.RESUME";
     public static final String NOTIFICATION_PLATFORM_LIMIT = "NOTIFICATION.PLATFORM.LIMIT";
+    /** ADR-0090: the operator corrected a tenant's prepaid SMS balance. */
+    public static final String NOTIFICATION_CREDIT_ADJUST = "NOTIFICATION.CREDIT.ADJUST";
 
     // --- projects / job-costing (ADR-0033) ---
     public static final String PROJECT_CREATE          = "PROJECT.CREATE";

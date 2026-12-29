@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../../environments/environment';
 import { SessionStore } from '../../../core/auth/session.store';
 import { assertA11y } from '../../../../testing/a11y.helper';
-import { DueTenant, SubscriptionOverview, UpgradeRequest } from './subscription.model';
+import { DueTenant, SubscriptionInvoice, SubscriptionOverview, UpgradeRequest } from './subscription.model';
 import { SubscriptionsDeskComponent } from './subscriptions-desk.component';
 
 const api = `${environment.apiBaseUrl}/subscriptions`;
@@ -29,6 +29,13 @@ const due: DueTenant[] = [
     problem: 'No price for the Standard plan, monthly.',
   },
 ];
+const unpaid: SubscriptionInvoice = {
+  uid: 'O1', invoiceNo: 'SUB-000007', organisationUid: 'T3', organisationName: 'Coast Shop', planCode: null,
+  planName: null, billingCycle: null, periodStart: null, periodEnd: null, issuedOn: '2026-11-01', dueOn: '2026-11-20',
+  currencyCode: 'TZS', subtotal: 500000, vatRate: 18, vatAmount: 90000, total: 590000, status: 'OPEN', paidOn: null,
+  voidReason: null, seller: { name: 'Orbix', tin: null, vrn: null }, buyer: { name: 'Coast Shop', tin: null, vrn: null },
+  lines: [], kind: 'ONE_OFF', amountPaid: 200000, balance: 390000, smsMessages: null,
+};
 const request: UpgradeRequest = {
   uid: 'U1', organisationUid: 'T1', organisationName: 'Acme Traders', moduleCode: 'RESTAURANT', moduleName: 'Restaurant',
   note: 'We open a cafe', status: 'OPEN', requestedBy: 'owner', createdAt: '2026-12-09T08:00:00Z',
@@ -40,7 +47,7 @@ describe('SubscriptionsDeskComponent', () => {
   let comp: SubscriptionsDeskComponent;
   let http: HttpTestingController;
 
-  function setup(perms = ['ORG.CREATE', 'ORG.SUSPEND'], requests: UpgradeRequest[] = [request]): void {
+  function setup(perms = ['ORG.CREATE', 'ORG.SUSPEND'], requests: UpgradeRequest[] = [request], oneOff = [unpaid]): void {
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
     });
@@ -55,6 +62,7 @@ describe('SubscriptionsDeskComponent', () => {
     const d = http.expectOne((r) => r.url === `${api}/due`);
     expect(d.request.params.get('days')).toBe('14');
     d.flush(due);
+    http.expectOne(`${environment.apiBaseUrl}/subscription-invoices/unpaid-one-off`).flush(oneOff);
     const u = http.expectOne((r) => r.url === `${api}/upgrade-requests`);
     expect(u.request.params.get('openOnly')).toBe('true');
     u.flush(requests);
@@ -128,8 +136,17 @@ describe('SubscriptionsDeskComponent', () => {
   });
 
   it('shows the empty states', () => {
-    setup(['ORG.CREATE'], []);
+    setup(['ORG.CREATE'], [], []);
     expect(q('no-requests')).not.toBeNull();
+    expect(q('no-unpaid')).not.toBeNull();
+  });
+
+  it('lists unpaid one-off and SMS invoices with the balance and a link to the tenant', () => {
+    setup(undefined, undefined, [unpaid, { ...unpaid, uid: 'O2', kind: 'SMS', smsMessages: 1000 }]);
+    const kinds = Array.from(q('unpaid').querySelectorAll('tbody tr')).map((r) => r.querySelectorAll('td')[1].textContent!.trim());
+    expect(kinds).toEqual(['One-off', 'SMS']);
+    expect(q('unpaid').querySelector('a')!.getAttribute('href')).toBe('/admin/platform/tenants/uid/T3/subscription');
+    for (const s of ['SUB-000007', 'TZS 390,000.00', 'days overdue']) expect(q('unpaid').textContent).toContain(s);
   });
 
   it('has no axe violations', async () => {

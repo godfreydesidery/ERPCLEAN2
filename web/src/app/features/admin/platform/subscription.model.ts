@@ -48,12 +48,17 @@ export interface SubscriptionPayment {
   amount: number;
   currencyCode: string;
   paidOn: string;
-  paidUntil: string;
+  /** Null for a payment on a one-off or SMS invoice, the only ones that can be cancelled. */
+  paidUntil: string | null;
   reference: string | null;
   note: string | null;
   /** ISO instant. */
   recordedAt: string;
   recordedBy: string | null;
+  invoiceNo: string | null;
+  /** ISO instant; a cancelled payment no longer counts. */
+  cancelledAt: string | null;
+  cancelReason: string | null;
 }
 
 /** GET/PUT /organisations/uid/{uid}/subscription. */
@@ -86,6 +91,10 @@ export interface TenantSubscription {
   contractCurrency: string | null;
   /** Newest first. */
   invoices: SubscriptionInvoice[];
+  /** Where invoices are emailed; null = the tenant's administrators. */
+  billingEmail: string | null;
+  /** How to pay, as shown on unpaid invoices. */
+  paymentMethods: PaymentMethod[];
 }
 
 export interface SaveSubscriptionRequest {
@@ -117,7 +126,10 @@ export interface RecordPaymentRequest {
   paidUntil: string | null;
   reference: string | null;
   note: string | null;
-  /** Pays this invoice: amount and currency must equal its total; paidUntil is ignored. */
+  /**
+   * Pays this invoice; paidUntil is ignored. A subscription invoice needs exactly its total, a one-off
+   * invoice takes any part of its balance, an SMS invoice its whole balance.
+   */
   invoiceUid?: string;
   /** Explicit confirmation to move paid-until earlier than it is now (free-form payments only). */
   allowEarlierPaidUntil?: boolean;
@@ -192,18 +204,75 @@ export interface InvoiceLine {
   itemCode: string;
   description: string;
   amount: number;
+  /** Quantity and unit price are null on a subscription invoice. */
+  quantity: number | null;
+  unitPrice: number | null;
 }
 
+export type OneOffItem = 'SETUP' | 'TRAINING' | 'DEVICE' | 'OTHER';
+
+export interface OneOffLine {
+  item: OneOffItem;
+  description: string;
+  quantity: number;
+  /** Before VAT. */
+  unitPrice: number;
+}
+
+export interface IssueOneOffInvoiceRequest {
+  currencyCode: string;
+  dueOn: string;
+  lines: OneOffLine[];
+}
+
+/** GET /subscription-sms-bundles (ADR-0090). The price is before VAT. */
+export interface SmsBundle {
+  uid: string;
+  name: string;
+  messages: number;
+  price: number;
+  currencyCode: string;
+  /** On sale. */
+  active: boolean;
+}
+
+export type SaveSmsBundleRequest = Omit<SmsBundle, 'uid'>;
+
+export interface IssueSmsInvoiceRequest {
+  bundleUid: string;
+  dueOn: string;
+}
+
+export interface SmsCreditMove {
+  uid: string;
+  kind: 'PURCHASE' | 'REVERSAL' | 'ADJUSTMENT';
+  /** Below zero when messages were taken away. */
+  messages: number;
+  reason: string | null;
+  createdAt: string;
+  createdBy: string | null;
+}
+
+/** A tenant's prepaid SMS (ADR-0090). */
+export interface SmsCredit {
+  /** Below zero when a payment was cancelled after its messages were used. */
+  balance: number;
+  low: boolean;
+  /** Newest first; always empty for the tenant itself. */
+  moves: SmsCreditMove[];
+}
+
+/** Plan, billing cycle and period are null on a one-off (ADR-0089) or SMS (ADR-0090) invoice. */
 export interface SubscriptionInvoice {
   uid: string;
   invoiceNo: string;
   organisationUid: string;
   organisationName: string;
-  planCode: PlanCode;
-  planName: string;
-  billingCycle: BillingCycle;
-  periodStart: string;
-  periodEnd: string;
+  planCode: PlanCode | null;
+  planName: string | null;
+  billingCycle: BillingCycle | null;
+  periodStart: string | null;
+  periodEnd: string | null;
   issuedOn: string;
   dueOn: string;
   currencyCode: string;
@@ -218,6 +287,13 @@ export interface SubscriptionInvoice {
   seller: InvoiceParty;
   buyer: InvoiceParty;
   lines: InvoiceLine[];
+  kind: 'SUBSCRIPTION' | 'ONE_OFF' | 'SMS';
+  /** Without cancelled payments. */
+  amountPaid: number;
+  /** What is left to pay; 0 once it is paid or void. */
+  balance: number;
+  /** The messages an SMS invoice buys; null for the other kinds. */
+  smsMessages: number | null;
 }
 
 export interface DueTenant {
@@ -249,6 +325,57 @@ export interface SubscriptionOverview {
   openUpgradeRequests: number;
   tenantsWithoutPrice: number;
 }
+
+export type PaymentMethodKind = 'BANK' | 'MOBILE_MONEY';
+
+export interface SavePaymentMethodRequest {
+  kind: PaymentMethodKind;
+  providerName: string;
+  accountName: string;
+  accountNo: string;
+  bankBranch: string | null;
+  swiftBic: string | null;
+  /** Null = any currency. */
+  currencyCode: string | null;
+  instructions: string | null;
+  sortOrder: number;
+  active: boolean;
+}
+
+/** GET /subscription-payment-methods (ADR-0089). */
+export interface PaymentMethod extends SavePaymentMethodRequest {
+  uid: string;
+}
+
+/** GET /organisations/uid/{uid}/subscription/emails. */
+export interface BillingEmail {
+  uid: string;
+  kind: 'INVOICE' | 'PAYMENT' | 'REMINDER';
+  invoiceNo: string | null;
+  /** Empty when there was nobody to send to. */
+  sentTo: string;
+  /** UNKNOWN: it may or may not have arrived. */
+  status: 'PENDING' | 'SENT' | 'FAILED' | 'UNKNOWN';
+  problem: string | null;
+  createdAt: string;
+  /** Null = sent automatically. */
+  requestedBy: string | null;
+}
+
+/** The server's user-safe text for a failed call, else the fallback. */
+export function serverMessage(err: unknown, fallback: string): string {
+  const errors = (err as { error?: { errors?: string[] } })?.error?.errors;
+  return errors?.length ? errors.join(' ') : fallback;
+}
+
+/** Number-input helper: '' / null / NaN reads as unset. */
+export function toNumber(v: unknown): number | null {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isNaN(n) ? null : n;
+}
+
+export const hasTwoDecimals = (n: number): boolean => Math.abs(n * 100 - Math.round(n * 100)) < 1e-4;
 
 export type UpgradeRequestStatus = 'OPEN' | 'DONE' | 'DECLINED';
 
@@ -288,6 +415,10 @@ export interface MySubscription {
   invoices: SubscriptionInvoice[];
   payments: SubscriptionPayment[];
   upgradeRequestOpen: boolean;
+  billingEmail: string | null;
+  paymentMethods: PaymentMethod[];
+  /** The SMS bundles on sale. */
+  smsBundles: SmsBundle[];
   catalogue: PlanCatalogue;
 }
 

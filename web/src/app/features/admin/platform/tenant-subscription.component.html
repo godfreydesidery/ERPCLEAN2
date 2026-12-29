@@ -208,9 +208,9 @@
             </fieldset>
 
             @if (planSubmitted() && planErrors().length > 0) {
-              <ul class="text-danger small mb-2" role="alert">
+              <div role="alert"><ul class="text-danger small mb-2">
                 @for (e of planErrors(); track e) { <li>{{ e }}</li> }
-              </ul>
+              </ul></div>
             }
             @if (saveError(); as msg) {
               <p class="text-danger mb-2" role="alert">{{ msg }}</p>
@@ -236,22 +236,35 @@
         <div class="erp-card mb-3" aria-labelledby="subInvoicesTitle">
           <div class="erp-card__head"><h2 id="subInvoicesTitle">Invoices</h2></div>
           <div class="erp-card__body">
-            @if (canEdit() && sub.assigned) {
+            @if (sub.assigned) {
+              <div class="mb-3">
+                <app-billing-email-form [email]="sub.billingEmail" [canEdit]="canEdit()" [saveWith]="saveBillingEmail" />
+              </div>
+            }
+            <div aria-live="polite">
+              @if (emailOk(); as msg) { <p class="text-success mb-2" role="status">{{ msg }}</p> }
+            </div>
+            @if (emailError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+            @if (canEdit()) {
               <div class="d-flex flex-wrap align-items-end gap-2 mb-3">
-                @if (sub.billingCycle === 'CUSTOM') {
+                @if (sub.assigned && sub.billingCycle === 'CUSTOM') {
                   <div>
                     <label class="form-label small mb-1" for="issuePeriodEnd">Period end <span aria-hidden="true">*</span></label>
                     <input id="issuePeriodEnd" type="date" class="form-control"
                            [ngModel]="issuePeriodEnd()" (ngModelChange)="issuePeriodEnd.set($event ?? '')" />
                   </div>
                 }
-                <button type="button" class="btn btn-outline-primary" [disabled]="issuing()" (click)="issueInvoice()">
-                  @if (issuing()) {
-                    <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Issuing…
-                  } @else {
-                    Issue invoice now
-                  }
-                </button>
+                @if (sub.assigned) {
+                  <button type="button" class="btn btn-outline-primary" [disabled]="issuing()" (click)="issueInvoice()">
+                    @if (issuing()) {
+                      <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Issuing…
+                    } @else {
+                      Issue invoice now
+                    }
+                  </button>
+                }
+                <button type="button" class="btn btn-outline-primary" (click)="showOneOff.set(true)">New one-off invoice</button>
+                <button type="button" class="btn btn-outline-primary" (click)="showSmsInvoice.set(true)">New SMS invoice</button>
               </div>
             }
             <div aria-live="polite">
@@ -272,6 +285,8 @@
                       <th scope="col">Period</th>
                       <th scope="col">Due</th>
                       <th scope="col">Total</th>
+                      <th scope="col">Paid</th>
+                      <th scope="col">Balance</th>
                       <th scope="col">Status</th>
                       <th scope="col">Actions</th>
                     </tr>
@@ -280,19 +295,32 @@
                     @for (inv of sub.invoices; track inv.uid) {
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
-                        <td>{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</td>
+                        <td>
+                          @if (inv.kind === 'ONE_OFF') { One-off } @else if (inv.kind === 'SMS') { SMS, {{ inv.smsMessages | number }} messages } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
+                        </td>
                         <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                        <td>{{ inv.amountPaid | number: '1.2-2' }}</td>
+                        <td>{{ inv.balance | number: '1.2-2' }}</td>
                         <td>{{ inv.status | enumLabel }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-secondary me-1" (click)="viewInvoice(inv)"
                                   [attr.aria-label]="'View invoice ' + inv.invoiceNo">View</button>
+                          @if (canEdit() && inv.status !== 'VOID') {
+                            <button type="button" class="btn btn-sm btn-outline-secondary me-1" [disabled]="emailing()"
+                                    (click)="emailInvoice(inv)"
+                                    [attr.aria-label]="'Send again: email invoice ' + inv.invoiceNo">Send again</button>
+                          }
                           @if (canEdit() && inv.status === 'OPEN') {
                             <button type="button" class="btn btn-sm btn-outline-primary me-1" data-testid="pay-invoice"
                                     (click)="payAgainstInvoice(inv)"
                                     [attr.aria-label]="'Record payment against invoice ' + inv.invoiceNo">Record payment</button>
-                            <button type="button" class="btn btn-sm btn-outline-danger" (click)="startVoid(inv)"
-                                    [attr.aria-label]="'Void invoice ' + inv.invoiceNo">Void</button>
+                            @if (hasPayments(inv)) {
+                              <div class="small text-muted">Cancel its payments before you void it.</div>
+                            } @else {
+                              <button type="button" class="btn btn-sm btn-outline-danger" (click)="startVoid(inv)"
+                                      [attr.aria-label]="'Void invoice ' + inv.invoiceNo">Void</button>
+                            }
                           }
                         </td>
                       </tr>
@@ -320,7 +348,7 @@
 
             @if (viewedInvoice(); as vi) {
               <div class="mt-3">
-                <app-subscription-invoice [invoice]="vi" (closed)="viewedInvoice.set(null)" />
+                <app-subscription-invoice [invoice]="vi" [paymentMethods]="sub.paymentMethods" [pdfWith]="fetchPdf" (closed)="viewedInvoice.set(null)" />
               </div>
             }
           </div>
@@ -332,17 +360,26 @@
           <div class="erp-card__body">
             @if (payInvoice(); as pi) {
               <p class="mb-2" data-testid="pay-invoice-note">
-                Paying invoice <strong>{{ pi.invoiceNo }}</strong>. The amount and currency must equal the invoice total,
-                and the paid-until date becomes the invoice period end ({{ pi.periodEnd | appDate }}).
-                <button type="button" class="btn btn-sm btn-link" (click)="clearPayInvoice()">Pay without an invoice</button>
+                Paying invoice <strong>{{ pi.invoiceNo }}</strong>.
+                @if (payingOneOff()) {
+                  The balance is {{ pi.balance | number: '1.2-2' }} {{ pi.currencyCode }}. For a part payment, enter a smaller amount.
+                } @else if (payingSms()) {
+                  It must be paid in full: {{ pi.balance | number: '1.2-2' }} {{ pi.currencyCode }}. The {{ pi.smsMessages | number }} messages are
+                  then added to the tenant's balance.
+                } @else {
+                  The amount and currency must equal the invoice total,
+                  and the paid-until date becomes the invoice period end ({{ pi.periodEnd | appDate }}).
+                }
+                <button type="button" class="btn btn-sm btn-link" (click)="clearPayInvoice()">{{ sub.assigned ? 'Pay without an invoice' : 'Stop paying this invoice' }}</button>
               </p>
             }
-            @if (!sub.assigned) {
+            @if (!canPay()) {
               <p class="text-muted mb-0" data-testid="pay-disabled-note">
-                Assign a plan first. A payment moves the paid-until date of a plan, and this tenant has none yet.
+                Assign a plan first, or press Record payment beside a one-off or SMS invoice. Any other payment moves the
+                paid-until date of a plan, and this tenant has none yet.
               </p>
             }
-            <fieldset [disabled]="!sub.assigned || paying() || !canEdit()">
+            <fieldset [disabled]="!canPay() || paying() || !canEdit()">
               <legend class="sr-only">Payment details</legend>
               <div class="row g-2 mb-2">
                 <div class="col-sm-3">
@@ -384,9 +421,9 @@
               </div>
             </fieldset>
             @if (paySubmitted() && payErrors().length > 0) {
-              <ul class="text-danger small mb-2" role="alert">
+              <div role="alert"><ul class="text-danger small mb-2">
                 @for (e of payErrors(); track e) { <li>{{ e }}</li> }
-              </ul>
+              </ul></div>
             }
             @if (payError(); as msg) {
               <p class="text-danger mb-2" role="alert">{{ msg }}</p>
@@ -405,7 +442,7 @@
               <p class="text-success mb-2" role="status">Payment recorded.</p>
             }
             @if (canEdit()) {
-              <button type="submit" class="btn btn-primary" [disabled]="!sub.assigned || paying()">
+              <button type="submit" class="btn btn-primary" [disabled]="!canPay() || paying()">
                 @if (paying()) {
                   <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Recording…
                 } @else {
@@ -416,10 +453,15 @@
           </div>
         </form>
 
+        <app-sms-credit [uid]="uid()" [version]="sub" [canEdit]="canEdit()" />
+
         <!-- Payment history -->
         <div class="erp-card mb-3" aria-labelledby="subHistoryTitle">
           <div class="erp-card__head"><h2 id="subHistoryTitle">Payment history</h2></div>
           <div class="erp-card__body">
+            <div aria-live="polite">
+              @if (cancelPayOk()) { <p class="text-success mb-2" role="status">Payment cancelled.</p> }
+            </div>
             @if (sub.payments.length === 0) {
               <p class="text-muted mb-0" data-testid="no-payments">No payments recorded yet.</p>
             } @else {
@@ -430,21 +472,43 @@
                     <tr>
                       <th scope="col">Paid on</th>
                       <th scope="col">Amount</th>
+                      <th scope="col">Invoice</th>
                       <th scope="col">Paid until</th>
                       <th scope="col">Reference</th>
                       <th scope="col">Note</th>
                       <th scope="col">Recorded</th>
+                      @if (canEdit()) { <th scope="col">Actions</th> }
                     </tr>
                   </thead>
                   <tbody>
                     @for (p of sub.payments; track p.uid) {
                       <tr>
                         <td class="text-nowrap">{{ p.paidOn | appDate }}</td>
-                        <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
-                        <td class="text-nowrap">{{ p.paidUntil | appDate }}</td>
+                        <td>
+                          {{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}
+                          @if (p.cancelledAt) {
+                            <div><span class="status-tag status-tag--neutral">Cancelled</span></div>
+                            <div class="small text-muted">{{ p.cancelledAt | appDate }}: {{ p.cancelReason }}</div>
+                          }
+                        </td>
+                        <td>{{ p.invoiceNo || '—' }}</td>
+                        <td class="text-nowrap">{{ p.paidUntil ? (p.paidUntil | appDate) : '—' }}</td>
                         <td>{{ p.reference || '—' }}</td>
                         <td>{{ p.note || '—' }}</td>
                         <td>{{ p.recordedAt | appDate:'datetime' }}{{ p.recordedBy ? ' by ' + p.recordedBy : '' }}</td>
+                        @if (canEdit()) {
+                          <td>
+                            @if (!p.cancelledAt) {
+                              <button type="button" class="btn btn-sm btn-outline-secondary me-1" [disabled]="emailing()"
+                                      (click)="emailPayment(p)"
+                                      [attr.aria-label]="'Send again: email the confirmation of the payment of ' + (p.paidOn | appDate)">Send again</button>
+                              @if (!p.paidUntil) {
+                                <button type="button" class="btn btn-sm btn-outline-danger" (click)="startCancelPayment(p)"
+                                        [attr.aria-label]="'Cancel the payment of ' + (p.paidOn | appDate) + ' on invoice ' + p.invoiceNo">Cancel</button>
+                              }
+                            } @else { — }
+                          </td>
+                        }
                       </tr>
                     }
                   </tbody>
@@ -453,6 +517,49 @@
             }
           </div>
         </div>
+
+        @if (sub.assigned || sub.invoices.length > 0) {
+          <app-billing-emails [uid]="uid()" [version]="sub" />
+        }
+
+        @if (showOneOff()) {
+          <app-one-off-invoice-form [uid]="uid()" (closed)="showOneOff.set(false)" (issued)="extraIssued($event)" />
+        }
+
+        @if (showSmsInvoice()) {
+          <app-sms-invoice-form [uid]="uid()" (closed)="showSmsInvoice.set(false)" (issued)="extraIssued($event)" />
+        }
+
+        @if (cancelPayTarget(); as cp) {
+          <app-modal title="Cancel payment" size="md" [busy]="cancellingPay()" (closed)="cancelPayTarget.set(null)">
+            <form (ngSubmit)="confirmCancelPayment()" novalidate aria-label="Cancel payment">
+              <p>
+                {{ cp.amount | number: '1.2-2' }} {{ cp.currencyCode }} paid on {{ cp.paidOn | appDate }} will no longer count,
+                and the balance of invoice {{ cp.invoiceNo }} goes up by that amount. The payment stays on record as cancelled.
+              </p>
+              @if (cancelPayMessages(); as taken) {
+                <p data-testid="cancel-sms-note">
+                  The {{ taken | number }} messages it paid for are taken back. If the tenant already used some of them, its balance goes
+                  below zero and no SMS is sent through the OrbixERP account until it buys more.
+                </p>
+              }
+              <label class="form-label small mb-1" for="cancelPayReason">Reason <span aria-hidden="true">*</span></label>
+              <input id="cancelPayReason" name="cancelPayReason" type="text" maxlength="300" class="form-control mb-2" required
+                     placeholder="Recorded on the wrong invoice" [disabled]="cancellingPay()"
+                     [ngModel]="cancelPayReason()" (ngModelChange)="cancelPayReason.set($event ?? '')"
+                     [attr.aria-invalid]="cancelPaySubmitted() && !cancelPayReason().trim() ? 'true' : null"
+                     [attr.aria-describedby]="cancelPaySubmitted() && !cancelPayReason().trim() ? 'cancelPayReasonErr' : null" />
+              @if (cancelPaySubmitted() && !cancelPayReason().trim()) {
+                <p id="cancelPayReasonErr" class="text-danger small" role="alert">Enter the reason for cancelling this payment.</p>
+              }
+              @if (cancelPayError(); as msg) { <p class="text-danger mb-2" role="alert">{{ msg }}</p> }
+              <div class="app-modal__actions">
+                <button type="button" class="btn btn-outline-secondary" [disabled]="cancellingPay()" (click)="cancelPayTarget.set(null)">Keep payment</button>
+                <button type="submit" class="btn btn-danger" [disabled]="cancellingPay()">{{ cancellingPay() ? 'Cancelling…' : 'Cancel payment' }}</button>
+              </div>
+            </form>
+          </app-modal>
+        }
 
         <!-- Enabled modules -->
         <div class="erp-card mb-3" aria-labelledby="subModulesTitle">

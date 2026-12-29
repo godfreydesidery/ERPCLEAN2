@@ -3,7 +3,7 @@
 Status: Accepted (owner approval 2026-12-28). Migrations V148 to V150. Issue #575. Extends ADR-0024.
 
 Built so far: accounts, email, SMS through a tenant's own account (Beem is the first SMS provider), alert settings, and approval alerts
-by email and SMS. Prepaid SMS bundles, WhatsApp (Meta), and the till, void and daily summary alerts are later steps.
+by email and SMS. Prepaid SMS bundles are in ADR-0090. WhatsApp (Meta) and the till, void and daily summary alerts are later steps.
 
 ## Rulings
 
@@ -45,7 +45,7 @@ place back; an unknown outcome does not. The day runs midnight to midnight in Da
 test messages are not counted. The operator may test its accounts during a stop. The stop reason is left out of a tenant's data export.
 
 **SMS.** Every SMS is paid for, so the channel is off by default and an alert goes only to the roles and people chosen for it. A tenant uses its own
-account. The platform's SMS account can be set up and tested but is closed to tenants until they can buy credit. A message is kept to one
+account. The platform's SMS account can be set up and tested but is open to tenants for messages they have prepaid (ADR-0090). A message is kept to one
 SMS of 160 plain characters: the title, plus the text if it fits. A tenant's own account has a daily limit (V150):
 200 unless the tenant sets another number, shared by its companies. It can be raised but not removed. The operator's stop covers it too. Muting an alert stops its SMS too; the per-person channel choice covers the app and email only.
 

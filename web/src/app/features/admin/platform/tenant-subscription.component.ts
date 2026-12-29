@@ -2,7 +2,7 @@ import { Component, OnInit, WritableSignal, computed, inject, input, signal } fr
 import { DecimalPipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
+import { Observable, forkJoin } from 'rxjs';
 import { SessionStore } from '../../../core/auth/session.store';
 import {
   BILLING_CYCLES,
@@ -15,14 +15,22 @@ import {
   RecordPaymentRequest,
   SaveSubscriptionRequest,
   SubscriptionInvoice,
+  SubscriptionPayment,
   TenantSubscription,
   addCycle,
   localToday,
   stageLabel,
   stageTagClass,
+  toNumber,
 } from './subscription.model';
 import { SubscriptionService } from './subscription.service';
 import { SubscriptionInvoiceComponent } from './subscription-invoice.component';
+import { BillingEmailFormComponent } from './billing-email-form.component';
+import { BillingEmailsComponent } from './billing-emails.component';
+import { OneOffInvoiceFormComponent } from './one-off-invoice-form.component';
+import { SmsCreditComponent } from './sms-credit.component';
+import { SmsInvoiceFormComponent } from './sms-invoice-form.component';
+import { ModalComponent } from '../../../shared/modal/modal.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 
@@ -35,7 +43,9 @@ const CAP_ORDER: CapResource[] = ['USERS', 'BRANCHES', 'TILLS', 'COMPANIES', 'PR
  */
 @Component({
   selector: 'app-tenant-subscription',
-  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent],
+  imports: [EnumLabelPipe, AppDatePipe, FormsModule, DecimalPipe, RouterLink, SubscriptionInvoiceComponent,
+    BillingEmailFormComponent, BillingEmailsComponent, OneOffInvoiceFormComponent, SmsInvoiceFormComponent,
+    SmsCreditComponent, ModalComponent],
   templateUrl: './tenant-subscription.component.html',
   styleUrl: './tenant-list.component.scss',
 })
@@ -53,6 +63,7 @@ export class TenantSubscriptionComponent implements OnInit {
 
   readonly cycles = BILLING_CYCLES;
   readonly capLabels = CAP_LABELS;
+  readonly toNumber = toNumber;
   readonly stageLabel = stageLabel;
   readonly stageTagClass = stageTagClass;
 
@@ -96,8 +107,20 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly payOk = signal(false);
   /** Set while the payment is against an invoice (amount and currency come from it). */
   readonly payInvoice = signal<SubscriptionInvoice | null>(null);
+  /** A one-off invoice takes part payments; an SMS invoice does not. Neither needs a plan. */
+  readonly payingOneOff = computed(() => this.payInvoice()?.kind === 'ONE_OFF');
+  readonly payingSms = computed(() => this.payInvoice()?.kind === 'SMS');
+  readonly canPay = computed(() => this.subscription()?.assigned === true || this.payingOneOff() || this.payingSms());
   /** True once the operator is asked to confirm moving paid-until earlier. */
   readonly earlierPending = signal(false);
+
+  // ── Emails (ADR-0089) ──
+  readonly emailing = signal(false);
+  readonly emailOk = signal<string | null>(null);
+  readonly emailError = signal<string | null>(null);
+  readonly saveBillingEmail = (email: string | null): Observable<void> =>
+    this.service.setBillingEmail(this.uid(), email);
+  readonly fetchPdf = (uid: string): Observable<Blob> => this.service.invoicePdf(uid);
 
   // ── Invoices ──
   readonly viewedInvoice = signal<SubscriptionInvoice | null>(null);
@@ -109,6 +132,21 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly voidReason = signal('');
   readonly voidSubmitted = signal(false);
   readonly voiding = signal(false);
+  readonly showOneOff = signal(false);
+  readonly showSmsInvoice = signal(false);
+
+  // ── Cancel a payment on a one-off or SMS invoice ──
+  readonly cancelPayTarget = signal<SubscriptionPayment | null>(null);
+  readonly cancelPayReason = signal('');
+  readonly cancelPaySubmitted = signal(false);
+  readonly cancellingPay = signal(false);
+  readonly cancelPayError = signal<string | null>(null);
+  readonly cancelPayOk = signal(false);
+  /** Messages taken back with the payment; null when it is not for an SMS invoice. */
+  readonly cancelPayMessages = computed(() => {
+    const no = this.cancelPayTarget()?.invoiceNo;
+    return this.subscription()?.invoices.find((i) => i.invoiceNo === no)?.smsMessages ?? null;
+  });
 
   /** The catalogue entry for the plan chosen in the form (not yet saved), if any. */
   readonly selectedPlan = computed<PlanDefinition | null>(
@@ -151,7 +189,14 @@ export class TenantSubscriptionComponent implements OnInit {
   readonly payErrors = computed(() => {
     const errors: string[] = [];
     const amount = this.payAmount();
+    const inv = this.payInvoice();
     if (amount === null || !(amount >= 0)) errors.push('Enter the amount paid.');
+    else if (inv && this.payingOneOff()) {
+      if (amount === 0) errors.push('Enter an amount of more than 0.');
+      if (amount > inv.balance) errors.push('The payment cannot be more than the balance of the invoice.');
+    } else if (inv && this.payingSms() && amount !== inv.balance) {
+      errors.push('An SMS invoice must be paid in full. Enter exactly the invoice total.');
+    }
     if (!this.payCurrency().trim()) errors.push('Enter the currency.');
     if (!this.payPaidOn()) errors.push('Enter the date paid.');
     if (!this.payInvoice() && !this.payPaidUntil()) errors.push('Enter the new paid-until date.');
@@ -186,6 +231,7 @@ export class TenantSubscriptionComponent implements OnInit {
   /** Fills both forms from the server's view of the subscription. */
   private apply(sub: TenantSubscription): void {
     this.subscription.set(sub);
+    this.viewedInvoice.update((v) => (v ? (sub.invoices.find((i) => i.uid === v.uid) ?? null) : null));
     this.planCode.set(sub.planCode ?? '');
     this.addOnRestaurant.set(sub.addOnRestaurant);
     this.addOnOrbixHq.set(sub.addOnOrbixHq);
@@ -222,14 +268,14 @@ export class TenantSubscriptionComponent implements OnInit {
   payAgainstInvoice(inv: SubscriptionInvoice): void {
     this.prefillPayment();
     this.payInvoice.set(inv);
-    this.payAmount.set(inv.total);
+    this.payAmount.set(inv.kind === 'SUBSCRIPTION' ? inv.total : inv.balance);
     this.payCurrency.set(inv.currencyCode);
     this.payPaidUntil.set('');
     this.payOk.set(false);
     this.payError.set(null);
   }
 
-  /** Back to a free-form payment. */
+  /** Back to a payment without an invoice. */
   clearPayInvoice(): void {
     this.prefillPayment();
   }
@@ -304,7 +350,7 @@ export class TenantSubscriptionComponent implements OnInit {
     this.paySubmitted.set(true);
     this.payError.set(null);
     this.payOk.set(false);
-    if (this.paying() || !this.subscription()?.assigned || this.payErrors().length > 0) return;
+    if (this.paying() || !this.canPay() || this.payErrors().length > 0) return;
     if (!allowEarlier && this.movesPaidUntilEarlier()) {
       this.earlierPending.set(true);
       return;
@@ -369,6 +415,74 @@ export class TenantSubscriptionComponent implements OnInit {
     });
   }
 
+  /** A one-off or SMS invoice was issued from its pop-up. */
+  extraIssued(inv: SubscriptionInvoice): void {
+    this.showOneOff.set(false);
+    this.showSmsInvoice.set(false);
+    this.invoiceError.set(null);
+    this.invoiceOk.set(`Invoice ${inv.invoiceNo} issued.`);
+    this.refresh();
+  }
+
+  /** Voiding would hide money received, so the payments are cancelled first. */
+  hasPayments(inv: SubscriptionInvoice): boolean {
+    return inv.kind !== 'SUBSCRIPTION' && inv.amountPaid > 0;
+  }
+
+  startCancelPayment(p: SubscriptionPayment): void {
+    this.cancelPayTarget.set(p);
+    this.cancelPayReason.set('');
+    this.cancelPaySubmitted.set(false);
+    this.cancelPayError.set(null);
+    this.cancelPayOk.set(false);
+  }
+
+  confirmCancelPayment(): void {
+    const p = this.cancelPayTarget();
+    this.cancelPaySubmitted.set(true);
+    this.cancelPayError.set(null);
+    const reason = this.cancelPayReason().trim();
+    if (!p || !reason || this.cancellingPay()) return;
+    this.cancellingPay.set(true);
+    this.service.cancelPayment(this.uid(), p.uid, reason).subscribe({
+      next: (sub) => {
+        this.cancellingPay.set(false);
+        this.cancelPayTarget.set(null);
+        this.cancelPayOk.set(true);
+        this.apply(sub);
+      },
+      error: (err) => {
+        this.cancellingPay.set(false);
+        this.cancelPayError.set(this.messageFrom(err, 'Could not cancel the payment.'));
+      },
+    });
+  }
+
+  emailInvoice(inv: SubscriptionInvoice): void {
+    this.sendEmail(this.service.emailInvoice(inv.uid), `Invoice ${inv.invoiceNo}`);
+  }
+
+  emailPayment(p: SubscriptionPayment): void {
+    this.sendEmail(this.service.emailPayment(this.uid(), p.uid), 'The payment confirmation');
+  }
+
+  private sendEmail(call: Observable<void>, what: string): void {
+    if (this.emailing()) return;
+    this.emailing.set(true);
+    this.emailOk.set(null);
+    this.emailError.set(null);
+    call.subscribe({
+      next: () => {
+        this.emailing.set(false);
+        this.emailOk.set(`${what} is being sent. Press Refresh under Invoice and payment emails to see the result.`);
+      },
+      error: (err) => {
+        this.emailing.set(false);
+        this.emailError.set(this.messageFrom(err, 'Could not send the email.'));
+      },
+    });
+  }
+
   viewInvoice(inv: SubscriptionInvoice): void {
     this.viewedInvoice.set(inv);
   }
@@ -404,13 +518,6 @@ export class TenantSubscriptionComponent implements OnInit {
         this.invoiceError.set(this.messageFrom(err, 'Could not void the invoice.'));
       },
     });
-  }
-
-  /** Number-input helper: '' / null / NaN reads as unset. */
-  toNumber(v: unknown): number | null {
-    if (v === null || v === undefined || v === '') return null;
-    const n = Number(v);
-    return Number.isNaN(n) ? null : n;
   }
 
   private limitOf(plan: PlanDefinition, r: CapResource): number | null {

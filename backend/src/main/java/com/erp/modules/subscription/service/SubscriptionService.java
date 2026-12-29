@@ -18,6 +18,10 @@ public interface SubscriptionService {
     /** Assign a plan (creating the subscription) or change its terms. */
     TenantSubscriptionDto update(String organisationUid, UpdateTenantSubscriptionRequest request);
 
+    /** A payment on a one-off invoice no longer counts (ADR-0089); it stays on record. */
+    TenantSubscriptionDto cancelPayment(String organisationUid, String paymentUid,
+                                        com.erp.modules.subscription.domain.dto.CancelPaymentRequest request);
+
     TenantSubscriptionDto recordPayment(String organisationUid,
                                         RecordSubscriptionPaymentRequest request);
 

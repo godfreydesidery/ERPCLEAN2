@@ -42,7 +42,7 @@ describe('ShellComponent — at home in the platform organisation', () => {
     const f = shell('platform');
     expect(new Set(routes(f))).toEqual(
       new Set(['/admin/platform/tenants', '/admin/platform/subscriptions',
-        '/admin/platform/subscription-prices',
+        '/admin/platform/subscription-prices', '/admin/platform/subscription-payment-methods', '/admin/platform/sms-bundles',
         '/admin/platform/notification-accounts', '/admin/platform/notification-sending', '/admin/users', '/admin/roles', '/admin/audit']));
     expect(f.nativeElement.querySelector('[data-testid="platform-home-banner"]')).not.toBeNull();
   });

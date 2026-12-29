@@ -24,6 +24,7 @@ import com.erp.modules.notifications.service.channel.ChannelAdapter.OutboundMess
 import com.erp.modules.notifications.service.channel.SendingRoutes;
 import com.erp.modules.notifications.service.channel.Mailer;
 import com.erp.modules.notifications.service.channel.SendFailure;
+import com.erp.modules.notifications.service.channel.SendingCredits;
 import com.erp.modules.notifications.service.channel.SendingLimits;
 import com.erp.modules.notifications.service.channel.SmtpAdapter;
 import com.erp.platform.audit.AuditActions;
@@ -66,6 +67,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
     private final AccountSecrets secrets;
     private final SendingRoutes routes;
     private final SendingLimits limits;
+    private final SendingCredits credits;
     private final Mailer mailer;
     private final ScopeGuard scopeGuard;
     private final AuditService audit;
@@ -80,6 +82,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                                           AccountSecrets secrets,
                                           SendingRoutes routes,
                                           SendingLimits limits,
+                                          SendingCredits credits,
                                           Mailer mailer,
                                           ScopeGuard scopeGuard,
                                           AuditService audit,
@@ -93,6 +96,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         this.secrets = secrets;
         this.routes = routes;
         this.limits = limits;
+        this.credits = credits;
         this.mailer = mailer;
         this.scopeGuard = scopeGuard;
         this.audit = audit;
@@ -110,9 +114,12 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
                 : adapters.stream().map(ChannelAdapter::channel).distinct()
                         .map(channel -> new ChannelChoice(channel, mode(caller, channel),
                                 routes.platformReady(caller.organisationId(), channel),
-                                SendingRoutes.opensToTenants(channel),
+                                routes.offeredToTenants(channel),
                                 limits.ownDailyLimit(caller.organisationId(), channel).orElse(null),
-                                limits.ownSentToday(caller.organisationId(), channel)))
+                                limits.ownSentToday(caller.organisationId(), channel),
+                                SendingCredits.prepaid(channel) ? credits
+                                        .balance(caller.organisationId(), channel)
+                                        .map(SendingCredits.Balance::messages).orElse(0) : null))
                         .toList();
         List<Provider> providers = adapters.stream().map(a -> new Provider(a.channel(), a.code(),
                 a.displayName(), a.fields().stream().map(f -> new ProviderField(f.key(), f.label(),
@@ -223,7 +230,7 @@ public class NotificationAccountServiceImpl implements NotificationAccountServic
         if (adapters.stream().noneMatch(a -> a.channel() == channel)) {
             throw new IllegalArgumentException("This channel is not available yet.");
         }
-        if (mode == ChannelMode.PLATFORM && !SendingRoutes.opensToTenants(channel)) {
+        if (mode == ChannelMode.PLATFORM && !routes.offeredToTenants(channel)) {
             throw new ConflictException("This cannot be sent through the OrbixERP account yet. "
                     + "Use your own account.");
         }

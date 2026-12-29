@@ -2,7 +2,7 @@
   <header class="page-head d-flex justify-content-between align-items-start flex-wrap gap-2">
     <div>
       <h1 class="h4 mb-1">Subscriptions desk</h1>
-      <p class="text-muted mb-0">Revenue, tenants that are due, and upgrade requests.</p>
+      <p class="text-muted mb-0">Revenue, tenants that are due, unpaid one-off and SMS invoices, and upgrade requests.</p>
     </div>
     <div class="d-flex gap-2">
       <a class="btn btn-outline-secondary" routerLink="/admin/platform/subscription-prices">Price list</a>
@@ -132,6 +132,64 @@
                       <td>
                         @if (t.problem) { <span class="text-danger" data-testid="due-problem">{{ t.problem }}</span> } @else { — }
                       </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
+        }
+      }
+    </div>
+  </div>
+
+  <!-- Unpaid one-off and SMS invoices -->
+  <div class="erp-card mb-3" aria-labelledby="deskUnpaidTitle">
+    <div class="erp-card__head"><h2 id="deskUnpaidTitle">Unpaid one-off and SMS invoices</h2></div>
+    <div class="erp-card__body">
+      @switch (unpaidState()) {
+        @case ('loading') {
+          <p class="text-muted mb-0" aria-live="polite">
+            <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…
+          </p>
+        }
+        @case ('error') {
+          <p class="text-danger mb-0" role="alert">
+            Could not load the unpaid invoices.
+            <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadUnpaid()">Retry</button>
+          </p>
+        }
+        @default {
+          @if (unpaid().length === 0) {
+            <p class="text-muted mb-0" data-testid="no-unpaid">No unpaid one-off or SMS invoices.</p>
+          } @else {
+            <div class="erp-table-wrap">
+              <table class="erp-table" data-testid="unpaid">
+                <caption class="sr-only">Unpaid one-off and SMS invoices of every tenant, longest overdue first</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Tenant</th>
+                    <th scope="col">Invoice</th>
+                    <th scope="col">For</th>
+                    <th scope="col">Due</th>
+                    <th scope="col">Total</th>
+                    <th scope="col">Balance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (inv of unpaid(); track inv.uid) {
+                    <tr>
+                      <th scope="row">
+                        <a [routerLink]="['/admin/platform/tenants/uid', inv.organisationUid, 'subscription']">{{ inv.organisationName }}</a>
+                      </th>
+                      <td>{{ inv.invoiceNo }}</td>
+                      <td>{{ inv.kind === 'SMS' ? 'SMS' : 'One-off' }}</td>
+                      <td>
+                        {{ inv.dueOn | appDate }}
+                        @if (overdue(inv); as late) { <span class="text-muted small">({{ late }})</span> }
+                      </td>
+                      <td>{{ formatMoney(inv.currencyCode, inv.total) }}</td>
+                      <td>{{ formatMoney(inv.currencyCode, inv.balance) }}</td>
                     </tr>
                   }
                 </tbody>

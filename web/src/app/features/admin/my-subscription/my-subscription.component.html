@@ -104,28 +104,81 @@
           </div>
         }
 
+        @if (showSms()) {
+          <div class="erp-card mb-3" aria-labelledby="mySubSmsTitle" data-testid="my-sms">
+            <div class="erp-card__head"><h2 id="mySubSmsTitle">SMS messages</h2></div>
+            <div class="erp-card__body">
+              @if (smsFailed()) {
+                <p class="text-danger" role="alert">
+                  Could not load your messages.
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-2" (click)="loadSms()">Retry</button>
+                </p>
+              } @else if (smsCredit()) {
+                @let c = smsCredit()!;
+                <p>
+                  Messages left: <strong data-testid="my-sms-balance">{{ c.balance | number }}</strong>
+                  @if (c.balance <= 0) { <span class="status-tag status-tag--neutral ms-2">None left</span> }
+                  @else if (c.low) { <span class="status-tag status-tag--warn ms-2">Low</span> }
+                </p>
+              } @else {
+                <p class="text-muted">Loading your messages…</p>
+              }
+              <p class="small text-muted">
+                Used when your alerts are sent by SMS through the OrbixERP account. They never expire. SMS through your own account does not use them.
+              </p>
+              @if (s.smsBundles.length > 0) {
+                <div class="erp-table-wrap">
+                  <table class="erp-table" data-testid="my-sms-bundles">
+                    <caption class="sr-only">SMS bundles you can buy</caption>
+                    <thead>
+                      <tr><th scope="col">Bundle</th><th scope="col">Messages</th><th scope="col">Price before VAT</th></tr>
+                    </thead>
+                    <tbody>
+                      @for (b of s.smsBundles; track b.uid) {
+                        <tr>
+                          <th scope="row">{{ b.name }}</th>
+                          <td>{{ b.messages | number }}</td>
+                          <td>{{ b.price | number: '1.2-2' }} {{ b.currencyCode }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+              <p class="mt-2 mb-0">Contact your provider to buy.</p>
+            </div>
+          </div>
+        }
+
         <div class="erp-card mb-3" aria-labelledby="mySubInvoicesTitle">
           <div class="erp-card__head"><h2 id="mySubInvoicesTitle">Invoices</h2></div>
           <div class="erp-card__body">
+            @if (hasPlan()) {
+              <div class="mb-3"><app-billing-email-form [email]="s.billingEmail" [saveWith]="saveBillingEmail" /></div>
+            }
             @if (s.invoices.length === 0) {
               <p class="text-muted mb-0" data-testid="my-no-invoices">No invoices yet.</p>
             } @else {
               <div class="erp-table-wrap">
                 <table class="erp-table" data-testid="my-invoices">
-                  <caption class="sr-only">Your subscription invoices</caption>
+                  <caption class="sr-only">Your invoices</caption>
                   <thead>
                     <tr>
                       <th scope="col">Invoice</th><th scope="col">Period</th><th scope="col">Due</th>
-                      <th scope="col">Total</th><th scope="col">Status</th><th scope="col">Action</th>
+                      <th scope="col">Total</th><th scope="col">Paid</th><th scope="col">Balance</th><th scope="col">Status</th><th scope="col">Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     @for (inv of s.invoices; track inv.uid) {
                       <tr>
                         <th scope="row">{{ inv.invoiceNo }}</th>
-                        <td>{{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }}</td>
+                        <td>
+                          @if (inv.kind === 'ONE_OFF') { One-off } @else if (inv.kind === 'SMS') { SMS, {{ inv.smsMessages | number }} messages } @else { {{ inv.periodStart | appDate }} to {{ inv.periodEnd | appDate }} }
+                        </td>
                         <td class="text-nowrap">{{ inv.dueOn | appDate }}</td>
                         <td>{{ inv.total | number: '1.2-2' }} {{ inv.currencyCode }}</td>
+                        <td>{{ inv.amountPaid | number: '1.2-2' }}</td>
+                        <td>{{ inv.balance | number: '1.2-2' }}</td>
                         <td>{{ inv.status | enumLabel }}</td>
                         <td>
                           <button type="button" class="btn btn-sm btn-outline-secondary" (click)="viewedInvoice.set(inv)"
@@ -139,7 +192,7 @@
             }
             @if (viewedInvoice(); as vi) {
               <div class="mt-3">
-                <app-subscription-invoice [invoice]="vi" (closed)="viewedInvoice.set(null)" />
+                <app-subscription-invoice [invoice]="vi" [paymentMethods]="s.paymentMethods" [pdfWith]="fetchPdf" (closed)="viewedInvoice.set(null)" />
               </div>
             }
           </div>
@@ -155,14 +208,18 @@
                 <table class="erp-table" data-testid="my-payments">
                   <caption class="sr-only">Payments received</caption>
                   <thead>
-                    <tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Paid until</th><th scope="col">Reference</th></tr>
+                    <tr><th scope="col">Paid on</th><th scope="col">Amount</th><th scope="col">Invoice</th><th scope="col">Paid until</th><th scope="col">Reference</th></tr>
                   </thead>
                   <tbody>
                     @for (p of s.payments; track p.uid) {
                       <tr>
                         <td class="text-nowrap">{{ p.paidOn | appDate }}</td>
-                        <td>{{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}</td>
-                        <td class="text-nowrap">{{ p.paidUntil | appDate }}</td>
+                        <td>
+                          {{ p.amount | number: '1.2-2' }} {{ p.currencyCode }}
+                          @if (p.cancelledAt) { <span class="status-tag status-tag--neutral ms-2">Cancelled</span> }
+                        </td>
+                        <td>{{ p.invoiceNo || '—' }}</td>
+                        <td class="text-nowrap">{{ p.paidUntil ? (p.paidUntil | appDate) : '—' }}</td>
                         <td>{{ p.reference || '—' }}</td>
                       </tr>
                     }

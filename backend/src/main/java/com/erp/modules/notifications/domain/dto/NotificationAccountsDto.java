@@ -23,10 +23,12 @@ public record NotificationAccountsDto(
      * @param platformOffered whether tenants may use the platform's account for this channel at all
      * @param ownDailyLimit   messages a day through the tenant's own accounts, or null for no limit
      * @param ownSentToday    messages sent through them today
+     * @param credit          prepaid messages left for the platform's account, or null when the
+     *                        channel is not prepaid
      */
     public record ChannelChoice(NotificationChannel channel, ChannelMode mode,
                                 boolean platformReady, boolean platformOffered, Integer ownDailyLimit,
-                                int ownSentToday) {
+                                int ownSentToday, Integer credit) {
     }
 
     public record Provider(NotificationChannel channel, String code, String name,
