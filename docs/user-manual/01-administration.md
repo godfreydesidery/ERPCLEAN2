@@ -92,6 +92,14 @@ This action is recorded in the audit trail.
 
 ---
 
+### Set-up Check
+
+Navigate to **Administration › Set-up Check** (`/admin/setup-check`). It lists what is missing or looks wrong in the company's set-up: what was found, why it matters, and a button to the screen that fixes it. Nothing is changed for you. Look at it in the first weeks after go-live, and now and then after that.
+
+It covers the company's tax details, card and mobile money counted as cash, shifts nobody can reconcile, missing expenses, goods received with no supplier bill, products with no price or unknown cost, IMEI numbers typed in product names, accounts nobody uses, and how close you are to the limit of your plan.
+
+You see only the lines you have the permission to put right. A line goes away once it is put right; it cannot be hidden.
+
 ### Viewing branches
 
 **Required permission:** `BRANCH.VIEW`

@@ -179,6 +179,7 @@ export class ShellComponent {
         },
         { label: 'Audit', route: '/admin/audit', icon: 'bi-clipboard-data', available: true, permission: 'AUDIT.VIEW' },
         { label: 'Conflicting Duties', route: '/admin/reports/duty-conflicts', icon: 'bi-people', available: true, permission: 'AUDIT.VIEW', keywords: ['who can do what', 'separation of duties', 'access review', 'fraud'] },
+        { label: 'Set-up Check', route: '/admin/setup-check', icon: 'bi-clipboard-check', available: true, anyPermission: ['COMPANY.MANAGE', 'CASH.ACCOUNT.MANAGE', 'SALES.SETTINGS.MANAGE', 'CASH.ENTRY.RECORD', 'PRODUCT.MANAGE', 'AP.BILL.ENTER', 'STOCK.COUNT.VIEW', 'USER.VIEW'], keywords: ['setup', 'what is missing', 'health', 'problems', 'getting started', 'go live', 'mipangilio'] },
         {
           label: 'My subscription',
           route: '/admin/my-subscription',

@@ -76,6 +76,16 @@ export const ADMIN_ROUTES: Routes = [
       import('./notifications/platform-sending.component').then((m) => m.PlatformSendingComponent),
   },
   {
+    // Each line follows the permission of the screen it links to (ADR-0094); these are all of them.
+    path: 'setup-check',
+    canActivate: [requireAnyPermission(
+      'COMPANY.MANAGE', 'CASH.ACCOUNT.MANAGE', 'SALES.SETTINGS.MANAGE', 'CASH.ENTRY.RECORD',
+      'PRODUCT.MANAGE', 'AP.BILL.ENTER', 'STOCK.COUNT.VIEW', 'USER.VIEW',
+    )],
+    loadComponent: () =>
+      import('./setup-check/setup-check.component').then((m) => m.SetupCheckComponent),
+  },
+  {
     // The tenant administrator's own subscription. Guard == backend @perm.has('COMPANY.MANAGE').
     path: 'my-subscription',
     canActivate: [requirePermission('COMPANY.MANAGE')],
