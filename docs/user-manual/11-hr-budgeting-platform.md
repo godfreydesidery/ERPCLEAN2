@@ -890,7 +890,7 @@ On a server that hosts several businesses, the operator's account should belong 
 
 Navigate to **Platform › Tenants** (`/admin/platform/tenants`). The screen is headed **Platform: Tenants** — "Every organisation on this system. Create a new one or suspend access." Permission required: `ORG.CREATE` (suspending and reactivating need `ORG.SUSPEND`; entering a tenant needs the operator's root account).
 
-Each row also shows how many **set-up items** the tenant has open, its **last sale** and its **last sign-in**, so you can call before the tenant complains. **Never got started** marks a sign-up older than two weeks that has never sold and that nobody uses. **Possible duplicate of** names other tenants with the same name or TIN. To see the items themselves, **Enter** the tenant and open **Set-up Check**.
+Each row also shows how many set-up items the tenant has **To fix**, its **last sale** and its **last sign-in**, so you can call before the tenant complains. **Never got started** marks a sign-up older than two weeks that has never sold and that nobody uses. **Possible duplicate of** names other tenants with the same name or TIN. To see the items themselves, **Enter** the tenant and open **Set-up Check**.
 
 The table lists every organisation with **Name** (tagged **Platform** for the platform organisation and **You are here** for the one you are in), **Alias** (the suffix added to its users' sign-in names), **Status** (**Active** or **Suspended**), **Plan**, **Subscription** (the stage — see below), **Created**, **Companies**, **Users**, and the actions **Subscription**, **Enter**, **Suspend** / **Reactivate**.
 

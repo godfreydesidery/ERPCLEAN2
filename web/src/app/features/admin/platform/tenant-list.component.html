@@ -487,14 +487,14 @@
                 <th scope="col">Name</th>
                 <th scope="col">Alias</th>
                 <th scope="col">Status</th>
+                <th scope="col">To fix</th>
+                <th scope="col">Last sale</th>
+                <th scope="col">Last sign-in</th>
                 <th scope="col">Plan</th>
                 <th scope="col">Subscription</th>
                 <th scope="col">Created</th>
                 <th scope="col">Companies</th>
                 <th scope="col">Users</th>
-                <th scope="col">Set-up items open</th>
-                <th scope="col">Last sale</th>
-                <th scope="col">Last sign-in</th>
                 <th scope="col">Brand</th>
                 <th scope="col"><span class="sr-only">Actions</span></th>
               </tr>
@@ -521,6 +521,15 @@
                       {{ t.status === 'ACTIVE' ? 'Active' : 'Suspended' }}
                     </span>
                   </td>
+                  @if (health()[t.uid]; as h) {
+                    <td>{{ h.openItems }}</td>
+                    <td class="text-nowrap">{{ h.lastSaleAt ? (h.lastSaleAt | appDate) : 'Never' }}</td>
+                    <td class="text-nowrap">{{ h.lastSignInAt ? (h.lastSignInAt | appDate) : 'Never' }}</td>
+                  } @else {
+                    <td class="text-muted">—</td>
+                    <td class="text-muted">—</td>
+                    <td class="text-muted">—</td>
+                  }
                   @if (isPlatform(t)) {
                     <!-- The platform organisation is never under a plan (ADR-0069 D-10). -->
                     <td data-testid="tenant-plan" class="text-muted">—</td>
@@ -535,15 +544,6 @@
                   <td class="text-nowrap">{{ t.createdAt | appDate }}</td>
                   <td>{{ t.companyCount }}</td>
                   <td>{{ t.userCount }}</td>
-                  @if (health()[t.uid]; as h) {
-                    <td>{{ h.openItems }}</td>
-                    <td class="text-nowrap">{{ h.lastSaleAt ? (h.lastSaleAt | appDate) : 'Never' }}</td>
-                    <td class="text-nowrap">{{ h.lastSignInAt ? (h.lastSignInAt | appDate) : 'Never' }}</td>
-                  } @else {
-                    <td class="text-muted">—</td>
-                    <td class="text-muted">—</td>
-                    <td class="text-muted">—</td>
-                  }
                   <td class="text-nowrap" data-testid="tenant-brand">
                     @if (t.brandColor) {
                       <span class="brand-swatch" [style.background]="t.brandColor" aria-hidden="true"></span>

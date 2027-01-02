@@ -15,6 +15,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -131,11 +132,14 @@ public class SetupCheckServiceImpl implements SetupCheckService {
                         .map(Tenant::name).toList())).toList();
     }
 
+    /** Counts what the tenant's own page can show: nothing about a module outside its plan. */
     private int openItems(Long organisationId) {
+        List<SetupCheck> inPlan = Arrays.stream(SetupCheck.values()).filter(c -> c.permissions().stream()
+                .allMatch(code -> subscriptions.permits(organisationId, code))).toList();
         int open = 0;
         for (Long companyId : jdbc.queryForList("SELECT id FROM companies WHERE organisation_id = :org"
                 + " AND status = 'ACTIVE'", Map.of("org", organisationId), Long.class)) {
-            for (SetupCheck check : SetupCheck.values()) {
+            for (SetupCheck check : inPlan) {
                 open += run(check, companyId).isPresent() ? 1 : 0;
             }
         }

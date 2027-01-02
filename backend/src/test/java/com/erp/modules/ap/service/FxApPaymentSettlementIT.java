@@ -134,7 +134,8 @@ class FxApPaymentSettlementIT extends PostgresIntegrationTest {
                 SupplierKind.GOODS, null, null)).uid();
 
         chartOfAccountService.seedDefaults(company.getId());
-        fiscalCalendarService.seedCurrentYear(company.getId());
+        // Last year too: in January these tests date documents in it.
+        fiscalCalendarService.ensureCurrentAndNextYear(company.getId(), LocalDate.now().minusYears(1));
         glConfigService.seedDefaults(company.getId());
         apGlSeeder.seedDefaults(company.getId());
         cashBankSeeder.seedDefaults(company.getId());
