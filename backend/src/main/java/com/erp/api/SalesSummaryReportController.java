@@ -132,7 +132,7 @@ public class SalesSummaryReportController {
             // total reads as complete and overstates profit.
             headerLines.add("Excluded from Cost and Margin totals: " + t.groupsWithUnknownCost()
                     + " group(s) with " + t.unknownCostItems()
-                    + " item(s) sold before their stock had ever been costed");
+                    + " item(s) sold with no cost recorded");
         }
 
         // Cost columns exist only for a caller who may see cost — omitted, not printed blank.

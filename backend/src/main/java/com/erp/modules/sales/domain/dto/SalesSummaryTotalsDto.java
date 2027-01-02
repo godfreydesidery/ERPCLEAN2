@@ -9,9 +9,9 @@ import java.math.BigDecimal;
  * does not pretend to: {@code costOfSales} and {@code margin} sum only the groups whose cost is
  * fully known, {@code marginPercent} is measured against the net of those same groups, and
  * {@code groupsWithUnknownCost} says how many groups were left out, so a partial margin is never
- * read as a complete one.
+ * read as a complete one. When no group has a known cost, the cost and the margin are null.
  *
- * @param unknownCostItems invoice items, across the whole report, sold before their stock was costed
+ * @param unknownCostItems invoice items, across the whole report, sold with no cost recorded
  */
 public record SalesSummaryTotalsDto(
         long invoiceCount,

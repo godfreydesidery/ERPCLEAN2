@@ -190,10 +190,13 @@ describe('notificationLink', () => {
       .toEqual(['/admin/deliveries/uid', 'D1']);
     expect(notificationLink({ sourceAggregateType: 'APPROVAL_REQUEST', sourceUid: 'A1' }))
       .toEqual(['/admin/approvals/requests/uid', 'A1']);
+    expect(notificationLink({ sourceAggregateType: 'POS_SESSION', sourceUid: 'S1' }))
+      .toEqual(['/admin/pos/sessions/uid', 'S1']);
   });
 
   it('falls back to a list for types without a detail screen and to null for unknown types', () => {
     expect(notificationLink({ sourceAggregateType: 'AR_INVOICE', sourceUid: 'I1' })).toEqual(['/admin/ar/invoices']);
+    expect(notificationLink({ sourceAggregateType: 'POS_SESSION', sourceUid: '' })).toEqual(['/admin/pos/sessions']);
     expect(notificationLink({ sourceAggregateType: 'PRODUCT', sourceUid: 'P1' })).toBeNull();
     expect(notificationLink({ sourceAggregateType: 'DELIVERY', sourceUid: '' })).toBeNull();
   });

@@ -14,7 +14,7 @@ import java.math.BigDecimal;
  * @param grossAmount      VAT-inclusive sales, in the company's base currency
  * @param netAmount        sales after VAT — the figure margin is measured against
  * @param costOfSales      cost of the goods at the moment of sale; NULL when any of the group's
- *                         stock was sold before it had ever been costed (unknown is not zero)
+ *                         goods were sold with no cost recorded (unknown is not zero)
  * @param margin           net − cost of sales; null whenever the cost is
  * @param marginPercent    margin as a percentage of net; null when margin is, or net is zero
  * @param unknownCostItems how many invoice items in this group carry no cost

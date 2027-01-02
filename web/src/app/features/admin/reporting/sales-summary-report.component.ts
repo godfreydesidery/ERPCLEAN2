@@ -32,7 +32,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  * or cashier, with cost of sales and margin. One screen behind five questions people ask by name:
  * sales by customer, agent performance, sales by route, daily sales, cashier sales.
  *
- * A dash in cost / margin means UNKNOWN (stock sold before it was ever costed), never zero — 0.00
+ * A dash in cost / margin means UNKNOWN (goods sold with no cost recorded), never zero — 0.00
  * there would report the whole sale as profit. The partial-total banner says how many groups were
  * left out of the margin foot.
  *

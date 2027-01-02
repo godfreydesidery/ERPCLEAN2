@@ -15,6 +15,8 @@ export interface SaveRestaurantSettingsRequest {
   serviceChargeProductUid: string | null;
   deliveryFeeAmount: number;
   deliveryFeeProductUid: string | null;
+  /** Minutes after sending when a paid order leaves the kitchen screen; null = the usual 120, sent as 0. */
+  kitchenPaidClearMinutes?: number | null;
 }
 
 export interface RestaurantSettingsDto extends SaveRestaurantSettingsRequest {

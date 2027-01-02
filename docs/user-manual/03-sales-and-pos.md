@@ -822,6 +822,8 @@ Neither Deactivate nor Activate asks for confirmation.
 
 Navigate to **Point of Sale › POS Sessions** (`/admin/pos/sessions`) — *Open, view, close and reconcile till sessions.* The list opens showing **Open** sessions; use the **Status** filter for **Closed**, **Reconciled** or **All statuses**. The columns are **Session #**, **Status**, **Cashier**, **Opened At**, **Opening Float** and **Expected Cash** (shown once the session is closed), with a **View** button on each row.
 
+A shift that has been open for more than 24 hours is marked **Open for … hours** or **Open for … days**, and a yellow banner says how many there are on the page. Count the cash and close it. People who may reconcile shifts at that branch also get a **Shift left open** notification, once per shift.
+
 ![POS sessions / till control](images/03-sales-and-pos/pos-sessions.png)
 
 1. Choose the **Branch** whose tills you want to open (this does not filter the list of sessions).
@@ -1095,7 +1097,9 @@ The report opens on the month so far. Pick a **From** and **To** date, a **Group
 - Only **finalised** invoices count; drafts and voided invoices do not. Items returned at the till are **deducted** on the day of the return. Credit notes are not deducted.
 - **All amounts are in the company's base currency** (e.g. TZS). An invoice raised in another currency is converted at the exchange rate stamped on it when it was finalised — the same rate its accounting entry used. Each line is converted and rounded on its own, so every grouping adds up to the same total as the Sales Report and the Profitability Report.
 - **Cashier** means the user who created the invoice (at a till, the cashier who rang the sale). **Day** uses the company's time zone.
-- Cost of sales is what the goods cost at the moment of sale. When an item was sold before its stock had ever been costed, its group's cost and margin show a dash (unknown — not zero), the group is left out of the cost and margin totals, and a yellow banner says how many groups and items are affected.
+- Cost of sales is what the goods cost at the moment of sale. When an item was sold with no cost recorded, its group's cost and margin show a dash (unknown — not zero), the group is left out of the cost and margin totals, and a yellow banner says how many groups and items are affected. This happens when stock was sold before it was ever costed, and when **goods that are not kept in stock** are sold (unless they are made from a recipe).
+- A **service** has no cost, so a group of services only shows a margin of 100%.
+- The Sales Report and the Profitability Report still show goods that are not kept in stock at zero cost.
 - **Print / PDF**, **Export Excel** and **Export CSV** additionally require `REPORT.EXPORT`.
 
 ### 10.2 Payment Summary (daily cash-up)
@@ -1353,18 +1357,20 @@ To add many tables at once, use **Add several tables**: enter **Name starts with
 
 The table list shows **Table**, **Area**, **Seats**, **Now** (*Free*, *Occupied* or *Bill printed*), **Status** and **Edit**. Tables are never deleted — untick **In use** to hide one from the till. A table can hold several open orders (separate parties). Takeaway orders need no table.
 
-#### Service charge & delivery fee
+#### Service charge, delivery fee & kitchen screen
 
 **What it is.** An extra percentage added to bills for service, and the usual fee for a delivery. Both are off until you set them.
 
 Before you start, make two **service** items on the Products screen (not stock items), for example *Service charge* and *Delivery fee*. The VAT on each charge follows the VAT status of its item, so ask your accountant which status to use.
 
-1. In **Service charge & delivery fee**, enter **Service charge (%)**, from 0 to 30, and choose the **Service charge item**.
+1. In **Service charge, delivery fee & kitchen screen**, enter **Service charge (%)**, from 0 to 30, and choose the **Service charge item**.
 2. Under **Added to**, tick **Table orders**, **Takeaway orders** or both.
 3. Enter the **Usual delivery fee** and choose the **Delivery fee item**.
-4. Click **Save charges**.
+4. Click **Save settings**.
 
 The service charge is worked out on the food after discounts and shows as its own line on the bill. `0` switches it off. A delivery order never carries a service charge. Taking the charge off one bill needs a manager's approval on the till.
+
+**Remove paid orders from the kitchen screen after (minutes)** sets how long a paid order stays on the Kitchen Display if nobody marks it ready. The time counts from when the order was sent. Leave it empty for 120 minutes, or enter 5 to 1440. Unpaid orders stay for up to 24 hours. An order that leaves the screen this way is not marked ready, so it is not counted in the kitchen speed report.
 
 A service charge is money of the business. A **tip** is not: it is given to the waiter and paid out later on the till.
 

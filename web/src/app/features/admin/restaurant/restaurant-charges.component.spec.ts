@@ -7,7 +7,7 @@ import { answer, screenBed, textOf } from './service-screens.testing';
 const OFF = {
   serviceChargePercent: 0, serviceChargeDineIn: true, serviceChargeTakeaway: false,
   serviceChargeProductUid: null, serviceChargeProductName: null,
-  deliveryFeeAmount: 0, deliveryFeeProductUid: null, deliveryFeeProductName: null,
+  deliveryFeeAmount: 0, deliveryFeeProductUid: null, deliveryFeeProductName: null, kitchenPaidClearMinutes: null,
 };
 
 describe('Restaurant setup: charges and riders (ADR-0085 A-2, C-3)', () => {
@@ -32,8 +32,17 @@ describe('Restaurant setup: charges and riders (ADR-0085 A-2, C-3)', () => {
     expect(sent.params.get('branchUid')).toBe('BR1');
     expect(sent.body).toEqual({
       serviceChargePercent: 10, serviceChargeDineIn: true, serviceChargeTakeaway: false,
-      serviceChargeProductUid: 'P9', deliveryFeeAmount: 0, deliveryFeeProductUid: '',
+      serviceChargeProductUid: 'P9', deliveryFeeAmount: 0, deliveryFeeProductUid: '', kitchenPaidClearMinutes: 0,
     });
+
+    c.kitchenClear.set(4);
+    c.save();
+    expect(c.error()).toContain('5 to 1440');
+    c.kitchenClear.set(45);
+    c.save();
+    const time = answer(http, '/restaurant/settings', { ...OFF, kitchenPaidClearMinutes: 45 }, 'PUT');
+    expect(time.body).toMatchObject({ kitchenPaidClearMinutes: 45 });
+    expect(c.kitchenClear()).toBe(45);
   }, 20_000);
 
   it('adds a rider to the branch and stops one who left', async () => {

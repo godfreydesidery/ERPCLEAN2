@@ -889,6 +889,40 @@ class RestaurantOrderServiceIT extends PostgresIntegrationTest {
         assertThat(kitchenDisplay.tickets(kitchen.uid())).hasSize(1);
     }
 
+    /** ADR-0091: a paid order nobody marked ready leaves the screen; an unpaid one stays. */
+    @Test
+    void kitchenDisplay_clearsPaidOrdersAfterTheBranchsTime_withoutMarkingThemReady() {
+        stock(tacos);
+        setCashierCtx();
+        RestaurantOrderDto order = openWith(tacos);
+        orders.send(order.uid());
+        sentMinutesAgo(order, 121);
+        setRootCtx();
+        assertThat(kitchenDisplay.tickets(kitchen.uid())).as("unpaid stays").hasSize(1);
+
+        setCashierCtx();
+        var bill = orders.bill(order.uid(), new BillRestaurantOrderRequest(null, "TZS"));
+        orders.pay(order.uid(), "resto-clear-1", payment(bill.grossTotal()));
+        setRootCtx();
+        assertThat(kitchenDisplay.tickets(kitchen.uid())).as("paid, past 120 minutes").isEmpty();
+        assertThat(lineFor(orders.get(order.uid()), tacos).readyAt()).as("nobody marked it").isNull();
+
+        restaurantSettings.update(null, new com.erp.modules.sales.domain.dto
+                .UpdateRestaurantSettingsRequest(null, null, null, null, null, null, 180));
+        assertThat(kitchenDisplay.tickets(kitchen.uid())).as("this branch waits 180").hasSize(1);
+
+        sentMinutesAgo(order, 181);
+        assertThat(kitchenDisplay.tickets(kitchen.uid())).isEmpty();
+    }
+
+    @Autowired RestaurantSettingsService restaurantSettings;
+
+    private void sentMinutesAgo(RestaurantOrderDto order, int minutes) {
+        jdbc.update("UPDATE restaurant_order_lines SET sent_at = now() - make_interval(mins => ?)"
+                + " WHERE restaurant_order_id = (SELECT id FROM restaurant_orders WHERE uid = ?)",
+                minutes, order.uid());
+    }
+
     @Test
     void waiterAndKitchenRoles_areSeededWithTheirBundles() {
         List<String> waiter = jdbc.queryForList("""

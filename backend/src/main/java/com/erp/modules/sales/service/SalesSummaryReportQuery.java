@@ -5,6 +5,7 @@ import com.erp.modules.sales.domain.dto.SalesSummaryReportDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryRowDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryTotalsDto;
 import com.erp.modules.sales.domain.enums.SalesSummaryGroupBy;
+import com.erp.modules.stock.service.RecipeUse;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.BranchReadScope;
@@ -54,7 +55,9 @@ import org.springframework.transaction.annotation.Transactional;
  *
  * <p><b>Unknown cost is unknown.</b> A SALE_ISSUE with no {@code value_amount} is stock sold before
  * any cost was established. A group containing one has a null cost, margin and margin %, and is
- * counted in the totals rather than quietly reported as all-profit.
+ * counted in the totals rather than quietly reported as all-profit. The same holds for goods
+ * that are not kept in stock (ADR-0091): their sale records no cost. The Sales Report and the
+ * Profitability Report still show those as zero cost.
  *
  * <p>Cross-module reads (customers, agents, routes, branches, users) are scalar native-SQL joins —
  * no entity or service crosses the module boundary.
@@ -110,6 +113,7 @@ public class SalesSummaryReportQuery {
 
         Grouping g = Grouping.of(by);
         Map<String, Cogs> cogs = queryCogs(g, zone, companyId, from, to, branch, scope);
+        addItemsWithNoCostRecorded(cogs, g, zone, companyId, from, to, branch, scope);
         List<SalesSummaryRowDto> rows = queryRows(g, by, zone, companyId, from, to, branch, scope, cogs);
 
         return new SalesSummaryReportDto(
@@ -251,9 +255,8 @@ public class SalesSummaryReportQuery {
             BigDecimal net = rs.getBigDecimal("net");
             Cogs c = cogs.get(key != null ? key : ABSENT_KEY);
 
-            // No SALE_ISSUE at all (services, or invoices raised from a delivery that issued the
-            // stock) contributes no cost, exactly as on the Sales Report. An issue with NO value is
-            // different: that stock was never costed, so the group's cost is unknown.
+            // A service contributes no cost. Stock issued with NO value was never costed, and goods
+            // not kept in stock record no cost at all (ADR-0091): either makes the cost unknown.
             long unknown = c != null ? c.unvalued() : 0L;
             BigDecimal cost = unknown > 0 ? null : (c != null ? c.value() : BigDecimal.ZERO);
             BigDecimal margin = cost != null ? net.subtract(cost) : null;
@@ -376,6 +379,60 @@ public class SalesSummaryReportQuery {
         return result;
     }
 
+    /**
+     * Goods that are not kept in stock and are no recipe move nothing when sold, so the sale records
+     * no cost (ADR-0091). Counted as unknown, like stock that was never costed: a zero would show the
+     * whole sale as profit. Left out: services (their cost is none), recipe dishes and kits (their
+     * ingredients carry the cost, by today's recipe or by the note on the movement when the recipe has
+     * gone since) and lines given free or at no price, which add no margin.
+     */
+    private static String noCostRecorded(String docUid) {
+        return " AND l.net_amount > 0 AND p.type = 'GOODS' AND p.stockable = FALSE"
+                + " AND NOT EXISTS (SELECT 1 FROM product_components pc"
+                + " WHERE pc.composed_product_id = p.id)"
+                + " AND NOT EXISTS (SELECT 1 FROM boms bm"
+                + " WHERE bm.parent_product_id = p.id AND bm.status = 'ACTIVE')"
+                + " AND NOT EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.company_id = i.company_id"
+                + " AND sm.source_document_uid = " + docUid
+                + " AND (sm.product_id = l.product_id OR " + RecipeUse.SQL_DISH_ID + " = l.product_id))";
+    }
+
+    private void addItemsWithNoCostRecorded(Map<String, Cogs> cogs, Grouping g, ZoneId zone,
+                                            Long companyId, OffsetDateTime from, OffsetDateTime to,
+                                            NamedRef branch, BranchReadScope scope) {
+        List<Object> params = new ArrayList<>();
+        if (g.bindsZone()) {
+            params.add(zone.getId());
+        }
+        params.add(companyId);
+        params.add(from);
+        params.add(to);
+        String branchSql = scope.sql("i.branch_id");
+        if (branch != null) {
+            branchSql = " AND i.branch_id = ?";
+            params.add(branch.id());
+        }
+        String sold = "SELECT " + g.keyExpr() + " AS gkey, COUNT(*) AS items"
+                + " FROM sales_invoices i JOIN sales_invoice_lines l ON l.invoice_id = i.id"
+                + " JOIN products p ON p.id = l.product_id" + g.join()
+                + " WHERE i.company_id = ? AND i.status = 'FINALISED'"
+                + " AND i.finalised_at >= ? AND i.finalised_at < ?" + branchSql
+                + noCostRecorded(DeliveryInvoiceCostSql.ISSUE_DOC_UID) + " GROUP BY 1";
+        // A return takes the sale back in its own window, so its cost is unknown there too.
+        String returned = "SELECT " + g.returnKeyExpr() + " AS gkey, COUNT(*) AS items "
+                + PosReturnSql.RETURNED_FROM + " JOIN products p ON p.id = l.product_id" + g.join()
+                + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ?" + branchSql
+                + noCostRecorded("rt.uid") + " GROUP BY 1";
+        for (String sql : List.of(sold, returned)) {
+            jdbc.query(sql, rs -> {
+                String key = rs.getString("gkey");
+                cogs.merge(key != null ? key : ABSENT_KEY,
+                        new Cogs(BigDecimal.ZERO, rs.getLong("items")),
+                        (a, b) -> new Cogs(a.value(), a.unvalued() + b.unvalued()));
+            }, params.toArray());
+        }
+    }
+
     private static String labelFor(SalesSummaryGroupBy by, String key, String label) {
         if (by == SalesSummaryGroupBy.DAY) {
             return key;
@@ -432,6 +489,11 @@ public class SalesSummaryReportQuery {
             } else {
                 groupsUnknown++;
             }
+        }
+        if (groupsUnknown > 0 && groupsUnknown == rows.size()) {
+            // Nothing is known, so there is no total to give: 0.00 would read as "it cost nothing".
+            cost = null;
+            margin = null;
         }
         return new SalesSummaryTotalsDto(invoices, qty, gross, discount, vat, net, cost, margin,
                 percentOf(margin, knownNet), groupsUnknown, itemsUnknown);
