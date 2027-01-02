@@ -253,6 +253,13 @@
                 </div>
                 <div class="col-6 col-md-4">
                   <div class="erp-kpi h-100">
+                    <div class="erp-kpi__label">Cost of Sales</div>
+                    <div class="erp-kpi__value">{{ costOfSales() | number:'1.2-2' }}</div>
+                    <div class="small text-muted mt-1">Includes free items and till shortages</div>
+                  </div>
+                </div>
+                <div class="col-6 col-md-4">
+                  <div class="erp-kpi h-100">
                     <div class="erp-kpi__label">OpEx</div>
                     <div class="erp-kpi__value">{{ +f.opex | number:'1.2-2' }}</div>
                   </div>

@@ -36,7 +36,7 @@ class RestaurantDeliveryFeeIT extends RestaurantItSupport {
         setRootCtx();
         fee = serviceItem("Delivery fee");
         settings.update(null, new UpdateRestaurantSettingsRequest(new BigDecimal("10"), true, true,
-                serviceItem("Service charge").uid(), new BigDecimal(amount), fee.uid()));
+                serviceItem("Service charge").uid(), new BigDecimal(amount), fee.uid(), null));
         setCashierCtx();
     }
 

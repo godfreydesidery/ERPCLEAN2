@@ -9,7 +9,7 @@ import java.util.Set;
  */
 final class OutsideAlerts {
 
-    private static final Set<String> SENT_AT_ONCE = Set.of("APPROVAL_PENDING");
+    private static final Set<String> SENT_AT_ONCE = Set.of("APPROVAL_PENDING", "SHIFT_LEFT_OPEN");
 
     private OutsideAlerts() {
     }

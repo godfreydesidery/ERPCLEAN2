@@ -4,16 +4,24 @@ import com.erp.modules.notifications.domain.entity.NotificationType;
 import com.erp.modules.notifications.domain.enums.NotificationChannel;
 import com.erp.modules.notifications.domain.enums.NotificationSeverity;
 import com.erp.modules.notifications.repository.NotificationTypeRepository;
+import com.erp.modules.iam.domain.entity.Company;
+import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.platform.common.domain.MasterStatus;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Inserts the canonical 7 notification-type rows for a new company on bootstrap (ADR-0024 D-9).
+ * Inserts the canonical notification-type rows for a new company on bootstrap (ADR-0024 D-9).
  *
  * <p>These types mirror the V25 CROSS JOIN seed so that newly created companies (after the initial
  * bootstrap run) also get their catalogue without requiring a manual DB patch.
@@ -27,14 +35,58 @@ public class NotificationTypeSeeder {
 
     private final NotificationTypeRepository types;
 
-    public NotificationTypeSeeder(NotificationTypeRepository types) {
+    private final CompanyRepository companies;
+    private final TransactionTemplate ownTransaction;
+
+    public NotificationTypeSeeder(NotificationTypeRepository types, CompanyRepository companies,
+                                  PlatformTransactionManager transactionManager) {
         this.types = types;
+        this.companies = companies;
+        this.ownTransaction = new TransactionTemplate(transactionManager);
     }
 
     /** Seed default notification types for {@code companyId}. Call inside an active TX. */
     @Transactional
     public void seedDefaults(Long companyId) {
-        List<TypeSpec> specs = List.of(
+        seed(companyId, SPECS);
+        log.info("Notification type catalogue seeded for company {}.", companyId);
+    }
+
+    /**
+     * Gives every company the alerts that arrived after it was created, once the application is up
+     * (ADR-0091). Only adds a missing one: a company's own on/off choice and wording are never
+     * touched, and no other alert is re-created. Never throws.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    public void addLaterTypes() {
+        try {
+            List<TypeSpec> later = SPECS.stream().filter(s -> ADDED_AT_STARTUP.contains(s.typeKey())).toList();
+            int added = 0;
+            for (Company company : companies.findAll()) {
+                if (company.getStatus() == MasterStatus.ARCHIVED) {
+                    continue;
+                }
+                try {
+                    Integer n = ownTransaction.execute(s -> seed(company.getId(), later));
+                    added += n == null ? 0 : n;
+                } catch (DataIntegrityViolationException ex) {
+                    log.debug("Alert types of company {} were added by another instance.", company.getId());
+                } catch (RuntimeException ex) {
+                    log.warn("Could not add the new alert types to company {}.", company.getId(), ex);
+                }
+            }
+            if (added > 0) {
+                log.info("Added {} new alert type(s) across the companies.", added);
+            }
+        } catch (RuntimeException ex) {
+            log.warn("Could not check the companies for new alert types.", ex);
+        }
+    }
+
+    /** Types added after V135 by the application, not by a migration. */
+    private static final Set<String> ADDED_AT_STARTUP = Set.of("SHIFT_LEFT_OPEN");
+
+    private static final List<TypeSpec> SPECS = List.of(
                 new TypeSpec("GOODS_RECEIVED",     "Goods Received",
                         "STOCK.VIEW", false,
                         NotificationSeverity.INFO,
@@ -76,9 +128,19 @@ public class NotificationTypeSeeder {
                         NotificationSeverity.INFO,
                         "Approval required: {documentType} {documentUid}",
                         "{documentType} submitted by {submittedBy} requires your approval.",
-                        "/approvals/{sourceUid}")
+                        "/approvals/{sourceUid}"),
+                new TypeSpec("SHIFT_LEFT_OPEN",    "Shift left open",
+                        "POS.SESSION.RECONCILE", true,
+                        NotificationSeverity.WARNING,
+                        "Shift still open: {tillName}",
+                        "Shift {sessionNumber} of {cashierName} on {tillName}, {branchName}, has been open for"
+                                + " {openFor}. Count the cash and close it.",
+                        "/pos/sessions/{sourceUid}")
         );
 
+    /** Adds the missing ones among {@code specs}; returns how many. */
+    private int seed(Long companyId, List<TypeSpec> specs) {
+        int added = 0;
         for (TypeSpec spec : specs) {
             if (types.findByCompanyIdAndTypeKey(companyId, spec.typeKey()).isPresent()) {
                 continue; // already seeded — skip
@@ -99,8 +161,9 @@ public class NotificationTypeSeeder {
             nt.setCreatedAt(Instant.now());
             nt.setCreatedBy(null); // system seeder — no actor
             types.save(nt);
+            added++;
         }
-        log.info("Notification type catalogue seeded for company {}.", companyId);
+        return added;
     }
 
     private record TypeSpec(

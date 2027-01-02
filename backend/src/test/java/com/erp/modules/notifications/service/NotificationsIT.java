@@ -40,7 +40,7 @@ import org.springframework.data.domain.PageRequest;
  * 1. NotificationRaiser fan-out — creates IN_APP rows, respects company-enabled flag.<br>
  * 2. NotificationInboxService — listInbox, unreadCount, markRead.<br>
  * 3. NotificationPreferenceService — setPreference upsert, mute-suppression in subsequent raise.<br>
- * 4. NotificationTypeSeeder — seeds 7 rows for a new company.<br>
+ * 4. NotificationTypeSeeder — seeds 8 rows for a new company.<br>
  * 5. NotificationTypeService — setCompanyTypeState toggle.
  */
 class NotificationsIT extends PostgresIntegrationTest {
@@ -104,14 +104,45 @@ class NotificationsIT extends PostgresIntegrationTest {
     // ---- Seeder ----
 
     @Test
-    void seeder_creates6TypesForCompany() {
-        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
+    void seeder_createsEveryTypeForCompany() {
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(8);
     }
 
     @Test
     void seeder_isIdempotent() {
         typeSeeder.seedDefaults(companyId); // second call
+        assertThat(typeRepo.findByCompanyId(companyId)).hasSize(8);
+    }
+
+    /** ADR-0091: an existing company gets the new alert when the application starts, and nothing else. */
+    @Test
+    void startup_addsOnlyTheLaterAlert_andLeavesTheCompanysChoicesAlone() {
+        txTemplate.executeWithoutResult(s -> {
+            typeRepo.delete(type("SHIFT_LEFT_OPEN"));
+            typeRepo.delete(type("LOW_STOCK"));
+            var overdue = type("INVOICE_OVERDUE");
+            overdue.setCompanyEnabled(false);
+            typeRepo.save(overdue);
+        });
+
+        typeSeeder.addLaterTypes();
+
+        assertThat(type("SHIFT_LEFT_OPEN").isCompanyEnabled()).isTrue();
+        assertThat(type("INVOICE_OVERDUE").isCompanyEnabled()).isFalse();
+        assertThat(typeRepo.findByCompanyIdAndTypeKey(companyId, "LOW_STOCK")).isEmpty();
+
+        txTemplate.executeWithoutResult(s -> {
+            var shift = type("SHIFT_LEFT_OPEN");
+            shift.setCompanyEnabled(false);
+            typeRepo.save(shift);
+        });
+        typeSeeder.addLaterTypes();
+        assertThat(type("SHIFT_LEFT_OPEN").isCompanyEnabled()).as("switched off stays off").isFalse();
         assertThat(typeRepo.findByCompanyId(companyId)).hasSize(7);
+    }
+
+    private com.erp.modules.notifications.domain.entity.NotificationType type(String key) {
+        return typeRepo.findByCompanyIdAndTypeKey(companyId, key).orElseThrow();
     }
 
     // ---- NotificationRaiser ----

@@ -174,6 +174,15 @@
             }
           </div>
         } @else {
+          @if (leftOpenCount() > 0) {
+            <div class="alert alert-warning d-flex align-items-center gap-2" role="status">
+              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+              <span>
+                {{ leftOpenCount() === 1 ? '1 shift on this page has' : leftOpenCount() + ' shifts on this page have' }}
+                been open for more than 24 hours. Count the cash and close {{ leftOpenCount() === 1 ? 'it' : 'them' }}.
+              </span>
+            </div>
+          }
           <div class="erp-card">
             <div class="erp-table-wrap">
               <table class="erp-table">
@@ -199,6 +208,11 @@
                               [class.status-tag--warn]="s.status === 'CLOSED'">
                           <span class="status-tag__dot"></span>{{ s.status === 'CLOSED' ? 'Closed, not yet confirmed' : (s.status | enumLabel) }}
                         </span>
+                        @if (leftOpen()[s.uid]; as age) {
+                          <span class="status-tag status-tag--warn ms-1">
+                            <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Open for {{ age }}
+                          </span>
+                        }
                       </td>
                       <!--
                         The server now names the cashier on the row itself (UAT 2026-08); the

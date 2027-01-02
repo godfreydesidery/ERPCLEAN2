@@ -115,6 +115,63 @@ class SalesSummaryReportQueryIT extends ReportQueryTestBase {
         assertThat(r.totals().unknownCostItems()).isEqualTo(1);
     }
 
+    /** ADR-0091: goods not kept in stock record no cost, so their margin is unknown, not 100%. */
+    @Test
+    void goodsNotKeptInStock_haveUnknownCost_butServicesDishesAndFreeLinesDoNot() {
+        long companyId = company.getId();
+        long unit = seed.unit(companyId, "PL");
+        long loc = seed.location(companyId, ownBranch.getId(), "KIT");
+        long plate = offStock(seed.product(companyId, unit, "N1", "Bought-in plate", null));
+        long dish = offStock(seed.product(companyId, unit, "N2", "Recipe dish", null));
+        long oldDish = offStock(seed.product(companyId, unit, "N3", "Dish whose recipe is gone", null));
+        long service = offStock(seed.product(companyId, unit, "N4", "Repair", null));
+        jdbc.update("UPDATE products SET type = 'SERVICE' WHERE id = ?", service);
+        long flour = seed.product(companyId, unit, "N5", "Flour", null);
+        jdbc.update("INSERT INTO product_components (composed_product_id, component_product_id,"
+                + " quantity) VALUES (?, ?, 1)", dish, flour);
+
+        sell("Plate buyer", plate, unit, "1000");
+        sell("Service buyer", service, unit, "1000");
+        sell("Free plate", plate, unit, "0");
+        Invoice dishSale = sell("Dish buyer", dish, unit, "1000");
+        seed.movement(companyId, ownBranch.getId(), loc, flour, "SALE_ISSUE", bd("-1"), at(1, 9),
+                bd("300"), bd("-300"), dishSale.uid());
+        Invoice oldSale = sell("Old dish buyer", oldDish, unit, "1000");
+        seed.movement(companyId, ownBranch.getId(), loc, flour, "SALE_ISSUE", bd("-1"), at(1, 9),
+                bd("300"), bd("-300"), oldSale.uid());
+        jdbc.update("UPDATE stock_movements SET note = ? WHERE source_document_uid = ?",
+                "Used in 1 x Dish [#" + oldDish + ".1]", oldSale.uid());
+
+        SalesSummaryReportDto r = run(SalesSummaryGroupBy.CUSTOMER, null);
+
+        SalesSummaryRowDto bought = rowLabelled(r, "Plate buyer");
+        assertThat(bought.costOfSales()).isNull();
+        assertThat(bought.marginPercent()).isNull();
+        assertThat(bought.unknownCostItems()).isEqualTo(1);
+        assertThat(rowLabelled(r, "Service buyer").marginPercent()).isEqualByComparingTo("100");
+        assertThat(rowLabelled(r, "Free plate").costOfSales()).isEqualByComparingTo("0");
+        assertThat(rowLabelled(r, "Dish buyer").costOfSales()).isEqualByComparingTo("300");
+        assertThat(rowLabelled(r, "Old dish buyer").costOfSales()).isEqualByComparingTo("300");
+        assertThat(r.totals().groupsWithUnknownCost()).as("with Beta Kiosk").isEqualTo(2);
+        for (SalesSummaryGroupBy by : SalesSummaryGroupBy.values()) {
+            assertThat(run(by, ownBranch.getUid()).totals().unknownCostItems()).as(by.name()).isEqualTo(2);
+        }
+    }
+
+    private long offStock(long productId) {
+        jdbc.update("UPDATE products SET stockable = FALSE WHERE id = ?", productId);
+        return productId;
+    }
+
+    private Invoice sell(String customer, long product, long unit, String net) {
+        long c = seed.customer(company.getId(), "X" + product + net.length(), customer);
+        long agent = seed.agent(company.getId(), "G" + product + net.length(), customer);
+        Invoice inv = seed.invoice(company.getId(), ownBranch.getId(), c, agent, null, clerk.getId(),
+                "FINALISED", at(1, 9));
+        seed.line(inv, 1, product, unit, bd("1"), bd("1"), bd(net), bd("0"), bd("0"));
+        return inv;
+    }
+
     @Test
     void everyGrouping_bindsAndItsGroupsAddUpToTheGrandTotal() {
         for (SalesSummaryGroupBy by : SalesSummaryGroupBy.values()) {

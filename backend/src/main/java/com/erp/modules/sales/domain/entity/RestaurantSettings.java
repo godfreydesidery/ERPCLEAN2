@@ -43,6 +43,10 @@ public class RestaurantSettings extends UidEntity {
     @Column(name = "delivery_fee_product_id")
     private Long deliveryFeeProductId;
 
+    /** Minutes after sending when a PAID order leaves the kitchen screen; null = the usual time (V154). */
+    @Column(name = "kitchen_paid_clear_minutes")
+    private Integer kitchenPaidClearMinutes;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     @Setter(lombok.AccessLevel.NONE)
     private Instant createdAt = Instant.now();

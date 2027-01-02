@@ -71,6 +71,12 @@ export class DashboardComponent {
 
   // ── Finance panel ─────────────────────────────────────────────────────────────
   readonly finance = signal<FinanceSummaryDto | null>(null);
+  /** The server works net profit out as revenue - cost of sales - OpEx, so this is the part it does not send. */
+  readonly costOfSales = computed(() => {
+    const f = this.finance();
+    const value = f ? Number(f.revenue) - Number(f.opex) - Number(f.netProfitPeriod) : 0;
+    return Math.round(value * 100) / 100 || 0; // no floating-point dust, no "-0.00"
+  });
   readonly financeState = signal<LoadState>('idle');
 
   // ── Working capital panel ─────────────────────────────────────────────────────

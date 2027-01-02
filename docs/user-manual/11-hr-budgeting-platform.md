@@ -660,7 +660,7 @@ Changes take effect on all subsequent document renders. Previously generated doc
 ### Notifications
 
 **What is the Notifications module, and how does it work?**
-The Notifications module is the system's alerting spine. It listens for events that other modules emit — a payment received, an approval submitted, a payroll posted — and delivers an in-app message (and optionally an email or SMS) to the users who need to know. It also runs a scheduled background scanner for time-based conditions that have no single event trigger (such as an invoice becoming overdue overnight, or stock falling below its reorder level). Without notifications, users must actively poll every module to find out what has happened; notifications inverts this by pushing relevant information to the right person at the right time. Each notification type has an audience defined by permission (for example, an approval-submitted notification goes to all users who hold the approver role), and each user can customise their preferences — muting types they do not need, or disabling email delivery for types they prefer to see only in-app (ADR-0024).
+The Notifications module is the system's alerting spine. It listens for events that other modules emit — a payment received, an approval submitted, a payroll posted — and delivers an in-app message (and optionally an email or SMS) to the users who need to know. It also runs a scheduled background scanner for time-based conditions that have no single event trigger (such as an invoice becoming overdue overnight, stock falling below its reorder level, or a till shift left open for more than 24 hours). Without notifications, users must actively poll every module to find out what has happened; notifications inverts this by pushing relevant information to the right person at the right time. Each notification type has an audience defined by permission (for example, an approval-submitted notification goes to all users who hold the approver role), and each user can customise their preferences — muting types they do not need, or disabling email delivery for types they prefer to see only in-app (ADR-0024).
 
 #### Notification Inbox
 
@@ -698,7 +698,7 @@ To disable a notification type company-wide (all users in the company stop recei
 Click **Settings** on a row to choose:
 
 - **Required** - people cannot mute it.
-- **Also send it by email** and **Also send it by SMS** - available for approval alerts. Low stock, overdue invoices and the other alerts show in the app only for now.
+- **Also send it by email** and **Also send it by SMS** - available for approval alerts and for **Shift left open**. Low stock, overdue invoices and the other alerts show in the app only for now.
 - **Who gets the email** - everyone who gets it in the app, or only the roles and people you choose. Only people who may see the alert are listed. A person with no email address saved on their user record gets no email.
 - **Who gets the SMS** - only the roles and people you choose, because every SMS is paid for. A person with no mobile number saved gets no SMS.
 

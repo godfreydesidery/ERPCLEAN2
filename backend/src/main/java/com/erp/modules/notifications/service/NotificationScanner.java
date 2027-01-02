@@ -11,6 +11,7 @@ import com.erp.platform.common.time.CompanyCalendar;
 import com.erp.platform.security.RequestContext;
 import java.math.BigDecimal;
 import java.text.DecimalFormat;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -62,6 +63,12 @@ public class NotificationScanner {
     static final String TYPE_NEAR_EXPIRY     = "NEAR_EXPIRY";
     static final String PERM_EXPIRY_VIEW     = "INVENTORY.EXPIRY.VIEW";
 
+    static final String TYPE_SHIFT_LEFT_OPEN = "SHIFT_LEFT_OPEN";
+    static final String PERM_SESSION_RECONCILE = "POS.SESSION.RECONCILE";
+
+    /** A shift open longer than this was forgotten. The POS Sessions screen uses the same figure. */
+    static final Duration SHIFT_LEFT_OPEN_AFTER = Duration.ofHours(24);
+
     /** Above this many new conditions in one group, a scan sends one summary instead. */
     static final int MAX_SINGLE_NOTICES = 5;
 
@@ -77,6 +84,7 @@ public class NotificationScanner {
     private final CompanyCalendar                  calendar;
     private final TransactionTemplate              tx;
     private final NearExpiryQuery                  nearExpiry;
+    private final ShiftLeftOpenQuery               shiftsLeftOpen;
 
     public NotificationScanner(CompanyRepository companies,
                                 ArInvoiceRepository arInvoices,
@@ -86,7 +94,9 @@ public class NotificationScanner {
                                 NotificationNames names,
                                 CompanyCalendar calendar,
                                 PlatformTransactionManager transactionManager,
-                                NearExpiryQuery nearExpiry) {
+                                NearExpiryQuery nearExpiry,
+                                ShiftLeftOpenQuery shiftsLeftOpen) {
+        this.shiftsLeftOpen = shiftsLeftOpen;
         this.nearExpiry  = nearExpiry;
         this.companies   = companies;
         this.arInvoices  = arInvoices;
@@ -107,6 +117,7 @@ public class NotificationScanner {
             runScan(companyId, TYPE_INVOICE_OVERDUE, this::scanOverdue);
             runScan(companyId, TYPE_LOW_STOCK, this::scanLowStock);
             runScan(companyId, TYPE_NEAR_EXPIRY, this::scanNearExpiry);
+            runScan(companyId, TYPE_SHIFT_LEFT_OPEN, this::scanShiftsLeftOpen);
         }
     }
 
@@ -344,6 +355,60 @@ public class NotificationScanner {
 
     private static String expiryKey(NearExpiryQuery.Batch b, boolean gone) {
         return b.batchUid() + (gone ? ":EXPIRED" : ":NEAR");
+    }
+
+    // -----------------------------------------------------------------------
+    // Shift-left-open scanner (ADR-0091): once per shift
+    // -----------------------------------------------------------------------
+
+    void scanShiftsLeftOpen(Long companyId) {
+        Instant now = Instant.now();
+        Map<String, NotificationScanMarker> known = markersByKey(companyId, TYPE_SHIFT_LEFT_OPEN);
+        Map<Long, List<ShiftLeftOpenQuery.Shift>> byBranch = new LinkedHashMap<>();
+        for (ShiftLeftOpenQuery.Shift s
+                : shiftsLeftOpen.openSinceBefore(companyId, now.minus(SHIFT_LEFT_OPEN_AFTER))) {
+            if (!known.containsKey(s.uid())) {
+                byBranch.computeIfAbsent(s.branchId(), b -> new ArrayList<>()).add(s);
+            }
+        }
+        if (byBranch.isEmpty()) {
+            return;
+        }
+        Map<Long, String> branches = names.branches(companyId, byBranch.keySet());
+        byBranch.forEach((branchId, rows) -> {
+            String branchName = branches.getOrDefault(branchId, "your branch");
+            if (rows.size() > MAX_SINGLE_NOTICES) {
+                raiseWithMarkers(new NotificationTrigger(
+                                companyId, branchId, TYPE_SHIFT_LEFT_OPEN, PERM_SESSION_RECONCILE,
+                                "POS_SESSION", null, Map.of(),
+                                summaryKey(TYPE_SHIFT_LEFT_OPEN, branchId),
+                                rows.size() + " shifts are still open",
+                                rows.size() + " shifts at " + branchName
+                                        + " have been open for more than 24 hours. Count the cash and"
+                                        + " close them."),
+                        rows.stream().map(s -> newMarker(companyId, TYPE_SHIFT_LEFT_OPEN, s.uid())).toList());
+                return;
+            }
+            for (ShiftLeftOpenQuery.Shift s : rows) {
+                Map<String, String> vals = new HashMap<>();
+                vals.put("sessionNumber", s.sessionNumber() != null ? s.sessionNumber() : "");
+                vals.put("tillName", s.tillName() != null ? s.tillName() : "the till");
+                vals.put("cashierName", s.cashierName() != null ? s.cashierName() : "the cashier");
+                vals.put("branchName", branchName);
+                vals.put("openFor", openFor(Duration.between(s.openedAt(), now)));
+                vals.put("sourceUid", s.uid());
+                raiseWithMarkers(new NotificationTrigger(
+                                companyId, branchId, TYPE_SHIFT_LEFT_OPEN, PERM_SESSION_RECONCILE,
+                                "POS_SESSION", s.uid(), vals,
+                                "scan:" + TYPE_SHIFT_LEFT_OPEN + ":" + s.uid()),
+                        List.of(newMarker(companyId, TYPE_SHIFT_LEFT_OPEN, s.uid())));
+            }
+        });
+    }
+
+    /** "26 hours", and from two days on "3 days". */
+    static String openFor(Duration open) {
+        return open.toHours() < 48 ? open.toHours() + " hours" : open.toDays() + " days";
     }
 
     // -----------------------------------------------------------------------

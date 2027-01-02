@@ -19,6 +19,8 @@ export function notificationLink(n: Pick<NotificationDto, 'sourceAggregateType' 
       return uid ? ['/admin/ar/receipts/uid', uid] : null;
     case 'APPROVAL_REQUEST':
       return uid ? ['/admin/approvals/requests/uid', uid] : null;
+    case 'POS_SESSION':
+      return uid ? ['/admin/pos/sessions/uid', uid] : ['/admin/pos/sessions'];
     case 'AR_INVOICE':
       return ['/admin/ar/invoices']; // no invoice detail screen — the open-items list
     case 'STOCK_ON_HAND':
