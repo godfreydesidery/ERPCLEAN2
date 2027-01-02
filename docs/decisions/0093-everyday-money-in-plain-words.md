@@ -33,7 +33,13 @@ without an order can still not be paid until a manager approves it, where the co
 **Unknown cost is one rule.** The Sales Summary, the Sales Report and the Profitability Report now share it (`NoCostSql`). Goods that
 recorded no cost show a dash and are left out of the margin. ADR-0091 had changed the first report only.
 
+**In every plan (owner ruling 2027-01-02).** Recording expenses and entering and paying supplier bills are part of Basic. Cash accounts,
+transfers, reconciliation, cheques, petty cash, supplier debit notes and supplier opening balances stay in Standard. On Basic a person
+lists only the expenses they recorded, because seeing all cash entries needs `CASH.VIEW`, which is in Standard.
+
 ## Consequences
+
+- Cash / Bank Entry uses the same permission as Record Expense, so it is open on Basic too.
 
 - Past margins in the Sales Report and the Profitability Report change where such goods were sold. Sales figures do not.
 - The Sales Report still shows a recipe dish at zero cost, because the cost is on its ingredients. The Profitability Report puts it on the dish.

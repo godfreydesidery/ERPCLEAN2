@@ -941,7 +941,7 @@ View the transfers list at **Accounting > Transfers** (`/admin/cash/transfers`, 
 
 The quick way to record rent, wages, electricity, water, internet, transport and other running costs. You do not need to know any account codes.
 
-Navigate to **Accounting > Record Expense** (`/admin/cash/expenses/record`). Permission required: `CASH.ENTRY.RECORD`. The list of recent expenses also needs `CASH.VIEW`.
+Navigate to **Accounting > Record Expense** (`/admin/cash/expenses/record`). Permission required: `CASH.ENTRY.RECORD`. Without `CASH.VIEW`, or on the Basic plan, the list of recent expenses holds only the ones you recorded.
 
 1. Choose **what it was for**.
 2. Enter **how much** was paid. Add the VAT in it only if you can claim it.

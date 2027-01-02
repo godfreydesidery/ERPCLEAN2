@@ -102,6 +102,15 @@ class EntitlementTest {
             assertThat(basic.permits("CURRENCY.VIEW")).isTrue();
             assertThat(basic.permits("REPORT.VIEW")).isTrue();
             assertThat(basic.permits("PURCHASE.ORDER.CREATE")).isFalse();
+            // ADR-0093: expenses and supplier bills are Basic; the rest of payables and cash is not.
+            for (String code : java.util.List.of("CASH.ENTRY.RECORD", "AP.VIEW", "AP.BILL.ENTER",
+                    "AP.BILL.MATCH", "AP.PAYMENT.RUN", "AP.PAYMENT.REVERSE")) {
+                assertThat(basic.permits(code)).as(code).isTrue();
+            }
+            for (String code : java.util.List.of("CASH.VIEW", "CASH.TRANSFER", "CASH.ACCOUNT.MANAGE",
+                    "PETTY_CASH.MANAGE", "AP.DEBITNOTE", "AP.OPENING.SET")) {
+                assertThat(basic.permits(code)).as(code).isFalse();
+            }
             assertThat(basic.permits("AR.VIEW")).isFalse();
             assertThat(basic.permits("STOCK.TRANSFER.CREATE")).isFalse();
             assertThat(basic.permits("GL.VIEW")).isFalse();

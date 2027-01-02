@@ -97,7 +97,8 @@ class ChangesInEquityIT extends PostgresIntegrationTest {
                 rootId, "soce_root", true, company.getId(), branch.getId(), null));
 
         chartOfAccountService.seedDefaults(company.getId());
-        fiscalCalendarService.seedCurrentYear(company.getId()); // FY2026, January start
+        // The fixed dates are in 2026, and these tests need that to be the only year at the start.
+        fiscalCalendarService.openFiscalYear(new OpenFiscalYearRequest(company.getUid(), "FY2026", 1, 2026));
         glConfigService.seedDefaults(company.getId());
         for (String code : List.of("1000", "1100", "3000", "3900", "4100", "5200")) {
             acct.put(code, accountRepo.findByCompanyIdAndAccountCode(company.getId(), code)

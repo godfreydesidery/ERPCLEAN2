@@ -18,9 +18,13 @@ public enum PlanModule {
     PURCHASING("Purchasing (LPO, requisitions, RFQ, returns, landed cost)", PlanCode.STANDARD, null,
             List.of("PURCHASE."), List.of("PURCHASE.RECEIVE.DIRECT", "PURCHASE.GOODS_RECEIPT.VIEW")),
     RECEIVABLES("Accounts receivable", PlanCode.STANDARD, null, List.of("AR."), List.of()),
-    PAYABLES("Accounts payable", PlanCode.STANDARD, null, List.of("AP."), List.of()),
+    // Supplier bills and plain expenses are Basic (owner, 2027-01-02): without them a small shop's
+    // profit and debts are wrong. ADR-0093.
+    PAYABLES("Supplier debit notes and opening balances", PlanCode.STANDARD, null, List.of("AP."),
+            List.of("AP.VIEW", "AP.BILL.ENTER", "AP.BILL.MATCH", "AP.PAYMENT.RUN",
+                    "AP.PAYMENT.REVERSE")),
     CASH_BANK("Cash & bank", PlanCode.STANDARD, null,
-            List.of("CASH.", "CHEQUE.", "PETTY_CASH."), List.of()),
+            List.of("CASH.", "CHEQUE.", "PETTY_CASH."), List.of("CASH.ENTRY.RECORD")),
     TAX_RETURNS("VAT & WHT returns", PlanCode.STANDARD, null, List.of("VAT.", "WHT."), List.of()),
     TRANSFERS("Inter-branch transfers", PlanCode.STANDARD, null, List.of("STOCK.TRANSFER."),
             List.of()),
@@ -47,7 +51,7 @@ public enum PlanModule {
     PROJECTS("Projects", PlanCode.ENTERPRISE, null, List.of("PROJECTS."), List.of()),
 
     /** POS, products, stock, sales, parties, fiscal receipts, IAM, documents, basic reports. */
-    CORE("POS, products, stock, sales, customers & suppliers, reports", PlanCode.BASIC, null,
+    CORE("POS, products, stock, sales, customers & suppliers, supplier bills, expenses, reports", PlanCode.BASIC, null,
             List.of(), List.of());
 
     private final String displayName;

@@ -43,9 +43,7 @@ describe('RecordExpenseComponent (ADR-0093)', () => {
       { id: '1', uid: 'CB1', code: 'C1', name: 'Shop cash', accountType: 'CASH', inCurrentBranch: true },
       { id: '2', uid: 'CB2', code: 'C2', name: 'Bank', accountType: 'BANK', isDefault: true },
     ]);
-    if (perms.includes('CASH.VIEW')) {
-      http.expectOne((r) => r.url.endsWith('/cash/expenses')).flush([past, { ...past, uid: 'T2', kind: null, what: 'Bank charges' }]);
-    }
+    http.expectOne((r) => r.url.endsWith('/cash/expenses')).flush([past, { ...past, uid: 'T2', kind: null, what: 'Bank charges' }]);
     fixture.detectChanges();
     return fixture;
   }
@@ -77,7 +75,9 @@ describe('RecordExpenseComponent (ADR-0093)', () => {
   });
 
   it('checks what was typed, and shows why the server refused', () => {
-    const c = open(['CASH.ENTRY.RECORD']).componentInstance;
+    const fixture = open(['CASH.ENTRY.RECORD']);
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Expenses you recorded');
+    const c = fixture.componentInstance;
     c.submit();
     expect(c.formError()).toContain('what the money was for');
     c.kind.set('OTHER');

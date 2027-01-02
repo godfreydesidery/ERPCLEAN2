@@ -9,6 +9,9 @@ public interface ExpenseService {
 
     ExpenseDto record(RecordExpenseRequest req);
 
-    /** The latest expenses paid from cash or bank, newest first, in the branches the caller may read. */
+    /**
+     * The latest expenses paid from cash or bank, newest first, in the branches the caller may read.
+     * A caller without CASH.VIEW sees only those they recorded themselves.
+     */
     List<ExpenseDto> recent(Long companyId, int limit);
 }

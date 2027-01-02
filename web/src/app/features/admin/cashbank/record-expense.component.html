@@ -95,8 +95,8 @@
       </div>
     </div>
 
-    @if (canView()) {
-      <h2 class="erp-section-title mt-4">Recent expenses</h2>
+    @if (canRecord()) {
+      <h2 class="erp-section-title mt-4">{{ canView() ? 'Recent expenses' : 'Expenses you recorded' }}</h2>
       @if (listFailed()) {
         <p class="text-danger" role="alert">Could not load the recent expenses.</p>
       } @else if (expenses().length === 0) {
