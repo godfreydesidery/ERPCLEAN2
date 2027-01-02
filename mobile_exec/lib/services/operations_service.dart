@@ -1,4 +1,5 @@
 import '../core/json.dart';
+import '../core/api/api_exception.dart';
 import '../core/session.dart';
 
 /// A line on a direct goods receipt.
@@ -61,6 +62,12 @@ class ReceiptLine {
   bool get isBaseUnit => factorToBase == 1;
 }
 
+/// The server's count warnings (ERP ADR-0092), in words.
+List<String> countWarningsFrom(dynamic v) => [
+      for (final m in asList(v, (j) => asStrOr(j['message'])))
+        if (m.isNotEmpty) m,
+    ];
+
 /// A till session (`PosSessionDto`): OPEN, CLOSED (counted, awaiting
 /// reconcile) or RECONCILED (final, has a Z read).
 class SessionRow {
@@ -81,6 +88,7 @@ class SessionRow {
     this.countedCash,
     this.variance,
     this.notes,
+    this.countWarnings = const [],
   });
 
   factory SessionRow.fromJson(Map<String, dynamic> j) => SessionRow(
@@ -100,7 +108,12 @@ class SessionRow {
         countedCash: asNum(j['countedCashAmount']),
         variance: asNum(j['varianceAmount']),
         notes: asStr(j['notes']),
+        countWarnings: countWarningsFrom(j['countWarnings']),
       );
+
+  /// What looks wrong in the count (ERP ADR-0092), in words. Only on a single
+  /// closed session, and only for someone who may reconcile it.
+  final List<String> countWarnings;
 
   final String uid;
   final String tillName;
@@ -432,15 +445,63 @@ class OperationsService {
     required String sessionUid,
     required double countedCash,
     String? notes,
+    Map<String, double> otherCounts = const {},
   }) async {
     final res = await session.api.post(
       '/pos/sessions/uid/$sessionUid/close',
       body: {
         'countedCashAmount': countedCash,
         if (notes != null && notes.isNotEmpty) 'notes': notes,
+        if (otherCounts.isNotEmpty) 'counts': _counts(countedCash, otherCounts),
       },
     );
     return SessionRow.fromJson(asMap(res));
+  }
+
+  List<Map<String, dynamic>> _counts(double cash, Map<String, double> other) => [
+        {'tenderType': 'CASH', 'amount': cash},
+        for (final e in other.entries) {'tenderType': e.key, 'amount': e.value},
+      ];
+
+  /// What looks wrong in a count, before the till is closed with it (ERP
+  /// ADR-0092). Nothing when it cannot be asked: the close reports for itself.
+  Future<List<String>> checkCount(
+    String sessionUid,
+    double countedCash,
+    Map<String, double> otherCounts,
+  ) async {
+    try {
+      return countWarningsFrom(await session.api.post(
+        '/pos/sessions/uid/$sessionUid/count-check',
+        body: {
+          'countedCashAmount': countedCash,
+          'counts': _counts(countedCash, otherCounts),
+        },
+      ));
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  /// One session, with the warnings a list does not carry. Null when unreadable.
+  Future<SessionRow?> sessionByUid(String sessionUid) async {
+    try {
+      return SessionRow.fromJson(
+          asMap(await session.api.get('/pos/sessions/uid/$sessionUid')));
+    } on ApiException {
+      return null;
+    }
+  }
+
+  /// The cash the last shift counted on a till and nobody banked since.
+  Future<double?> lastTillCount(String tillUid) async {
+    try {
+      final res = await session.api
+          .get('/pos/sessions/last-count', query: {'tillUid': tillUid});
+      return res is Map ? asNum(res['countedCashAmount']) : null;
+    } on ApiException {
+      return null;
+    }
   }
 }
 

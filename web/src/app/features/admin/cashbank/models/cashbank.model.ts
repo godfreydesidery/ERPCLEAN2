@@ -520,3 +520,36 @@ export interface RecordBankDepositRequest {
   note?: string;
   sessionUids?: string[];
 }
+
+// ── Expenses in plain words (ADR-0093) ───────────────────────────────────────
+
+export type ExpenseKind = 'RENT' | 'WAGES' | 'UTILITIES' | 'TRANSPORT' | 'OTHER';
+
+export interface ExpenseKindDto {
+  kind: ExpenseKind;
+  label: string;
+}
+
+export interface RecordExpenseRequest {
+  companyUid: string;
+  kind: ExpenseKind;
+  amount: string;
+  paidOn: string;
+  cashBankAccountUid: string;
+  note?: string;
+  vatAmount?: string;
+}
+
+export interface ExpenseDto {
+  uid: string;
+  txnNumber: string;
+  /** Null when it was recorded on another expense account, from the Cash / Bank Entry screen. */
+  kind: ExpenseKind | null;
+  what: string;
+  amount: number | string;
+  currency: string;
+  paidOn: string;
+  cashBankAccountUid: string;
+  paidFrom: string;
+  note: string | null;
+}

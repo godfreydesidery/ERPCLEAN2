@@ -217,6 +217,7 @@ export class DirectGoodsReceiptComponent {
     this.selectedSupplier.set({ uid: s.uid, label: `${s.code} — ${s.displayName}` });
     this.supplierResults.set([]);
     this.supplierSearchQ.set(`${s.code} — ${s.displayName}`);
+    this.copyMessage.set(null);
     // Knowing the supplier narrows the suggestion to what THEY last charged, so an item picked
     // before the supplier gets a better answer now rather than keeping the generic one.
     const unitUid = this.newLineUnitUid();
@@ -399,6 +400,7 @@ export class DirectGoodsReceiptComponent {
     ]);
     this.resetItemEntry();
     this.formError.set(null);
+    this.focus('drProductSearch');
   }
 
   removeLine(index: number): void {
@@ -422,6 +424,103 @@ export class DirectGoodsReceiptComponent {
     return Number(line.qty) * Number(line.unitCost);
   }
 
+  // ── Copy the last delivery (ADR-0093) ──────────────────────────────────────
+
+  readonly copying = signal(false);
+  readonly copyMessage = signal<string | null>(null);
+
+  /** Adds what this supplier delivered last time, to be corrected line by line before it is saved. */
+  copyLastReceipt(): void {
+    const supplier = this.selectedSupplier();
+    if (!supplier || this.copying()) return;
+    this.copying.set(true);
+    this.copyMessage.set(null);
+    this.purchasesService.lastDirectReceipt(this.selectedCompanyUid(), supplier.uid).subscribe({
+      next: (last) => {
+        this.copying.set(false);
+        if (!last || last.lines.length === 0) {
+          this.copyMessage.set('There is no earlier delivery from this supplier to copy.');
+          return;
+        }
+        if (last.currency) this.currency.set(last.currency);
+        this.stagedLines.update((rows) => [
+          ...rows,
+          ...last.lines.map((l) => ({
+            productUid: l.productUid,
+            productLabel: `${l.productCode} — ${l.productName}`,
+            unitUid: l.unitUid,
+            unitLabel: l.unitName,
+            qty: String(+l.qty),
+            unitCost: String(+l.unitCostAmount),
+            note: +l.unitCostAmount === 0 ? 'No cost last time' : '',
+          })),
+        ]);
+        const skipped = last.leftOut > 0 ? ` ${last.leftOut} no longer in use left out.` : '';
+        this.copyMessage.set(`Copied from ${last.receiptNumber}.${skipped} Check every quantity and cost.`);
+      },
+      error: () => {
+        this.copying.set(false);
+        this.copyMessage.set('Could not read the last delivery. Try again.');
+      },
+    });
+  }
+
+  /** A quantity or cost corrected in the table. */
+  editLine(index: number, field: 'qty' | 'unitCost', value: string | number | null): void {
+    this.stagedLines.update((rows) =>
+      rows.map((r, i) => (i === index ? { ...r, [field]: this.asStr(value) } : r)));
+  }
+
+  private firstBadLine(): string | null {
+    for (const l of this.stagedLines()) {
+      const cost = Number(l.unitCost);
+      if (!(Number(l.qty) > 0)) return `Enter how many of ${l.productLabel} were delivered.`;
+      if (l.unitCost === '' || !(cost >= 0)) return `Enter what ${l.productLabel} cost.`;
+      if (cost === 0 && !l.note) return `${l.productLabel} has no cost. Remove it and add it again with a note.`;
+    }
+    return null;
+  }
+
+  // ── Scanning one after another ─────────────────────────────────────────────
+
+  /**
+   * Enter in the item box. A scanner types the barcode and presses Enter before the search has
+   * answered, so look it up now; one answer is taken straight away and the cursor goes to the
+   * quantity. Enter there adds the item and comes back here.
+   */
+  onProductEnter(event: Event): void {
+    event.preventDefault();
+    const q = this.productSearchQ().trim();
+    const companyId = this.selectedCompanyId();
+    if (!q || !companyId || this.selectedProduct()) return;
+    this.productSearchError.set(null);
+    this.productService.list(companyId, q, 0, 10).subscribe({
+      next: ({ rows }) => {
+        if (this.productSearchQ().trim() !== q) return;
+        const found = rows.filter((r) => r.status !== 'ARCHIVED');
+        const exact = found.filter((r) => r.code === q);
+        const one = found.length === 1 ? found[0] : exact.length === 1 ? exact[0] : null;
+        if (one) {
+          this.selectProduct(one);
+          if (!this.asStr(this.newLineQty())) this.newLineQty.set('1');
+          this.focus('drQty');
+        } else {
+          this.productResults.set(found);
+          if (found.length === 0) this.productSearchError.set(`Nothing found for "${q}".`);
+        }
+      },
+      error: (err: unknown) => this.productSearchError.set(this.searchMessage(err, 'items')),
+    });
+  }
+
+  private focus(id: string): void {
+    setTimeout(() => {
+      const el = document.getElementById(id) as HTMLInputElement | null;
+      el?.focus();
+      if (id === 'drQty') el?.select();
+    });
+  }
+
   // ── Submit ─────────────────────────────────────────────────────────────────
 
   submit(): void {
@@ -431,6 +530,9 @@ export class DirectGoodsReceiptComponent {
     if (!companyUid) { this.formError.set('Select the company this delivery belongs to.'); return; }
     if (!supplier) { this.formError.set('Select the supplier who delivered these goods.'); return; }
     if (this.stagedLines().length === 0) { this.formError.set('Add at least one item to receive.'); return; }
+
+    const bad = this.firstBadLine();
+    if (bad) { this.formError.set(bad); return; }
 
     const lines: DirectGoodsReceiptLineRequest[] = this.stagedLines().map((l) => {
       const line: DirectGoodsReceiptLineRequest = {

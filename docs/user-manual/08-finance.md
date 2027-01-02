@@ -791,6 +791,10 @@ Navigate to **Accounting > AP Opening Balance** (`/admin/ap/opening-balance`). P
 
 ---
 
+### Who Do We Owe
+
+Navigate to **Accounting > Who Do We Owe** (`/admin/ap/owed`). Permission required: `AP.VIEW`. One line per supplier you owe, oldest debt first, with the total at the foot and a link to pay. Use AP Ageing below when you need the debts split by age or at an earlier date.
+
 ### AP Ageing
 
 Navigate to **Accounting > AP Ageing** (`/admin/ap/ageing`). Permission required: `AP.VIEW`.
@@ -932,6 +936,21 @@ To move funds between two accounts, navigate to **Accounting > Cash Transfer** (
 View the transfers list at **Accounting > Transfers** (`/admin/cash/transfers`, headed **Cash Transfers**): **Transfer #**, **Date**, **From Account**, **To Account**, **Amount** and **Ref**. Open one to see its detail, including a **View Journal** link.
 
 ---
+
+### Record Expense
+
+The quick way to record rent, wages, electricity, water, internet, transport and other running costs. You do not need to know any account codes.
+
+Navigate to **Accounting > Record Expense** (`/admin/cash/expenses/record`). Permission required: `CASH.ENTRY.RECORD`. The list of recent expenses also needs `CASH.VIEW`.
+
+1. Choose **what it was for**.
+2. Enter **how much** was paid. Add the VAT in it only if you can claim it.
+3. Choose where it was **paid from** and the date.
+4. Add a note if it helps, and record it.
+
+**Repeat** beside a recent expense copies it into the form with today's date. Nothing is recorded until you press the button. The same expense recorded twice within two minutes is refused.
+
+Cash taken from the till during a shift is recorded on the till instead, so the drawer still balances. For anything not in the list, such as bank charges or money received, use a direct entry as below.
 
 ### Direct Cash/Bank Entries
 

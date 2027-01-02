@@ -5,6 +5,7 @@ import { SessionStore } from '../../../core/auth/session.store';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CreateTenantRequest, TenantSummary } from './tenant.model';
 import { TenantService } from './tenant.service';
+import { SetupCheckService, TenantHealth } from '../setup-check/setup-check.service';
 import { SubscriptionService } from './subscription.service';
 import { PlanCode, PlanDefinition, stageLabel, stageTagClass } from './subscription.model';
 import { BrandThemeService } from '../../../core/theme/brand-theme.service';
@@ -30,11 +31,15 @@ export class TenantListComponent {
   private readonly auth = inject(AuthService);
   private readonly subscriptions = inject(SubscriptionService);
   private readonly brand = inject(BrandThemeService);
+  private readonly setupCheck = inject(SetupCheckService);
   readonly stageLabel = stageLabel;
   readonly stageTagClass = stageTagClass;
 
   readonly tenants = signal<TenantSummary[]>([]);
   readonly state = signal<'loading' | 'ready' | 'error'>('loading');
+  /** By tenant uid (ADR-0094). Read apart from the list, which does not wait for it. */
+  readonly health = signal<Record<string, TenantHealth>>({});
+  readonly healthFailed = signal(false);
   readonly canSuspend = computed(() => this.session.hasPermission('ORG.SUSPEND'));
 
   // ── Filter (client-side; the list is every tenant on the server) ──
@@ -187,8 +192,17 @@ export class TenantListComponent {
       next: (rows) => {
         this.tenants.set(rows);
         this.state.set('ready');
+        this.loadHealth();
       },
       error: () => this.state.set('error'),
+    });
+  }
+
+  private loadHealth(): void {
+    this.healthFailed.set(false);
+    this.setupCheck.tenants().subscribe({
+      next: (rows) => this.health.set(Object.fromEntries(rows.map((h) => [h.organisationUid, h]))),
+      error: () => this.healthFailed.set(true),
     });
   }
 

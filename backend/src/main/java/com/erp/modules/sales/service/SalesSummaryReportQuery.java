@@ -5,7 +5,6 @@ import com.erp.modules.sales.domain.dto.SalesSummaryReportDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryRowDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryTotalsDto;
 import com.erp.modules.sales.domain.enums.SalesSummaryGroupBy;
-import com.erp.modules.stock.service.RecipeUse;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.BranchReadScope;
@@ -379,24 +378,6 @@ public class SalesSummaryReportQuery {
         return result;
     }
 
-    /**
-     * Goods that are not kept in stock and are no recipe move nothing when sold, so the sale records
-     * no cost (ADR-0091). Counted as unknown, like stock that was never costed: a zero would show the
-     * whole sale as profit. Left out: services (their cost is none), recipe dishes and kits (their
-     * ingredients carry the cost, by today's recipe or by the note on the movement when the recipe has
-     * gone since) and lines given free or at no price, which add no margin.
-     */
-    private static String noCostRecorded(String docUid) {
-        return " AND l.net_amount > 0 AND p.type = 'GOODS' AND p.stockable = FALSE"
-                + " AND NOT EXISTS (SELECT 1 FROM product_components pc"
-                + " WHERE pc.composed_product_id = p.id)"
-                + " AND NOT EXISTS (SELECT 1 FROM boms bm"
-                + " WHERE bm.parent_product_id = p.id AND bm.status = 'ACTIVE')"
-                + " AND NOT EXISTS (SELECT 1 FROM stock_movements sm WHERE sm.company_id = i.company_id"
-                + " AND sm.source_document_uid = " + docUid
-                + " AND (sm.product_id = l.product_id OR " + RecipeUse.SQL_DISH_ID + " = l.product_id))";
-    }
-
     private void addItemsWithNoCostRecorded(Map<String, Cogs> cogs, Grouping g, ZoneId zone,
                                             Long companyId, OffsetDateTime from, OffsetDateTime to,
                                             NamedRef branch, BranchReadScope scope) {
@@ -417,12 +398,12 @@ public class SalesSummaryReportQuery {
                 + " JOIN products p ON p.id = l.product_id" + g.join()
                 + " WHERE i.company_id = ? AND i.status = 'FINALISED'"
                 + " AND i.finalised_at >= ? AND i.finalised_at < ?" + branchSql
-                + noCostRecorded(DeliveryInvoiceCostSql.ISSUE_DOC_UID) + " GROUP BY 1";
+                + NoCostSql.noCostRecorded(DeliveryInvoiceCostSql.ISSUE_DOC_UID) + " GROUP BY 1";
         // A return takes the sale back in its own window, so its cost is unknown there too.
         String returned = "SELECT " + g.returnKeyExpr() + " AS gkey, COUNT(*) AS items "
                 + PosReturnSql.RETURNED_FROM + " JOIN products p ON p.id = l.product_id" + g.join()
                 + " WHERE rt.company_id = ? AND rt.created_at >= ? AND rt.created_at < ?" + branchSql
-                + noCostRecorded("rt.uid") + " GROUP BY 1";
+                + NoCostSql.noCostRecorded("rt.uid") + " GROUP BY 1";
         for (String sql : List.of(sold, returned)) {
             jdbc.query(sql, rs -> {
                 String key = rs.getString("gkey");

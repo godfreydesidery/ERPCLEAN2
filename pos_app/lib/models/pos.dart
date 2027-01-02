@@ -172,6 +172,8 @@ class PosSession {
     this.needsVarianceReason = false,
     this.varianceReason,
     this.counts = const [],
+    this.checksCounts = false,
+    this.countWarnings = const [],
   });
 
   final String id;
@@ -212,6 +214,13 @@ class PosSession {
 
   /// What was counted at close, per payment type.
   final List<SessionCount> counts;
+
+  /// The server can look at a count before the shift is closed (ERP ADR-0092).
+  final bool checksCounts;
+
+  /// What looks wrong in the count of a shift waiting to be reconciled. Sent
+  /// only to someone who may reconcile.
+  final List<CountWarning> countWarnings;
 
   /// False only for [PosSession.fromOpenTill] — a shift resumed without ever
   /// reading the session. The uid and the OPEN status are the till's own facts
@@ -271,7 +280,32 @@ class PosSession {
         needsVarianceReason: asBool(j['needsVarianceReason']),
         varianceReason: asStr(j['varianceReason']),
         counts: SessionCount.listFrom(j['counts']),
+        checksCounts: j.containsKey('countWarnings'),
+        countWarnings: asList(j['countWarnings'], CountWarning.fromJson),
       );
+}
+
+/// Something that looks wrong in a cash count (ERP ADR-0092). It only warns.
+class CountWarning {
+  const CountWarning({required this.code, required this.message, this.types = const [], this.amount});
+
+  factory CountWarning.fromJson(Map<String, dynamic> j) => CountWarning(
+        code: asStrOr(j['code']),
+        message: asStrOr(j['message']),
+        types: [
+          for (final v in (j['tenderTypes'] as List? ?? const []))
+            if (TenderType.values.any((t) => t.wire == asStr(v)))
+              TenderType.fromWire(asStr(v)),
+        ],
+        amount: asNum(j['amount']),
+      );
+
+  final String code;
+
+  /// The server's English, for a code this till does not know.
+  final String message;
+  final List<TenderType> types;
+  final double? amount;
 }
 
 /// How many of one note or coin were counted.

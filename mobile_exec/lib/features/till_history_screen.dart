@@ -180,11 +180,19 @@ class _SessionScreenState extends State<_SessionScreen> {
   bool _busy = false;
 
   Future<void> _reconcile() async {
+    setState(() => _busy = true);
+    final now = await AppScope.of(context)
+        .operations
+        .sessionByUid(widget.session.uid);
+    if (!mounted) return;
+    setState(() => _busy = false);
+    final warnings = [for (final w in now?.countWarnings ?? const []) '$w\n\n'];
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Reconcile this till?'),
         content: Text(
+          '${warnings.join()}'
           '${widget.session.variance == null ? 'The difference' : overShort(widget.session.variance)} '
           'is posted to the books. This is final.',
         ),

@@ -14,6 +14,11 @@ class _Sessions implements SessionService {
   final Map<String, dynamic> answer;
 
   @override
+  Future<List<CountWarning>> checkCount(String uid, double countedCash,
+          {List<SessionCount>? counts}) async =>
+      const [];
+
+  @override
   Future<PosSession> close(String uid, double countedCash,
           {String? notes, List<SessionCount>? counts}) async =>
       PosSession.fromJson(answer);

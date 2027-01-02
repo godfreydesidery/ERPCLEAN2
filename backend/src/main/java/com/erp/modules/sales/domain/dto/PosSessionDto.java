@@ -53,5 +53,10 @@ public record PosSessionDto(
         /** Whether reconciling needs a reason; null for a caller who may not reconcile. */
         Boolean needsVarianceReason,
         /** Whether cash is counted note by note at close; here because a cashier cannot read settings. */
-        boolean countByDenomination
+        boolean countByDenomination,
+        /**
+         * ADR-0092: what looks wrong in the count of a shift waiting to be reconciled. Empty when
+         * nothing does; null on list rows, in any other status, and for a caller who may not reconcile.
+         */
+        java.util.List<SessionCountWarningDto> countWarnings
 ) {}

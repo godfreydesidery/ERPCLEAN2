@@ -145,6 +145,12 @@ export class IncomeStatementComponent implements OnInit {
       });
   }
 
+  /** No running cost at all in the period: net profit is then only the margin on what was sold. */
+  noExpensesRecorded(): boolean {
+    const expenses = this.sectionByKey('OPERATING_EXPENSES');
+    return !!this.statement() && +(expenses?.subtotal.current ?? 0) === 0;
+  }
+
   sectionByKey(key: string): StatementSectionDto | undefined {
     return this.statement()?.sections.find((s) => s.sectionKey === key);
   }

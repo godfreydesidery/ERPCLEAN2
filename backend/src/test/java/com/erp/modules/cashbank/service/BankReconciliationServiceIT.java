@@ -94,7 +94,8 @@ class BankReconciliationServiceIT extends PostgresIntegrationTest {
                 rootId, "rcn_root", true, company.getId(), branch.getId(), null));
 
         chartOfAccountService.seedDefaults(company.getId());
-        fiscalCalendarService.seedCurrentYear(company.getId());
+        // Last year too: in January these tests date documents in it.
+        fiscalCalendarService.ensureCurrentAndNextYear(company.getId(), LocalDate.now().minusYears(1));
         glConfigService.seedDefaults(company.getId());
 
         String bankGlUid = glAccountRepo.findByCompanyIdAndAccountCode(company.getId(), "1100")

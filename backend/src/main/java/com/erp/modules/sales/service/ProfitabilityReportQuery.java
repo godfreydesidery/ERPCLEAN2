@@ -554,6 +554,12 @@ public class ProfitabilityReportQuery {
                 docMoveMapper(),
                 params.toArray());
         mergeInto(result, attributed(returnedLines, reversals), BigDecimal.ONE.negate());
+
+        // ADR-0093: goods not kept in stock and without a recipe moved nothing, so there is no cost
+        // to find. Unknown, never zero.
+        NoCostSql.linesByProduct(jdbc, companyId, from, to, filterSql, filterParams)
+                .forEach((productId, count) -> result.merge(productId, new Cogs(BigDecimal.ZERO, count),
+                        (x, y) -> new Cogs(x.value(), x.unvaluedMovements() + y.unvaluedMovements())));
         return result;
     }
 
@@ -666,7 +672,10 @@ public class ProfitabilityReportQuery {
                 unknownCost++;
             }
         }
-        return new ProfitabilityTotalsDto(qty, gross, vat, net, cost, profit, unknownCost);
+        // No row has a known cost: the totals are unknown too, not 0.00.
+        boolean nothingKnown = unknownCost > 0 && unknownCost == rows.size();
+        return new ProfitabilityTotalsDto(qty, gross, vat, net, nothingKnown ? null : cost,
+                nothingKnown ? null : profit, unknownCost);
     }
 
     private static BigDecimal zeroIfNull(BigDecimal v) {

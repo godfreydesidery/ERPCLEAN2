@@ -4,7 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, map, merge, skip, Subject, switchMap } from 'rxjs';
+import { catchError, debounceTime, distinctUntilChanged, map, merge, of, skip, Subject, switchMap } from 'rxjs';
 import { PageMeta } from '../../../core/api/api-response.model';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
@@ -18,7 +18,7 @@ import { PaginatorComponent } from '../../../shared/paginator/paginator.componen
 import { UserService } from '../user/user.service';
 import { PosService } from './pos.service';
 import type { PosSessionPage } from './pos.service';
-import { OpenSessionRequest, PosSessionDto, PosSessionStatus, PosTillDto } from './models/pos.model';
+import { LastTillCountDto, OpenSessionRequest, PosSessionDto, PosSessionStatus, PosTillDto } from './models/pos.model';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -27,6 +27,9 @@ const DEFAULT_SIZE = 20;
 
 /** A shift open longer than this was forgotten. The server's alert uses the same figure. */
 const LEFT_OPEN_HOURS = 24;
+
+/** A closed shift nobody has reconciled for this many days is marked. */
+const WAITING_DAYS = 2;
 
 /** '' = every status. */
 type StatusFilter = PosSessionStatus | '';
@@ -101,6 +104,8 @@ export class PosSessionListComponent {
   readonly newOpeningFloat = signal('0.00');
   readonly opening = signal(false);
   readonly openError = signal<string | null>(null);
+  /** ADR-0092: cash the last shift left on the chosen till, offered as the opening float. */
+  readonly lastCount = signal<LastTillCountDto | null>(null);
 
   /** uid → how long, for the shifts on this page that were left open. */
   readonly leftOpen = computed<Record<string, string>>(() => {
@@ -111,6 +116,16 @@ export class PosSessionListComponent {
       if (hours >= LEFT_OPEN_HOURS) {
         out[s.uid] = hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
       }
+    }
+    return out;
+  });
+  /** uid → how long, for the closed shifts on this page still waiting to be reconciled. */
+  readonly waiting = computed<Record<string, string>>(() => {
+    const now = Date.now();
+    const out: Record<string, string> = {};
+    for (const s of this.rows()) {
+      const days = s.status === 'CLOSED' && s.closedAt ? Math.floor((now - Date.parse(s.closedAt)) / 86_400_000) : 0;
+      if (days >= WAITING_DAYS) out[s.uid] = `${days} days`;
     }
     return out;
   });
@@ -162,8 +177,24 @@ export class PosSessionListComponent {
           this.state.set(err instanceof HttpErrorResponse && err.status === 403 ? 'forbidden' : 'error'),
       });
 
+    toObservable(this.newTillUid)
+      .pipe(
+        distinctUntilChanged(),
+        switchMap((uid) => {
+          this.lastCount.set(null);
+          return uid ? this.posService.lastTillCount(uid).pipe(catchError(() => of(null))) : of(null);
+        }),
+        takeUntilDestroyed(),
+      )
+      .subscribe((last) => this.lastCount.set(last ?? null));
+
     this.loadCompanies();
     this.loadCashierNames();
+  }
+
+  useLastCount(): void {
+    const last = this.lastCount();
+    if (last) this.newOpeningFloat.set(String(last.countedCashAmount));
   }
 
   /** Best-effort user directory for the Cashier column. Silent on failure. */

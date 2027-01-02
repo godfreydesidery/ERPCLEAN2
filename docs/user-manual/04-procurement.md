@@ -424,6 +424,16 @@ Navigate to **Purchasing › Receive Without Order** (`/admin/goods-receipts/dir
 3. Click **Add item**. The item joins the **Items on this delivery** table (Item, Unit, Qty, Unit cost, Line total, Note) with a running **Total**. Use **Remove** to take a line off. Repeat for each item.
 4. Click **Receive into stock**. The goods receipt (GRN-####) is created with its backing order, stock increases at your branch, and the ratification request is raised.
 
+**Quicker ways to fill it in.** **Copy their last delivery** brings in the items, quantities and costs of this supplier's last delivery without an order; change or remove lines before you receive. With a barcode scanner, scan into **Item** and the item is chosen with a quantity of 1. Quantities and costs can be changed in the table.
+
+**Did you pay for these goods?** An open goods receipt asks this of people who may enter and match supplier bills.
+
+- **Paid now** records the supplier's bill and opens the payment screen for it.
+- **Pay later** records the bill, so it shows in **Who Do We Owe**.
+- **Bill comes later** records nothing. Come back to the receipt when the bill arrives.
+
+Goods already on a bill show its number instead. If a manager must approve the delivery first, the bill is recorded and can be paid after that.
+
 ### 4.6 Print a goods received note
 
 On a RECEIVED or VOID receipt, click **Print PDF** (requires `DOCUMENT.RENDER`). The goods received note lists each line with its item code, description, quantity, **cost price**, **selling price** (from the company's default price list), the **previous cost price** (from the last earlier receipt of the same item), the **margin** that cost and selling price imply, and the line amount, with a VAT summary at the foot. A negative margin is printed as it is — that is exactly what a buyer checking the delivery wants to see. Pack lines compare the pack cost with the pack price.

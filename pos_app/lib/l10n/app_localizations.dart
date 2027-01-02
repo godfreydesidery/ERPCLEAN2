@@ -10316,6 +10316,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Points taken back'**
   String get ptsTakenBack;
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'Check your count'**
+  String get countWarnTitle;
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'The cash is over by {amount}, exactly the amount this shift took by {types}. Count only the cash in the drawer.'**
+  String countWarnOtherInCash(String amount, String types);
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'The cash and {types} are the same amount, {amount}. Count only the cash in the drawer.'**
+  String countWarnSameAsOther(String types, String amount);
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'The shift before this one counted {amount} on this till. Cash left from that shift belongs in the opening float, not in this shift\'s sales.'**
+  String countWarnLastCount(String amount);
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'This shift took money by {types}, but you did not enter the total.'**
+  String countWarnNotCounted(String types);
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'Go back and check'**
+  String get countWarnBack;
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'Close anyway'**
+  String get countWarnCloseAnyway;
+
+  /// where: Close or reconcile a shift > count warning
+  ///
+  /// In en, this message translates to:
+  /// **'Reconciling books the whole difference as cash over or short.'**
+  String get countWarnReconcile;
+
+  /// where: Open shift > opening float
+  ///
+  /// In en, this message translates to:
+  /// **'The last shift on this till counted {amount}. Is it still in the drawer?'**
+  String shiftLastCount(String amount);
+
+  /// where: Open shift > opening float
+  ///
+  /// In en, this message translates to:
+  /// **'Use as opening float'**
+  String get shiftUseLastCount;
 }
 
 class _AppLocalizationsDelegate

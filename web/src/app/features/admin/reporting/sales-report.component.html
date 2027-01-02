@@ -236,7 +236,7 @@
                   <td class="num mono">{{ fmtMoney(r.totals.vat) }}</td>
                   @if (r.costVisible !== false) {
                   <td class="num mono">
-                    {{ fmtMoney(r.totals.margin) }}@if (r.totals.marginRowsUnknown > 0) {<span aria-hidden="true">&nbsp;*</span>}
+                    {{ r.totals.margin === null ? '—' : fmtMoney(r.totals.margin) }}@if (r.totals.marginRowsUnknown > 0) {<span aria-hidden="true">&nbsp;*</span>}
                   </td>
                   }
                   <td class="num mono">{{ fmtMoney(r.totals.amount) }}</td>
@@ -249,10 +249,10 @@
               * The margin total covers only part of these sales. It leaves out
               {{ r.totals.marginRowsUnknown }}
               {{ r.totals.marginRowsUnknown === 1 ? 'product' : 'products' }}
-              marked <em>not costed</em>: that stock was sold before any cost was recorded for it,
-              so the profit on those sales cannot be calculated. Give those products a cost — by
-              receiving stock at a cost, or setting an opening cost — and they will be included
-              from then on.
+              marked <em>not costed</em>: no cost was recorded when they were sold, so the profit on
+              those sales cannot be calculated. Goods kept in stock need a cost: receive them at a
+              cost, or set an opening cost. Goods not kept in stock need to be switched to stock, or
+              given a recipe. They will be included from then on.
             </p>
           }
         }

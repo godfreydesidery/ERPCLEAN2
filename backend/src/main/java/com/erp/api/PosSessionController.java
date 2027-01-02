@@ -2,6 +2,7 @@ package com.erp.api;
 
 import com.erp.modules.sales.domain.dto.AuthorisedReadRequest;
 import com.erp.modules.sales.domain.dto.CloseSessionRequest;
+import com.erp.modules.sales.domain.dto.LastTillCountDto;
 import com.erp.modules.sales.domain.dto.OpenSessionRequest;
 import com.erp.modules.sales.domain.dto.PosExpenseRequest;
 import com.erp.modules.sales.domain.dto.PosPayoutDto;
@@ -11,6 +12,7 @@ import com.erp.modules.sales.domain.dto.PosSessionDto;
 import com.erp.modules.sales.domain.dto.PosTopUpDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
 import com.erp.modules.sales.domain.dto.SafeCashRequest;
+import com.erp.modules.sales.domain.dto.SessionCountWarningDto;
 import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
 import com.erp.modules.sales.domain.dto.TipBalanceDto;
 import com.erp.modules.sales.domain.dto.TipPayoutRequest;
@@ -215,6 +217,27 @@ public class PosSessionController {
     public PosSessionDto close(@PathVariable String uid,
                                 @Valid @RequestBody CloseSessionRequest request) {
         return sessionService.closeSession(uid, request);
+    }
+
+    /**
+     * Looks at a count before the shift is closed with it and answers what seems wrong, if anything
+     * (ADR-0092). Takes the body of the close, changes nothing and never refuses an odd count.
+     */
+    @PostMapping("/uid/{uid}/count-check")
+    @PreAuthorize("@perm.scoped(#uid,'possession','POS.SESSION.CLOSE')")
+    public List<SessionCountWarningDto> checkCount(@PathVariable String uid,
+                                                   @Valid @RequestBody CloseSessionRequest request) {
+        return sessionService.checkCount(uid, request);
+    }
+
+    /**
+     * The cash last counted on a till, offered as the opening float of the next shift (ADR-0092).
+     * Nothing when it was nil or has been taken to the bank.
+     */
+    @GetMapping("/last-count")
+    @PreAuthorize("@perm.has('POS.SESSION.OPEN')")
+    public LastTillCountDto lastTillCount(@RequestParam String tillUid) {
+        return sessionService.lastTillCount(tillUid);
     }
 
     /** X-read: non-resetting summary, valid while the session is OPEN or CLOSED. */

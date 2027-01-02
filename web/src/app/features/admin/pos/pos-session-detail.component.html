@@ -560,10 +560,20 @@
                 @if (closeError(); as msg) {
                   <p class="text-danger small mt-2 mb-2" role="alert">{{ msg }}</p>
                 }
+                @if (countWarnings().length > 0) {
+                  <div class="alert alert-warning mt-3 mb-2" role="alert">
+                    <strong>Check your count</strong>
+                    <ul class="mb-0 mt-1 ps-3">
+                      @for (w of countWarnings(); track w.code) { <li>{{ w.message }}</li> }
+                    </ul>
+                  </div>
+                }
                 <button type="submit" class="btn btn-danger" [disabled]="closing()">
                   @if (closing()) {
                     <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
                     Closing…
+                  } @else if (countWarnings().length > 0) {
+                    Close anyway
                   } @else {
                     Close Session
                   }
@@ -580,6 +590,15 @@
               <h2>Reconcile Session</h2>
             </div>
             <div class="erp-card__body">
+              @if (s.countWarnings?.length) {
+                <div class="alert alert-warning" role="status">
+                  <strong>Check this count before you reconcile</strong>
+                  <ul class="mb-0 mt-1 ps-3">
+                    @for (w of s.countWarnings; track w.code) { <li>{{ w.message }}</li> }
+                  </ul>
+                  <p class="small mb-0 mt-1">Reconciling books the whole difference as cash over or short.</p>
+                </div>
+              }
               <form id="reconcileForm" (ngSubmit)="reconcile()" aria-label="Reconcile session">
                 <div class="erp-form-grid">
                   @if (showVarianceReason()) {

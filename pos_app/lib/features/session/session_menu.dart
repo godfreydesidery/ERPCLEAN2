@@ -28,6 +28,7 @@ import '../../state/parked_sale_store.dart';
 import '../../state/providers.dart';
 import '../../state/receipt_journal.dart';
 import '../../state/sold_out_store.dart';
+import '../../widgets/count_warnings.dart';
 import '../../widgets/ui.dart';
 import '../auth/approval_dialog.dart';
 import '../offline/sync_sheet.dart';
@@ -825,6 +826,7 @@ class _SessionDrawer extends ConsumerWidget {
           sessionUid: uid,
           currency: app.currency,
           countsByType: shift?.supportsCounts ?? false,
+          checksCounts: shift?.checksCounts ?? false,
           byNoteAndCoin: shift?.countByDenomination ?? false),
     );
   }
@@ -2031,8 +2033,12 @@ class _CloseDialog extends ConsumerStatefulWidget {
     required this.currency,
     this.countsByType = false,
     this.byNoteAndCoin = false,
+    this.checksCounts = false,
   });
   final String sessionUid;
+
+  /// The server can look at the count first (ERP ADR-0092).
+  final bool checksCounts;
   final String currency;
 
   /// The server takes a count per payment type (ERP ADR-0084 A-5).
@@ -2101,9 +2107,22 @@ class _CloseDialogState extends ConsumerState<_CloseDialog> {
       }
     }
     setState(() => _busy = true);
+    final sessions = ref.read(sessionServiceProvider);
+    if (widget.checksCounts) {
+      final warnings = await sessions.checkCount(widget.sessionUid, counted,
+          counts: _counts(counted));
+      if (!mounted) return;
+      if (warnings.isNotEmpty) {
+        setState(() => _busy = false);
+        if (!await confirmCount(context, warnings, widget.currency) ||
+            !mounted) {
+          return;
+        }
+        setState(() => _busy = true);
+      }
+    }
     try {
-      final s = await ref
-          .read(sessionServiceProvider)
+      final s = await sessions
           .close(widget.sessionUid, counted, counts: _counts(counted));
       ref.read(appControllerProvider.notifier).updateShift(s);
       setState(() {
@@ -2441,6 +2460,13 @@ class _ReconcileDialogState extends ConsumerState<_ReconcileDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(context.l10n.sessionReconcileBody),
+              if (widget.shift?.countWarnings.isNotEmpty ?? false) ...[
+                const SizedBox(height: 12),
+                CountWarningBox(
+                    warnings: widget.shift!.countWarnings,
+                    currency: widget.currency,
+                    note: context.l10n.countWarnReconcile),
+              ],
               if (_takesReason) ...[
                 if (widget.shift!.varianceAmount != null) ...[
                   const SizedBox(height: 12),

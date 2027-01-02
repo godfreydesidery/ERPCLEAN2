@@ -198,6 +198,8 @@ export class RecordPaymentComponent {
     const qp = this.route.snapshot?.queryParamMap;
     const billUid = qp?.get('billUid') ?? '';
     const supplierUid = qp?.get('supplierUid') ?? '';
+    // ADR-0093: goods paid for on the spot were almost always paid for in cash.
+    if (qp?.get('tender') === 'CASH') this.tenderType.set('CASH');
     if (billUid) {
       this.apService.getBill(billUid).subscribe({
         next: (bill) => {

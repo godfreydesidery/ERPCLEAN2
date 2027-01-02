@@ -63,6 +63,7 @@ import com.erp.modules.sales.domain.dto.PosTillDto;
 import com.erp.modules.sales.domain.dto.ReconcileSessionRequest;
 import com.erp.modules.sales.domain.dto.SafeCashRequest;
 import com.erp.modules.sales.domain.dto.SalesInvoiceDto;
+import com.erp.modules.sales.domain.dto.SessionCountWarningDto;
 import com.erp.modules.sales.domain.dto.UpdatePosTillRequest;
 import com.erp.modules.sales.domain.dto.UpdateSalesSettingsRequest;
 import com.erp.modules.sales.domain.dto.XReadDto;
@@ -356,6 +357,71 @@ class PosTillCashControlsIT extends PostgresIntegrationTest {
                 .satisfies(c -> assertThat(c.systemAmount()).isEqualByComparingTo("1180"));
     }
 
+    /** ADR-0092: the card sale is counted as cash. Only a person who may reconcile is told so. */
+    @Test
+    void countCheck_findsCardMoneyInTheCash_withoutTellingABlindCashier() throws Exception {
+        sell(tender(TenderType.CASH, "1180"));
+        sell(tender(TenderType.CARD, "1180"));
+        // 500 float + 1,180 cash + 1,180 card
+        var counts = List.of(count(TenderType.CASH, "2860"), count(TenderType.CARD, "1180"));
+        setCtx(cashier);
+        assertThat(check("2860", counts)).as("the cashier must not learn the count is wrong").isEmpty();
+        assertThat(check("1680", counts("1680"))).as("nor that it is right, but the card was not counted")
+                .containsExactly(SessionCountWarningDto.Code.OTHER_MONEY_NOT_COUNTED);
+        setCtx(manager);
+        assertThat(check("2860", counts))
+                .containsExactly(SessionCountWarningDto.Code.OTHER_MONEY_IN_CASH);
+        assertThat(check("1680", List.of(count(TenderType.CASH, "1680"), count(TenderType.CARD, "1180"))))
+                .isEmpty();
+
+        // Through the endpoint, as the cashier, and nothing was closed by asking.
+        mockMvc.perform(post("/api/v1/pos/sessions/uid/" + sessionUid + "/count-check")
+                        .header("Authorization", "Bearer " + token(cashier))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"countedCashAmount\":1180,\"counts\":["
+                                + "{\"tenderType\":\"CASH\",\"amount\":1180},"
+                                + "{\"tenderType\":\"CARD\",\"amount\":1180}]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.data[0].code").value("SAME_AS_OTHER_COUNT"));
+        close("2860", counts);
+        setCtx(cashier);
+        assertThat(sessionService.getSessionByUid(sessionUid).countWarnings()).isNull();
+        setCtx(manager);
+        assertThat(sessionService.getSessionByUid(sessionUid).countWarnings()).singleElement()
+                .satisfies(w -> assertThat(w.amount()).isEqualByComparingTo("1180"));
+        sessionService.reconcileSession(sessionUid, new ReconcileSessionRequest("Card slip in the count"));
+        assertThat(sessionService.getSessionByUid(sessionUid).countWarnings()).isNull();
+    }
+
+    /** ADR-0092: the last count is offered as the next float, and recognised when it is left out. */
+    @Test
+    void theLastCount_isOfferedAsTheFloat_untilItIsBanked_andIsSpottedInTheNextCount() {
+        setCtx(cashier);
+        assertThat(sessionService.lastTillCount(till.uid())).as("the first shift").isNull();
+        close("2000", null);
+        setCtx(cashier);
+        assertThat(sessionService.lastTillCount(till.uid()).countedCashAmount())
+                .isEqualByComparingTo("2000");
+        String first = sessionUid;
+        sessionUid = sessionService.openSession(
+                new OpenSessionRequest(till.uid(), BigDecimal.ZERO)).uid();
+        assertThat(check("2000", null)).containsExactly(SessionCountWarningDto.Code.LAST_COUNT_IN_CASH);
+        assertThat(check("1999", null)).isEmpty();
+        sell(tender(TenderType.CASH, "1180"));
+        assertThat(check("3180", null)).as("a blind cashier is not told").isEmpty();
+        setCtx(manager);
+        assertThat(check("3180", null)).containsExactly(SessionCountWarningDto.Code.LAST_COUNT_IN_CASH);
+
+        setCtx(cashier);
+        close("1180", null);
+        setCtx(root);
+        drainOutbox();
+        deposits.record(deposit("SLIP-LAST", List.of(first, sessionUid)));
+        setCtx(cashier);
+        assertThat(sessionService.lastTillCount(till.uid())).as("taken to the bank").isNull();
+    }
+
     @Test
     void anOpenShift_stillTellsTheTillItsFields_withDenominationsOn() throws Exception {
         rules(true, null, null);
@@ -505,6 +571,16 @@ class PosTillCashControlsIT extends PostgresIntegrationTest {
         setCtx(cashier);
         sessionService.closeSession(sessionUid,
                 new CloseSessionRequest(new BigDecimal(counted), null, counts));
+    }
+
+    private List<SessionCountWarningDto.Code> check(String counted, List<CloseSessionRequest.Count> counts) {
+        return sessionService.checkCount(sessionUid,
+                        new CloseSessionRequest(new BigDecimal(counted), null, counts)).stream()
+                .map(SessionCountWarningDto::code).toList();
+    }
+
+    private static List<CloseSessionRequest.Count> counts(String cash) {
+        return List.of(count(TenderType.CASH, cash));
     }
 
     private static CloseSessionRequest.Count count(TenderType type, String amount, Object... notes) {

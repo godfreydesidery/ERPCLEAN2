@@ -1,4 +1,5 @@
 import '../core/api/api_client.dart';
+import '../core/api/api_exception.dart';
 import '../core/json.dart';
 import '../models/enums.dart';
 import '../models/pos.dart';
@@ -200,6 +201,38 @@ class SessionService {
   /// The individual payouts of a session, oldest first (K8).
   Future<List<PosPayout>> listPayouts(String uid) async => asList(
       await _api.get('/pos/sessions/uid/$uid/payouts'), PosPayout.fromJson);
+
+  /// What looks wrong in a count, before the shift is closed with it (ERP
+  /// ADR-0092). A help, not a gate: when it cannot be asked there is nothing to
+  /// warn about, and the close itself reports what is wrong.
+  Future<List<CountWarning>> checkCount(
+    String uid,
+    double countedCash, {
+    List<SessionCount>? counts,
+  }) async {
+    try {
+      return asList(
+          await _api.post('/pos/sessions/uid/$uid/count-check', body: {
+            'countedCashAmount': countedCash,
+            'counts': ?counts?.map((c) => c.toJson()).toList(),
+          }),
+          CountWarning.fromJson);
+    } on ApiException {
+      return const [];
+    }
+  }
+
+  /// The cash the last shift counted on [tillUid] and nobody banked since. Null
+  /// when there is none or it cannot be asked (an older server).
+  Future<double?> lastTillCount(String tillUid) async {
+    try {
+      final data =
+          await _api.get('/pos/sessions/last-count', query: {'tillUid': tillUid});
+      return data is Map ? asNum(data['countedCashAmount']) : null;
+    } on ApiException {
+      return null;
+    }
+  }
 
   /// [counts] (ERP ADR-0084 A-5) is left out when null: an older server gets
   /// the request it always had. Its CASH amount must equal [countedCash].

@@ -76,6 +76,16 @@ export const ADMIN_ROUTES: Routes = [
       import('./notifications/platform-sending.component').then((m) => m.PlatformSendingComponent),
   },
   {
+    // Each line follows the permission of the screen it links to (ADR-0094); these are all of them.
+    path: 'setup-check',
+    canActivate: [requireAnyPermission(
+      'COMPANY.MANAGE', 'CASH.ACCOUNT.MANAGE', 'SALES.SETTINGS.MANAGE', 'CASH.ENTRY.RECORD',
+      'PRODUCT.MANAGE', 'AP.BILL.ENTER', 'STOCK.COUNT.VIEW', 'USER.VIEW',
+    )],
+    loadComponent: () =>
+      import('./setup-check/setup-check.component').then((m) => m.SetupCheckComponent),
+  },
+  {
     // The tenant administrator's own subscription. Guard == backend @perm.has('COMPANY.MANAGE').
     path: 'my-subscription',
     canActivate: [requirePermission('COMPANY.MANAGE')],
@@ -706,6 +716,12 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('CASH.TRANSFER')],
     loadComponent: () =>
       import('./cashbank/record-transfer.component').then((m) => m.RecordTransferComponent),
+  },
+  {
+    path: 'cash/expenses/record',
+    canActivate: [requirePermission('CASH.ENTRY.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/record-expense.component').then((m) => m.RecordExpenseComponent),
   },
   {
     path: 'cash/entries/record',
@@ -1962,6 +1978,12 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('AR.STATEMENT.VIEW')],
     loadComponent: () =>
       import('./ar/ar-ageing.component').then((m) => m.ArAgeingComponent),
+  },
+  {
+    path: 'ap/owed',
+    canActivate: [requirePermission('AP.VIEW')],
+    loadComponent: () =>
+      import('./ap/who-we-owe.component').then((m) => m.WhoWeOweComponent),
   },
   {
     path: 'ap/ageing',

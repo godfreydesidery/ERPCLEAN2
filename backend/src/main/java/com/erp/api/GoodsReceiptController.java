@@ -3,10 +3,12 @@ package com.erp.api;
 import com.erp.modules.purchases.domain.dto.CreateGoodsReceiptRequest;
 import com.erp.modules.purchases.domain.dto.DirectGoodsReceiptRequest;
 import com.erp.modules.purchases.domain.dto.GoodsReceiptDto;
+import com.erp.modules.purchases.domain.dto.LastReceiptDto;
 import com.erp.modules.purchases.domain.dto.PurchaseCostSuggestionDto;
 import com.erp.modules.purchases.domain.dto.VoidGoodsReceiptRequest;
 import com.erp.modules.purchases.service.DirectGoodsReceiptService;
 import com.erp.modules.purchases.service.GoodsReceiptService;
+import com.erp.modules.purchases.service.LastReceiptQuery;
 import com.erp.modules.purchases.service.PurchaseCostSuggestionService;
 import com.erp.platform.common.api.ApiResponse;
 import com.erp.platform.common.api.PageMeta;
@@ -36,13 +38,16 @@ public class GoodsReceiptController {
     private final GoodsReceiptService service;
     private final DirectGoodsReceiptService directService;
     private final PurchaseCostSuggestionService costSuggestions;
+    private final LastReceiptQuery lastReceipts;
 
     public GoodsReceiptController(GoodsReceiptService service,
                                    DirectGoodsReceiptService directService,
-                                   PurchaseCostSuggestionService costSuggestions) {
+                                   PurchaseCostSuggestionService costSuggestions,
+                                   LastReceiptQuery lastReceipts) {
         this.service = service;
         this.directService = directService;
         this.costSuggestions = costSuggestions;
+        this.lastReceipts = lastReceipts;
     }
 
     /**
@@ -97,6 +102,14 @@ public class GoodsReceiptController {
         return ApiResponse.ok(costSuggestions
                 .suggestUnitCostForDirectReceipt(companyUid, supplierUid, productUid, unitUid)
                 .orElse(null));
+    }
+
+    /** What this supplier delivered last time, to copy into a new direct receipt; null when nothing. */
+    @GetMapping("/direct/last")
+    @PreAuthorize("@perm.scoped(#companyUid, 'company', 'PURCHASE.RECEIVE.DIRECT')")
+    public ApiResponse<LastReceiptDto> lastReceipt(@RequestParam String companyUid,
+                                                   @RequestParam String supplierUid) {
+        return ApiResponse.ok(lastReceipts.lastFrom(companyUid, supplierUid).orElse(null));
     }
 
     /** Get GR by uid. */
