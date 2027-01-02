@@ -14,6 +14,7 @@ import com.erp.modules.iam.service.StepUpAuthService;
 import com.erp.modules.iam.service.UserLookupService;
 import com.erp.modules.sales.domain.dto.AuthorisedReadRequest;
 import com.erp.modules.sales.domain.dto.CloseSessionRequest;
+import com.erp.modules.sales.domain.dto.LastTillCountDto;
 import com.erp.modules.sales.domain.dto.OpenSessionRequest;
 import com.erp.modules.sales.domain.dto.PayoutSubtotalDto;
 import com.erp.modules.sales.domain.dto.PosExpenseRequest;
@@ -30,6 +31,7 @@ import com.erp.modules.sales.domain.dto.TillExpenseReportDto;
 import com.erp.modules.sales.domain.dto.TipBalanceDto;
 import com.erp.modules.sales.domain.dto.TipPayoutRequest;
 import com.erp.modules.sales.domain.dto.SessionReportDto;
+import com.erp.modules.sales.domain.dto.SessionCountWarningDto;
 import com.erp.modules.sales.domain.dto.SessionDepositsDto;
 import com.erp.modules.sales.domain.dto.SessionVouchersDto;
 import com.erp.modules.sales.domain.dto.XReadDto;
@@ -425,7 +427,7 @@ public class PosSessionServiceImpl implements PosSessionService {
         // grows with the page size, for what is three small lookups.
         SessionLabels labels = labelsFor(page.getContent());
         SettleView view = settleView(companyId);
-        return page.map(s -> toDto(s, labels, view, null, null));
+        return page.map(s -> toDto(s, labels, view, null, null, null));
     }
 
     @Override
@@ -966,14 +968,7 @@ public class PosSessionServiceImpl implements PosSessionService {
         session.setUpdatedAt(Instant.now());
         session.setUpdatedBy(actorId());
         if (tillCash != null && req.counts() != null && !req.counts().isEmpty()) {
-            Map<TenderType, BigDecimal> system = new EnumMap<>(TenderType.class);
-            computeTenderSubtotals(session).forEach(t -> system.put(t.tenderType(), t.amount()));
-            // Money received besides the sales: a tip by card is on the card machine's total too.
-            tipsOf(session).forEach((tender, amount) -> system.merge(tender, amount, BigDecimal::add));
-            depositsOf(session).taken()
-                    .forEach(t -> system.merge(t.tenderType(), t.amount(), BigDecimal::add));
-            voucherMoneyOf(session).forEach(
-                    (tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+            Map<TenderType, BigDecimal> system = takings(session);
             system.put(TenderType.CASH, expected);
             tillCash.saveCounts(session, req.counts(), system, actorId());
         }
@@ -982,6 +977,86 @@ public class PosSessionServiceImpl implements PosSessionService {
                 session.getId(), session.getUid())
                 .detail(Map.of("variance", session.getVarianceAmount().toPlainString())));
         return toDto(session);
+    }
+
+    /** What the shift took per payment type, tips, deposits and vouchers sold included. */
+    private Map<TenderType, BigDecimal> takings(PosSession session) {
+        Map<TenderType, BigDecimal> system = new EnumMap<>(TenderType.class);
+        computeTenderSubtotals(session).forEach(t -> system.put(t.tenderType(), t.amount()));
+        // Money received besides the sales: a tip by card is on the card machine's total too.
+        tipsOf(session).forEach((tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+        depositsOf(session).taken()
+                .forEach(t -> system.merge(t.tenderType(), t.amount(), BigDecimal::add));
+        voucherMoneyOf(session).forEach(
+                (tender, amount) -> system.merge(tender, amount, BigDecimal::add));
+        return system;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<SessionCountWarningDto> checkCount(String sessionUid, CloseSessionRequest req) {
+        var session = requireSession(sessionUid);
+        scopeGuard.assertCanActIn(RequestContext.get(), session.getCompanyId());
+        requireOpen(session, session.getStatus());
+
+        // POS-04: a blind cashier gets only the rules that say nothing about the expected cash.
+        BigDecimal variance = maySettle()
+                ? req.countedCashAmount().subtract(expectedCash(session,
+                        computeCashTenderTotal(session), payouts.totalPayoutsForSession(session.getId())))
+                : null;
+        Map<TenderType, BigDecimal> counted = null;
+        if (req.counts() != null) {
+            counted = new EnumMap<>(TenderType.class);
+            for (CloseSessionRequest.Count c : req.counts()) {
+                counted.put(c.tenderType(), c.amount());
+            }
+        }
+        return SessionCountCheck.check(req.countedCashAmount(), variance,
+                session.getOpeningFloatAmount(), takings(session), counted, lastCount(session));
+    }
+
+    /** What the shift before this one counted on the same till; null when there was none. */
+    private BigDecimal lastCount(PosSession session) {
+        return sessions.findFirstByCompanyIdAndPosTillIdAndStatusNotAndOpenedAtLessThanOrderByOpenedAtDescIdDesc(
+                        session.getCompanyId(), session.getPosTillId(), PosSessionStatus.OPEN,
+                        session.getOpenedAt())
+                .map(PosSession::getCountedCashAmount).orElse(null);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public LastTillCountDto lastTillCount(String tillUid) {
+        var till = tills.findByUid(tillUid)
+                .orElseThrow(() -> NotFoundException.of("PosTill", tillUid));
+        scopeGuard.assertCanActIn(RequestContext.get(), till.getCompanyId());
+        if (mobileTillGuard.refusal(till, RequestContext.get()) != null) {
+            return null; // this caller cannot open it anyway
+        }
+        return sessions.findFirstByCompanyIdAndPosTillIdAndStatusNotAndOpenedAtLessThanOrderByOpenedAtDescIdDesc(
+                        till.getCompanyId(), till.getId(), PosSessionStatus.OPEN, Instant.now())
+                .filter(s -> s.getCountedCashAmount() != null && s.getCountedCashAmount().signum() > 0)
+                .filter(s -> tillCash == null || !tillCash.banked(s))
+                .map(s -> new LastTillCountDto(s.getSessionNumber(),
+                        s.getClosedAt() == null ? null : s.getClosedAt().toString(),
+                        s.getCountedCashAmount()))
+                .orElse(null);
+    }
+
+    /** The same check for the person about to reconcile, before the difference is posted. */
+    private List<SessionCountWarningDto> countWarnings(PosSession s, List<PosSessionCountDto> counts,
+            com.erp.modules.sales.domain.dto.LateSyncedSalesDto late) {
+        if (s.getStatus() != PosSessionStatus.CLOSED || s.getCountedCashAmount() == null
+                || s.getVarianceAmount() == null || !maySettle()) {
+            return null;
+        }
+        // Late offline cash was in the drawer, so what it explains is not a difference any more.
+        BigDecimal variance = late != null && late.adjustedVarianceAmount() != null
+                ? late.adjustedVarianceAmount() : s.getVarianceAmount();
+        Map<TenderType, BigDecimal> counted = new EnumMap<>(TenderType.class);
+        counts.forEach(c -> counted.put(c.tenderType(), c.amount()));
+        return SessionCountCheck.check(s.getCountedCashAmount(), variance, s.getOpeningFloatAmount(),
+                        takings(s), counted, lastCount(s)).stream()
+                .filter(w -> w.code() != SessionCountWarningDto.Code.OTHER_MONEY_NOT_COUNTED).toList();
     }
 
     @Override
@@ -1911,8 +1986,10 @@ public class PosSessionServiceImpl implements PosSessionService {
     }
 
     private PosSessionDto toDto(PosSession s) {
-        return toDto(s, labelsFor(List.of(s)), settleView(s.getCompanyId()), lateSyncedSales(s),
-                countsOf(s));
+        var late = lateSyncedSales(s);
+        var counts = countsOf(s);
+        return toDto(s, labelsFor(List.of(s)), settleView(s.getCompanyId()), late, counts,
+                countWarnings(s, counts, late));
     }
 
     /**
@@ -1943,7 +2020,8 @@ public class PosSessionServiceImpl implements PosSessionService {
     /** List rows pass no late sales and no counts: one more read per row is not worth it there. */
     private PosSessionDto toDto(PosSession s, SessionLabels labels, SettleView view,
                                 com.erp.modules.sales.domain.dto.LateSyncedSalesDto lateSales,
-                                List<PosSessionCountDto> counts) {
+                                List<PosSessionCountDto> counts,
+                                List<SessionCountWarningDto> countWarnings) {
         boolean shown = view.maySettle();
         return new PosSessionDto(s.getId(), s.getUid(), s.getCompanyId(),
                 s.getBranchId(), labels.branchName(s.getBranchId()),
@@ -1962,7 +2040,7 @@ public class PosSessionServiceImpl implements PosSessionService {
                 shown && view.rules() != null
                         ? Boolean.valueOf(s.getStatus() == PosSessionStatus.CLOSED
                                 && aboveTolerance(s, view.rules())) : null,
-                view.rules() != null && view.rules().countByDenomination());
+                view.rules() != null && view.rules().countByDenomination(), countWarnings);
     }
 
     // ---- who/where labels (UAT, 2026-08) ---------------------------------------

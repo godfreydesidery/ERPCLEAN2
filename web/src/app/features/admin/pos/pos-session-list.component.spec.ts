@@ -66,6 +66,7 @@ function makeBed(opts: { listImpl?: () => any; canOpen?: boolean } = {}) {
           listSessions: vi.fn(listImpl ?? (() => of(emptyPage()))),
           openSession: vi.fn(() => of(stubSession)),
           listTills: vi.fn(() => of([])),
+          lastTillCount: vi.fn(() => of({ sessionNumber: 'POS-0008', closedAt: null, countedCashAmount: 2000 })),
         },
       },
       {
@@ -326,5 +327,33 @@ describe('PosSessionListComponent — shifts left open', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('2 shifts on this page have');
     expect(text).toContain('Open for 3 days');
+  });
+});
+
+// ── Opening float and waiting shifts (ADR-0092) ────────────────────────────────
+
+describe('PosSessionListComponent — cash left on a till', () => {
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('offers the last count as the float, and marks closed shifts waiting two days or more', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-10T12:00:00Z') });
+    const row = (uid: string, closedAt: string, status: 'CLOSED' | 'RECONCILED' = 'CLOSED') =>
+      ({ ...stubSession, uid, closedAt, status });
+    makeBed({ canOpen: true, listImpl: () => of({ ...emptyPage(), rows: [
+      row('A', '2027-01-09T00:00:00Z'), row('B', '2027-01-07T11:00:00Z'), row('C', '2027-01-01T11:00:00Z', 'RECONCILED'),
+    ] }) });
+    const fixture = TestBed.createComponent(PosSessionListComponent);
+    const comp = fixture.componentInstance;
+    await vi.runAllTimersAsync();
+    expect(comp.waiting()).toEqual({ B: '3 days' });
+
+    comp.toggleOpenForm();
+    comp.newTillUid.set('TILL1');
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('counted 2,000.00');
+    comp.useLastCount();
+    expect(comp.newOpeningFloat()).toBe('2000');
   });
 });

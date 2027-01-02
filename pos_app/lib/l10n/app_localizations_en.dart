@@ -6373,4 +6373,45 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ptsTakenBack => 'Points taken back';
+
+  @override
+  String get countWarnTitle => 'Check your count';
+
+  @override
+  String countWarnOtherInCash(String amount, String types) {
+    return 'The cash is over by $amount, exactly the amount this shift took by $types. Count only the cash in the drawer.';
+  }
+
+  @override
+  String countWarnSameAsOther(String types, String amount) {
+    return 'The cash and $types are the same amount, $amount. Count only the cash in the drawer.';
+  }
+
+  @override
+  String countWarnLastCount(String amount) {
+    return 'The shift before this one counted $amount on this till. Cash left from that shift belongs in the opening float, not in this shift\'s sales.';
+  }
+
+  @override
+  String countWarnNotCounted(String types) {
+    return 'This shift took money by $types, but you did not enter the total.';
+  }
+
+  @override
+  String get countWarnBack => 'Go back and check';
+
+  @override
+  String get countWarnCloseAnyway => 'Close anyway';
+
+  @override
+  String get countWarnReconcile =>
+      'Reconciling books the whole difference as cash over or short.';
+
+  @override
+  String shiftLastCount(String amount) {
+    return 'The last shift on this till counted $amount. Is it still in the drawer?';
+  }
+
+  @override
+  String get shiftUseLastCount => 'Use as opening float';
 }

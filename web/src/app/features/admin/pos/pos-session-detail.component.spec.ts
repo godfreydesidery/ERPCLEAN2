@@ -80,6 +80,7 @@ function makeBed(session: PosSessionDto = stubSession, svcOverrides: Record<stri
     listTopUps: vi.fn(() => of([])),
     tipBalances: vi.fn(() => of([] as unknown[])),
     recordPayout: vi.fn(() => of(undefined)),
+    checkCount: vi.fn(() => of([] as unknown[])),
     closeSession: vi.fn(() => of({ ...session, status: 'CLOSED' })),
     reconcileSession: vi.fn(() => of(stubZRead)),
     ...svcOverrides,
@@ -444,4 +445,59 @@ describe('PosSessionDetailComponent — money controls (ADR-0084)', () => {
     fixture.componentInstance.togglePayoutForm();
     await assertA11y(fixture);
   }, 15_000);
+});
+
+// ── Count warnings (ADR-0092) ─────────────────────────────────────────────────
+
+describe('PosSessionDetailComponent — count warnings', () => {
+  const warning = { code: 'OTHER_MONEY_IN_CASH', message: 'The cash is over by exactly the card sales.' };
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  async function open(svc: Record<string, unknown>, session: PosSessionDto = stubSession) {
+    const stub = makeBed(session, svc);
+    const fixture = TestBed.createComponent(PosSessionDetailComponent);
+    fixture.componentRef.setInput('uid', 'SESS1');
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    return { stub, fixture, comp: fixture.componentInstance, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('warns first, closes when pressed again, and checks a changed count again', async () => {
+    const { stub, fixture, comp, el } = await open({ checkCount: vi.fn(() => of([warning])) });
+    comp.toggleCloseForm();
+    comp.countedCash.set('300');
+    comp.closeSession();
+    fixture.detectChanges();
+    expect(stub.closeSession).not.toHaveBeenCalled();
+    expect(el.textContent).toContain(warning.message);
+    expect(el.textContent).toContain('Close anyway');
+
+    comp.countedCash.set('250');
+    comp.closeSession();
+    expect(stub.checkCount).toHaveBeenCalledTimes(2);
+    expect(stub.closeSession).not.toHaveBeenCalled();
+    comp.closeSession();
+    expect(stub.closeSession).toHaveBeenCalledOnce();
+  });
+
+  it('closes when the check itself fails', async () => {
+    const { stub, comp } = await open({ checkCount: vi.fn(() => throwError(() => new HttpErrorResponse({ status: 500 }))) });
+    comp.countedCash.set('300');
+    comp.closeSession();
+    expect(stub.closeSession).toHaveBeenCalledOnce();
+  });
+
+  it('shows the warning to the person who reconciles', async () => {
+    vi.useRealTimers();
+    makeBed({ ...stubSession, status: 'CLOSED', countedCashAmount: '300', countWarnings: [warning] });
+    const fixture = TestBed.createComponent(PosSessionDetailComponent);
+    fixture.componentRef.setInput('uid', 'SESS1');
+    await fixture.whenStable();
+    fixture.componentInstance.toggleReconcileForm();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Check this count before you reconcile');
+    expect(fixture.nativeElement.textContent).toContain(warning.message);
+    await assertA11y(fixture);
+  });
 });

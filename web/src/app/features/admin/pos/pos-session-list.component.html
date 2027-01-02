@@ -126,6 +126,14 @@
                        class="form-control" min="0" step="0.01"
                        [ngModel]="newOpeningFloat()" (ngModelChange)="newOpeningFloat.set($event)"
                        [disabled]="opening()" />
+                @if (lastCount(); as last) {
+                  <small class="d-block text-muted mt-1" role="status">
+                    The last shift on this till counted {{ +last.countedCashAmount | number:'1.2-2' }}.
+                    If it is still in the drawer, it is your opening float.
+                    <button type="button" class="btn btn-link btn-sm p-0 align-baseline"
+                            (click)="useLastCount()" [disabled]="opening()">Use this amount</button>
+                  </small>
+                }
               </div>
             </div>
             @if (openError(); as msg) {
@@ -211,6 +219,11 @@
                         @if (leftOpen()[s.uid]; as age) {
                           <span class="status-tag status-tag--warn ms-1">
                             <i class="bi bi-clock-history me-1" aria-hidden="true"></i>Open for {{ age }}
+                          </span>
+                        }
+                        @if (waiting()[s.uid]; as age) {
+                          <span class="status-tag status-tag--warn ms-1">
+                            <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>Waiting {{ age }}
                           </span>
                         }
                       </td>

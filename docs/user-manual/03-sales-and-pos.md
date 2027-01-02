@@ -824,12 +824,14 @@ Navigate to **Point of Sale › POS Sessions** (`/admin/pos/sessions`) — *Open
 
 A shift that has been open for more than 24 hours is marked **Open for … hours** or **Open for … days**, and a yellow banner says how many there are on the page. Count the cash and close it. People who may reconcile shifts at that branch also get a **Shift left open** notification, once per shift.
 
+A closed shift that nobody has reconciled for two days or more is marked **Waiting … days**.
+
 ![POS sessions / till control](images/03-sales-and-pos/pos-sessions.png)
 
 1. Choose the **Branch** whose tills you want to open (this does not filter the list of sessions).
 2. Click **Open Session** (needs `POS.SESSION.OPEN`).
 3. In the **Open New Session** card, pick the **Till** — only active tills of that branch are listed. (*No active tills in this branch. Create a till before opening a session.* means you must add or activate one.)
-4. Enter the **Opening Float** — the cash placed in the drawer at the start of the day.
+4. Enter the **Opening Float** — the cash placed in the drawer at the start of the day. If this till was counted before, the screen shows what the last shift counted, with **Use this amount**. Use it only if that money is still in the drawer.
 5. Click **Open Session**.
 
 A new session is created as **OPEN** (*Session opened*). A till that already has an open session is refused with *This till already has an OPEN session.*; an inactive till with *This till is INACTIVE and cannot open a session. Activate the till first.*
@@ -994,6 +996,8 @@ The cashier's side is described in the OrbixPOS user manual, chapter *Selling Of
 3. Enter the cash in the drawer. Either type the total in **Counted Cash**, or tick **Count by note and coin** and enter how many you have of each note and coin; the system adds them up. If **Count notes and coins when closing a shift** is on in Sales Settings, you must count this way.
 4. Enter what you counted for mobile money, card and cheque in their boxes. Leave a box empty if you did not count it.
 5. Add optional **Notes** and click **Close Session** (*Session closed*).
+
+**If the system says *Check your count*.** It has noticed something that is often a mistake: the cash is the same as the mobile money or card total, the cash is the same as the shift before counted on this till, or the shift took mobile money or card payments and you did not enter the total. Count again only the cash in the drawer, correct the amount and press close. If the count is right, press **Close anyway**. People who may reconcile are also told when the cash is over by exactly the mobile money or card sales, both here and before they reconcile.
 
 The session becomes **CLOSED** and shows *Closed, not yet confirmed*. The cashier does not see the expected cash or the difference. A person who may reconcile sees **Counted Cash**, **Expected Cash** and the **Variance**, coloured green when zero, blue when over and red when short:
 

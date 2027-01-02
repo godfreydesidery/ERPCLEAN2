@@ -67,7 +67,7 @@ OPEN  →  CLOSED  →  RECONCILED
    > If the list reads **No active tills on this branch yet**, ask your store manager to create or activate a till for you. Store managers (anyone allowed to manage tills) see a **New till** button next to **Refresh**: it asks for a **Till name** and creates the till on the spot (**Till created.**). A till that was taken out of use (deactivated) is switched back on in the ERP — see the *For Supervisors and Store Managers* chapter (Chapter 8).
    >
    > If the till list shows an error message with a **Retry** button, your connection to the server dropped. Tap **Retry**. If the till may sell offline, a card under the message offers to open an offline shift instead — see the *Selling Offline* chapter (Chapter 9).
-4. In **Opening float**, type the amount of cash you are starting the drawer with, in your branch currency (the field label shows the currency, e.g. **Opening float (TZS)**). Count the float first and enter the exact figure, digits only (for example `50000`). If you are starting with an empty drawer, leave it as `0`.
+4. In **Opening float**, type the amount of cash you are starting the drawer with, in your branch currency (the field label shows the currency, e.g. **Opening float (TZS)**). Count the float first and enter the exact figure, digits only (for example `50000`). If you are starting with an empty drawer, leave it as `0`. If this till was counted before, the app shows what the last shift counted and lets you use that amount with one tap. Use it only if that money is still in the drawer.
 5. Press **Open session**.
 
 The app creates the session and takes you to the register. The button shows a busy spinner while it works; if anything goes wrong, a short message appears at the bottom of the screen — read it, fix the cause, and try again.
@@ -417,6 +417,7 @@ Under the variance, a note reminds the supervisor: *"Reconcile (Z-read) posts th
 |---|---|
 | **Enter the counted cash.** | The **Counted cash** field was empty. Enter your count and tap **Close session** again. |
 | A red (short) variance | The drawer is short of what was expected. Note the shortfall and follow your branch's cash-handling procedure. The figure is already recorded; it cannot be re-entered. |
+| **Check your count** | Something looks like a common mistake: the cash equals the mobile or card total, the cash equals what the last shift counted on this till, or the shift took mobile or card payments and you entered no total. Tap **Go back and check** and count only the cash in the drawer. If the count is right, tap **Close anyway**. |
 | A message that the session is not OPEN, or **Close session** is faded with "The session is already closed" | The session was already closed. It cannot be closed twice. |
 
 > Counting honestly matters more than counting "to balance". The variance is meant to surface real differences. If you are short or over, record the true count — do not adjust your figure to hide it. Count twice *before* you tap **Close session**.

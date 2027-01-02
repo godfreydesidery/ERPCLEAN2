@@ -236,6 +236,21 @@ export interface PosSessionDto {
   reconciledByName?: string | null;
   /** The cash difference is above the company's limit. Sent only to someone who may reconcile. */
   needsVarianceReason?: boolean | null;
+  /** ADR-0092: what looks wrong in the count of a shift waiting to be reconciled. */
+  countWarnings?: SessionCountWarningDto[] | null;
+}
+
+/** ADR-0092: something that looks wrong in a cash count. It warns; the server never refuses. */
+export interface SessionCountWarningDto {
+  code: string;
+  message: string;
+}
+
+/** ADR-0092: the cash last counted on a till and not banked since. */
+export interface LastTillCountDto {
+  sessionNumber: string;
+  closedAt: string | null;
+  countedCashAmount: number | string;
 }
 
 /** ADR-0084 A-5: one payment type's count. `systemAmount` is null when withheld (blind count). */

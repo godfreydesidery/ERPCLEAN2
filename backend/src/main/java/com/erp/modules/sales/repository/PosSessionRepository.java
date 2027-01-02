@@ -28,6 +28,10 @@ public interface PosSessionRepository extends JpaRepository<PosSession, Long> {
 
     Optional<PosSession> findByPosTillIdAndStatus(Long posTillId, PosSessionStatus status);
 
+    /** The shift that ran on a till before the given moment (ADR-0092). */
+    Optional<PosSession> findFirstByCompanyIdAndPosTillIdAndStatusNotAndOpenedAtLessThanOrderByOpenedAtDescIdDesc(
+            Long companyId, Long posTillId, PosSessionStatus status, java.time.Instant openedBefore);
+
     /** ADR-0084 A-7: the shift this cashier has open, on any till of the company. */
     Optional<PosSession> findFirstByCompanyIdAndCashierIdAndStatus(Long companyId, Long cashierId,
                                                                    PosSessionStatus status);

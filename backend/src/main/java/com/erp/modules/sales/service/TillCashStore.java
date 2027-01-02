@@ -273,6 +273,16 @@ public class TillCashStore {
         return List.copyOf(byTender.values());
     }
 
+    /** Was this shift's cash recorded on a bank deposit? The deposit belongs to another module. */
+    @Transactional(readOnly = true)
+    public boolean banked(PosSession session) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM bank_deposit_sessions d
+                               JOIN pos_sessions s ON s.id = d.pos_session_id
+                               WHERE s.company_id = ? AND s.id = ?)
+                """, Boolean.class, session.getCompanyId(), session.getId()));
+    }
+
     // ---- reconciling -------------------------------------------------------------
 
     @Transactional(readOnly = true)
