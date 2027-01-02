@@ -9,18 +9,21 @@ import { RestaurantService } from './restaurant.service';
 
 /** The most the server accepts as a service charge. */
 const MAX_PERCENT = 30;
+/** Limits of the kitchen time, as on the server; 0 = back to the usual two hours. */
+const MIN_CLEAR = 5;
+const MAX_CLEAR = 1440;
 
-/** Service charge and delivery fee of one branch (ADR-0085 A-2). Gated: RESTAURANT.SETUP.MANAGE. */
+/** Service charge, delivery fee and kitchen screen time of one branch (ADR-0085 A-2, ADR-0091). Gated: RESTAURANT.SETUP.MANAGE. */
 @Component({
   selector: 'app-restaurant-charges',
   imports: [FormsModule, UidPickerComponent, RestaurantStateComponent],
   template: `
     <div class="erp-card erp-card--overflow-visible mb-4">
-      <div class="erp-card__head"><h2>Service charge &amp; delivery fee</h2></div>
+      <div class="erp-card__head"><h2>Service charge, delivery fee &amp; kitchen screen</h2></div>
       <div class="erp-card__body">
-        <app-restaurant-state [state]="state()" what="the charges" />
+        <app-restaurant-state [state]="state()" what="the settings" />
         @if (state() === 'idle') {
-          <form (ngSubmit)="save()" aria-label="Service charge and delivery fee">
+          <form (ngSubmit)="save()" aria-label="Service charge, delivery fee and kitchen screen">
             <p class="text-muted small">
               Each one is sold as an item, so VAT follows that item. The item must be a service that is
               not kept in stock. Put 0 to turn a charge off.
@@ -69,8 +72,19 @@ const MAX_PERCENT = 30;
             <p id="feeHint" class="form-text small">
               The fee can be changed on each order. Deliveries never carry the service charge.
             </p>
+            <div class="row g-3 mb-3">
+              <div class="col-sm-5">
+                <label class="form-label" for="kitchenClear">Remove paid orders from the kitchen screen after (minutes)</label>
+                <input id="kitchenClear" name="kitchenClear" type="number" min="5" max="1440" step="1"
+                       class="form-control form-control-sm" placeholder="120" aria-describedby="kitchenClearHint"
+                       [ngModel]="kitchenClear()" (ngModelChange)="kitchenClear.set($event)" />
+                <p id="kitchenClearHint" class="form-text small mb-0">
+                  Counted from when the order was sent. Leave it empty for 120 minutes. Unpaid orders stay.
+                </p>
+              </div>
+            </div>
             @if (error(); as msg) { <p class="text-danger small" role="alert">{{ msg }}</p> }
-            <button type="submit" class="btn btn-primary" [disabled]="saving()">Save charges</button>
+            <button type="submit" class="btn btn-primary" [disabled]="saving()">Save settings</button>
           </form>
         }
       </div>
@@ -92,6 +106,7 @@ export class RestaurantChargesComponent {
   readonly fee = signal<number | null>(0);
   readonly feeUid = signal('');
   readonly feeSeed = signal<UidOption[]>([]);
+  readonly kitchenClear = signal<number | null>(null);
   readonly saving = signal(false);
   readonly error = signal<string | null>(null);
 
@@ -124,6 +139,7 @@ export class RestaurantChargesComponent {
     this.fee.set(s.deliveryFeeAmount);
     this.feeSeed.set(seed(s.deliveryFeeProductUid, s.deliveryFeeProductName));
     this.feeUid.set(s.deliveryFeeProductUid ?? '');
+    this.kitchenClear.set(s.kitchenPaidClearMinutes ?? null);
     this.error.set(null);
   }
 
@@ -131,6 +147,7 @@ export class RestaurantChargesComponent {
     if (this.saving()) return;
     const percent = Number(this.percent() ?? 0);
     const fee = Number(this.fee() ?? 0);
+    const clear = Number(this.kitchenClear() ?? 0);
     const problem =
       !(percent >= 0 && percent <= MAX_PERCENT)
         ? `The service charge must be between 0 and ${MAX_PERCENT} percent.`
@@ -140,7 +157,9 @@ export class RestaurantChargesComponent {
             ? 'Choose the item the service charge is sold as.'
             : fee > 0 && !this.feeUid()
               ? 'Choose the item the delivery fee is sold as.'
-              : null;
+              : clear !== 0 && !(Number.isInteger(clear) && clear >= MIN_CLEAR && clear <= MAX_CLEAR)
+                ? `The kitchen screen time must be a whole number from ${MIN_CLEAR} to ${MAX_CLEAR} minutes.`
+                : null;
     this.error.set(problem);
     if (problem) return;
     this.saving.set(true);
@@ -153,6 +172,7 @@ export class RestaurantChargesComponent {
           serviceChargeProductUid: this.chargeUid(),
           deliveryFeeAmount: fee,
           deliveryFeeProductUid: this.feeUid(),
+          kitchenPaidClearMinutes: clear,
         },
         this.branchUid() || undefined,
       )
@@ -160,11 +180,11 @@ export class RestaurantChargesComponent {
         next: (s) => {
           this.saving.set(false);
           this.fill(s);
-          this.alerts.success('Charges saved');
+          this.alerts.success('Settings saved');
         },
         error: (err: unknown) => {
           this.saving.set(false);
-          this.error.set(serverMessage(err, 'Could not save the charges.'));
+          this.error.set(serverMessage(err, 'Could not save the settings.'));
         },
       });
   }

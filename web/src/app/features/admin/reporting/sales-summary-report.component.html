@@ -124,8 +124,7 @@
               <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
               <span>
                 <strong>{{ r.totals.groupsWithUnknownCost }}</strong> group(s) include
-                {{ r.totals.unknownCostItems }} item(s) sold before their stock had ever been
-                costed, so their cost and margin are not known. Those groups are left out of the
+                {{ r.totals.unknownCostItems }} item(s) sold with no cost recorded, so their cost and margin are not known. Those groups are left out of the
                 Cost of Sales and Margin totals — the sales figures still include them.
               </span>
             </div>
@@ -232,6 +231,10 @@
             deducted — the same as the Sales Report. Gross includes VAT; margin is net sales less
             what the goods cost at the time of sale. Quantity is in base units (a pack of 12 counts
             as 12). A dash means the figure is not known — not zero.
+            @if (r.costVisible !== false) {
+              Goods that are not kept in stock record no cost when sold, so a group that includes them
+              shows a dash. Services have no cost, so a group of services only shows a margin of 100%.
+            }
           </p>
         }
       }

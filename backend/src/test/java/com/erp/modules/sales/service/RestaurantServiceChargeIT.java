@@ -42,7 +42,7 @@ class RestaurantServiceChargeIT extends RestaurantItSupport {
         setRootCtx();
         charge = serviceItem("Service charge");
         settings.update(null, new UpdateRestaurantSettingsRequest(new BigDecimal("10"), null, null,
-                charge.uid(), null, null));
+                charge.uid(), null, null, null));
         setCashierCtx();
     }
 
@@ -195,7 +195,7 @@ class RestaurantServiceChargeIT extends RestaurantItSupport {
                 .isInstanceOf(IllegalStateException.class).hasMessageContaining("no service charge");
 
         setRootCtx();
-        settings.update(null, new UpdateRestaurantSettingsRequest(null, null, true, null, null, null));
+        settings.update(null, new UpdateRestaurantSettingsRequest(null, null, true, null, null, null, null));
         setCashierCtx();
         assertThat(bill(order).grossTotal()).isEqualByComparingTo("15576");
     }
@@ -319,25 +319,40 @@ class RestaurantServiceChargeIT extends RestaurantItSupport {
         setRootCtx();
         assertThat(settings.get(null).serviceChargePercent()).isZero();
         assertThatThrownBy(() -> settings.update(null, new UpdateRestaurantSettingsRequest(
-                new BigDecimal("10"), null, null, null, null, null)))
+                new BigDecimal("10"), null, null, null, null, null, null)))
                 .hasMessageContaining("Choose the service item");
         assertThatThrownBy(() -> settings.update(null, new UpdateRestaurantSettingsRequest(
-                new BigDecimal("10"), null, null, tacos.uid(), null, null)))
+                new BigDecimal("10"), null, null, tacos.uid(), null, null, null)))
                 .hasMessageContaining("kept in stock");
         assertThatThrownBy(() -> settings.update(null, new UpdateRestaurantSettingsRequest(
-                new BigDecimal("31"), null, null, null, null, null)))
+                new BigDecimal("31"), null, null, null, null, null, null)))
                 .hasMessageContaining("between 0 and 30");
         assertThatThrownBy(() -> settings.update(null, new UpdateRestaurantSettingsRequest(
-                null, null, null, null, new BigDecimal("2000"), null)))
+                null, null, null, null, new BigDecimal("2000"), null, null)))
                 .hasMessageContaining("delivery fee");
 
         chargeTenPercent();
         setRootCtx();
         var kept = settings.update(null, new UpdateRestaurantSettingsRequest(
-                null, null, true, null, null, null));
+                null, null, true, null, null, null, null));
         assertThat(kept.serviceChargePercent()).isEqualByComparingTo("10");
         assertThat(kept.serviceChargeProductName()).isEqualTo("Service charge");
         assertThat(kept.serviceChargeTakeaway()).isTrue();
+
+        assertThat(kept.kitchenPaidClearMinutes()).as("nothing saved = the usual time").isNull();
+        for (int wrong : new int[] {-1, 4, 1441}) {
+            assertThatThrownBy(() -> settings.update(null, new UpdateRestaurantSettingsRequest(
+                    null, null, null, null, null, null, wrong)))
+                    .hasMessageContaining("between 5 and 1440");
+        }
+        assertThat(settings.update(null, new UpdateRestaurantSettingsRequest(
+                null, null, null, null, null, null, 30)).kitchenPaidClearMinutes()).isEqualTo(30);
+        assertThat(settings.update(null, new UpdateRestaurantSettingsRequest(
+                null, null, null, null, null, null, null)).kitchenPaidClearMinutes())
+                .as("left out = kept").isEqualTo(30);
+        assertThat(settings.update(null, new UpdateRestaurantSettingsRequest(
+                null, null, null, null, null, null, 0)).kitchenPaidClearMinutes())
+                .as("0 = back to the usual time").isNull();
 
         setCashierCtx();
         RestaurantOrderDto order = openWith(tacos);

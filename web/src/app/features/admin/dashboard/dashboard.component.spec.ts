@@ -252,6 +252,13 @@ describe('DashboardComponent', () => {
   });
 
   // 3. 403 → forbidden per panel: a top-level 403 sets ALL panel states to 'forbidden'
+  it('cost of sales is the gap between revenue, OpEx and net profit', () => {
+    const comp = TestBed.createComponent(DashboardComponent).componentInstance;
+    expect(comp.costOfSales()).toBe(0);
+    comp.finance.set({ ...MOCK_DTO.finance!, revenue: '100.30', opex: '0.10', netProfitPeriod: '30.10' });
+    expect(comp.costOfSales()).toBe(70.1);
+  });
+
   it('403 error → all panel states become forbidden', () => {
     vi.useFakeTimers();
     const err403 = new HttpErrorResponse({ status: 403, statusText: 'Forbidden' });

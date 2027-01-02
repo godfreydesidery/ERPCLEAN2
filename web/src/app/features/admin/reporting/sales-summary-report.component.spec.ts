@@ -136,7 +136,7 @@ describe('SalesSummaryReportComponent', () => {
     const alpha = el.querySelectorAll('tbody tr')[0].querySelectorAll('td');
     expect(alpha[9].textContent?.trim()).toBe('44.29%');
 
-    expect(el.textContent).toContain('sold before their stock had ever been costed');
+    expect(el.textContent).toContain('sold with no cost recorded');
   });
 
   it('heads the group column after the grouping', () => {

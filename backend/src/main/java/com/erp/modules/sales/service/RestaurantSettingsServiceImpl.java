@@ -28,6 +28,10 @@ public class RestaurantSettingsServiceImpl implements RestaurantSettingsService 
     /** The same ceiling as the check on the table. */
     private static final BigDecimal MAX_PERCENT = new BigDecimal("30");
 
+    /** The same limits as the check on the table (V154). */
+    private static final int MIN_CLEAR_MINUTES = 5;
+    private static final int MAX_CLEAR_MINUTES = 1440;
+
     private final RestaurantSettingsRepository settings;
     private final ProductRepository products;
     private final RestaurantScope scope;
@@ -88,6 +92,14 @@ public class RestaurantSettingsServiceImpl implements RestaurantSettingsService 
         if (req.deliveryFeeProductUid() != null) {
             row.setDeliveryFeeProductId(productId(companyId, req.deliveryFeeProductUid()));
         }
+        if (req.kitchenPaidClearMinutes() != null) {
+            int minutes = req.kitchenPaidClearMinutes();
+            if (minutes != 0 && (minutes < MIN_CLEAR_MINUTES || minutes > MAX_CLEAR_MINUTES)) {
+                throw new IllegalArgumentException("The time a paid order stays on the kitchen screen"
+                        + " must be between 5 and 1440 minutes.");
+            }
+            row.setKitchenPaidClearMinutes(minutes == 0 ? null : minutes);
+        }
         if (row.getServiceChargePercent().signum() > 0 && row.getServiceChargeProductId() == null) {
             throw new IllegalArgumentException(
                     "Choose the service item the service charge is sold as.");
@@ -112,6 +124,7 @@ public class RestaurantSettingsServiceImpl implements RestaurantSettingsService 
         detail.put("serviceChargeProductId", String.valueOf(row.getServiceChargeProductId()));
         detail.put("deliveryFee", row.getDeliveryFeeAmount().toPlainString());
         detail.put("deliveryFeeProductId", String.valueOf(row.getDeliveryFeeProductId()));
+        detail.put("kitchenPaidClearMinutes", String.valueOf(row.getKitchenPaidClearMinutes()));
         audit.record(AuditEvent.of(AuditActions.RESTAURANT_SETTINGS_UPDATE, "restaurant_settings",
                 row.getId(), row.getUid()).detail(detail));
         return toDto(row);
@@ -144,7 +157,8 @@ public class RestaurantSettingsServiceImpl implements RestaurantSettingsService 
                 s.isServiceChargeTakeaway(),
                 charge == null ? null : charge.getUid(), charge == null ? null : charge.getName(),
                 s.getDeliveryFeeAmount(),
-                fee == null ? null : fee.getUid(), fee == null ? null : fee.getName());
+                fee == null ? null : fee.getUid(), fee == null ? null : fee.getName(),
+                s.getKitchenPaidClearMinutes());
     }
 
     private Product product(Long companyId, Long id) {

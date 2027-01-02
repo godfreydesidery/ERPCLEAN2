@@ -303,3 +303,28 @@ describe('PosSessionListComponent — status pill rendering', () => {
     expect(byText('Reconciled')?.classList.contains('status-tag--ok')).toBe(true);
   });
 });
+
+// ── Shifts left open ───────────────────────────────────────────────────────────
+
+describe('PosSessionListComponent — shifts left open', () => {
+  afterEach(() => { vi.useRealTimers(); TestBed.resetTestingModule(); });
+
+  it('marks only OPEN shifts older than 24 hours and says how many', async () => {
+    vi.useFakeTimers({ now: new Date('2027-01-10T12:00:00Z') });
+    const row = (uid: string, openedAt: string, status: 'OPEN' | 'CLOSED' = 'OPEN') =>
+      ({ ...stubSession, uid, openedAt, status });
+    const rows = [
+      row('NEW', '2027-01-09T12:00:01Z'), row('DAY', '2027-01-09T10:00:00Z'),
+      row('OLD', '2027-01-07T11:00:00Z'), row('DONE', '2027-01-01T08:00:00Z', 'CLOSED'),
+    ];
+    makeBed({ listImpl: () => of({ ...emptyPage(), rows }) });
+    const fixture = TestBed.createComponent(PosSessionListComponent);
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.leftOpen()).toEqual({ DAY: '26 hours', OLD: '3 days' });
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('2 shifts on this page have');
+    expect(text).toContain('Open for 3 days');
+  });
+});

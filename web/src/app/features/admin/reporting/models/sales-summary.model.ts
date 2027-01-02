@@ -4,7 +4,7 @@ import { ReportCompanyHeaderDto } from '../../models/report-company-header.model
  * Sales Summary — GET /api/v1/reports/sales-summary. Mirrors SalesSummaryReportDto.
  *
  * Amounts are BigDecimal on the wire, so they arrive as JSON NUMBERS. A null cost / margin /
- * margin % means UNKNOWN (stock sold before it was ever costed), never zero.
+ * margin % means UNKNOWN (goods sold with no cost recorded), never zero.
  */
 export type SalesSummaryGroupBy = 'CUSTOMER' | 'AGENT' | 'ROUTE' | 'BRANCH' | 'DAY' | 'CASHIER';
 

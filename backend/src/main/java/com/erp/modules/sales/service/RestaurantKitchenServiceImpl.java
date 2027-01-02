@@ -6,11 +6,14 @@ import com.erp.modules.products.repository.ProductRepository;
 import com.erp.modules.sales.domain.dto.KitchenTicketDto;
 import com.erp.modules.sales.domain.entity.RestaurantOrder;
 import com.erp.modules.sales.domain.entity.RestaurantOrderLine;
+import com.erp.modules.sales.domain.entity.RestaurantSettings;
 import com.erp.modules.sales.domain.entity.RestaurantTable;
 import com.erp.modules.sales.domain.enums.RestaurantOrderLineStatus;
+import com.erp.modules.sales.domain.enums.RestaurantOrderStatus;
 import com.erp.modules.sales.repository.PrepStationRepository;
 import com.erp.modules.sales.repository.RestaurantOrderLineRepository;
 import com.erp.modules.sales.repository.RestaurantOrderRepository;
+import com.erp.modules.sales.repository.RestaurantSettingsRepository;
 import com.erp.modules.sales.repository.RestaurantTableRepository;
 import com.erp.platform.audit.AuditActions;
 import com.erp.platform.audit.AuditEvent;
@@ -38,6 +41,9 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
     /** How far back the display looks: a line nobody bumped must not hang there forever. */
     static final Duration WINDOW = Duration.ofHours(24);
 
+    /** When a PAID order leaves the display, counted from sending, unless the branch set a time. */
+    static final Duration PAID_CLEAR = Duration.ofMinutes(120);
+
     private static final List<RestaurantOrderLineStatus> ON_DISPLAY =
             List.of(RestaurantOrderLineStatus.SENT, RestaurantOrderLineStatus.VOIDED);
 
@@ -49,6 +55,7 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
     private final UserLookupService userLookup;
     private final RestaurantScope scope;
     private final AuditService audit;
+    private final RestaurantSettingsRepository settings;
 
     public RestaurantKitchenServiceImpl(PrepStationRepository stations,
                                         RestaurantOrderLineRepository lines,
@@ -57,7 +64,9 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
                                         ProductRepository products,
                                         UserLookupService userLookup,
                                         RestaurantScope scope,
-                                        AuditService audit) {
+                                        AuditService audit,
+                                        RestaurantSettingsRepository settings) {
+        this.settings   = settings;
         this.stations   = stations;
         this.lines      = lines;
         this.orders     = orders;
@@ -76,8 +85,9 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
                 .orElseThrow(() -> NotFoundException.of("PrepStation", stationUid));
         scope.assertCanActOn(station.getCompanyId(), station.getBranchId());
 
+        Instant now = Instant.now();
         var open = lines.findOpenForStation(companyId, station.getId(), ON_DISPLAY,
-                Instant.now().minus(WINDOW));
+                now.minus(WINDOW));
         if (open.isEmpty()) {
             return List.of();
         }
@@ -96,6 +106,7 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
                 senders.add(l.getSentBy());
             }
         });
+        Instant paidCutoff = now.minus(paidClearAfter(companyId, station.getBranchId()));
         Map<Long, String> names = userLookup.displayNamesByIds(senders);
         Map<Long, Product> productCache = new HashMap<>();
 
@@ -110,6 +121,10 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
             var first = group.get(0);
             var order = orderById.get(first.getRestaurantOrderId());
             if (order == null) {
+                continue;
+            }
+            // Display only: the line stays as it is, so nothing is marked ready that nobody marked.
+            if (order.getStatus() == RestaurantOrderStatus.PAID && first.getSentAt().isBefore(paidCutoff)) {
                 continue;
             }
             Set<Long> ids = group.stream().map(RestaurantOrderLine::getId).collect(Collectors.toSet());
@@ -142,6 +157,13 @@ public class RestaurantKitchenServiceImpl implements RestaurantKitchenService {
         }
         out.sort(java.util.Comparator.comparing(KitchenTicketDto::sentAt));
         return out;
+    }
+
+    private Duration paidClearAfter(Long companyId, Long branchId) {
+        return settings.findByCompanyIdAndBranchId(companyId, branchId)
+                .map(RestaurantSettings::getKitchenPaidClearMinutes)
+                .map(Duration::ofMinutes)
+                .orElse(PAID_CLEAR);
     }
 
     @Override

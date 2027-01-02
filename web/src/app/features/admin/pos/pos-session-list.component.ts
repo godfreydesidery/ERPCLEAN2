@@ -25,6 +25,9 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
 const DEFAULT_SIZE = 20;
 
+/** A shift open longer than this was forgotten. The server's alert uses the same figure. */
+const LEFT_OPEN_HOURS = 24;
+
 /** '' = every status. */
 type StatusFilter = PosSessionStatus | '';
 
@@ -98,6 +101,20 @@ export class PosSessionListComponent {
   readonly newOpeningFloat = signal('0.00');
   readonly opening = signal(false);
   readonly openError = signal<string | null>(null);
+
+  /** uid → how long, for the shifts on this page that were left open. */
+  readonly leftOpen = computed<Record<string, string>>(() => {
+    const now = Date.now();
+    const out: Record<string, string> = {};
+    for (const s of this.rows()) {
+      const hours = s.status === 'OPEN' && s.openedAt ? Math.floor((now - Date.parse(s.openedAt)) / 3_600_000) : 0;
+      if (hours >= LEFT_OPEN_HOURS) {
+        out[s.uid] = hours < 48 ? `${hours} hours` : `${Math.floor(hours / 24)} days`;
+      }
+    }
+    return out;
+  });
+  readonly leftOpenCount = computed(() => Object.keys(this.leftOpen()).length);
 
   // ── Row busy (close / reconcile) ───────────────────────────────────────────
   readonly rowBusyUid = signal<string | null>(null);

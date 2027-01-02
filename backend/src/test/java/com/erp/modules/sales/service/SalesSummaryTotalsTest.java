@@ -43,6 +43,19 @@ class SalesSummaryTotalsTest {
     }
 
     @Test
+    void whenNoGroupHasAKnownCost_theTotalIsUnknownToo_notZero() {
+        SalesSummaryTotalsDto t = SalesSummaryReportQuery.totalsOf(List.of(
+                row(2, "1000", null), row(1, "500", null)));
+        assertThat(t.netAmount()).isEqualByComparingTo("1500");
+        assertThat(t.costOfSales()).isNull();
+        assertThat(t.margin()).isNull();
+        assertThat(t.marginPercent()).isNull();
+
+        SalesSummaryTotalsDto nothingSold = SalesSummaryReportQuery.totalsOf(List.of());
+        assertThat(nothingSold.costOfSales()).isEqualByComparingTo("0");
+    }
+
+    @Test
     void marginPercentIsUnknownOnZeroNet() {
         assertThat(SalesSummaryReportQuery.percentOf(bd("0"), bd("0"))).isNull();
         assertThat(SalesSummaryReportQuery.percentOf(null, bd("10"))).isNull();

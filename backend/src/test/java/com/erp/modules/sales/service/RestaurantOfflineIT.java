@@ -89,7 +89,7 @@ class RestaurantOfflineIT extends RestaurantItSupport {
         tillService.setRestaurantOfflineMain(tillUid, true);
         ProductDto charge = serviceItem("Service charge");
         settings.update(null, new UpdateRestaurantSettingsRequest(new BigDecimal("10"), null, null,
-                charge.uid(), null, null));
+                charge.uid(), null, null, null));
         stock(tacos, latte);
         setCashierCtx();
     }
