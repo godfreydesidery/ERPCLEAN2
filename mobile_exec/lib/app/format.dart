@@ -96,14 +96,11 @@ String shareSemantics(num share) =>
 /// Percentage-point change - never write "%" for a change in a percentage.
 String pp(num v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(1)}pp';
 
-/// A quantity for READING: "2,400", "240", "1.50". Grouped like an amount,
+/// A quantity for READING: "2,400", "2.75", "0.125". Grouped like an amount,
 /// because a five-figure stock count is as hard to read as a five-figure price.
-String qty(num v) => v == v.roundToDouble()
-    ? groupDigits(v)
-    : groupDigits(v, decimals: 2);
+String qty(num v) => exactQty((v * 1000).round() / 1000);
 
-/// A quantity exactly as it was entered: "1,200", "0.125". [qty] rounds to two
-/// decimals, which would show 125 g as "0.13 KG" on the line that gets posted.
+/// A quantity exactly as it was entered: "1,200", "0.125", up to six decimals.
 String exactQty(num v) {
   final s =
       groupDigits(v, decimals: 6).replaceFirst(RegExp(r'\.?0+$'), '');

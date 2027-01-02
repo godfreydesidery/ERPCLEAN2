@@ -34,7 +34,7 @@ OrbixPOS is one app that runs on Windows tills, on Android POS devices, tablets 
 
 > **About the barcode scanner.** A USB scanner on a Windows till works as a *keyboard wedge*: it simply "types" the barcode into whatever field is focused and presses Enter, exactly as if you had typed it yourself very fast. The built-in scanner of an Android POS device works the same way. You do not configure the scanner in OrbixPOS — you just make sure the right field is focused (the app does this for you on the sell screen) and scan. On Android the on-screen keyboard does not pop up after every scan; tap the search box when you want to type a name.
 
-> **About the printer and cash drawer.** OrbixPOS prints receipts, bills and drawer reports straight to the receipt printer chosen in **Setup & diagnostics** (see **Setting up the receipt printer** below). A cash drawer plugged into the printer's drawer port can be opened automatically when a sale's receipt prints. Weighing scales are not connected to OrbixPOS; weighed items come through weight barcodes or a typed quantity.
+> **About the printer and cash drawer.** OrbixPOS prints receipts, bills and drawer reports straight to the receipt printer chosen in **Setup & diagnostics** (see **Setting up the receipt printer** below). A cash drawer plugged into the printer's drawer port can open by itself when a cash sale completes. Weighing scales are not connected to OrbixPOS; weighed items come through weight barcodes or a typed quantity.
 
 ### Phones and tablets
 
@@ -174,14 +174,16 @@ To trust a server's certificate on a **Windows** till:
 
 ### Setting up the receipt printer
 
-Below the host, the **Receipt printer** section holds four settings.
+Below the host, the **Receipt printer** section holds the settings below.
 
 | Setting | What to choose |
 |---|---|
 | **Printer** | The receipt printer. On Windows the list shows the printers installed in Windows. On Android it shows the **paired Bluetooth printers**, each with its name and address (for example *InnerPrinter · 00:11:22:33:44:55*). **— none —** means no printer: the till still sells, but **Print** only reminds you to set one up. |
 | **Paper width** | **80 mm · 48 cols** or **58 mm · 32 cols** — match the paper roll in the printer. The wrong width makes lines wrap or look squashed. |
 | **Print mode** | **Thermal (ESC/POS + cut)** for a thermal receipt printer — it prints and cuts the paper. **Plain text** for any other printer that accepts plain text; it prints the text and ejects the page, with no cut. |
-| **Open cash drawer after printing** | Tick this if a cash drawer is plugged into the printer's drawer port. The drawer then opens when a sale's receipt prints for the first time, straight after the sale. It does not open on a reprint, a gift receipt, a second copy or a reversed sale, and drawer reports (X-read, Z-read) never open it. It works only with **Thermal (ESC/POS + cut)** mode. |
+| **Open the cash drawer after each cash sale** | Tick this if a cash drawer is plugged into the printer. The drawer opens once, as the sale completes; you do not have to print. It does not open for a reprint, a gift receipt, a second copy, a reversed sale, or offline sales being sent later, and drawer reports (X-read, Z-read) never open it. It needs **Thermal (ESC/POS + cut)** mode. |
+| **Open it for card and mobile sales too** | Shown when the line above is ticked. Leave it unticked to open the drawer only when some of the sale is paid in cash. |
+| **Print the receipt by itself after each sale** | Tick this to print every receipt without pressing **Print**. |
 
 If the printer list is empty, a line under it explains why:
 
@@ -191,12 +193,25 @@ If the printer list is empty, a line under it explains why:
 Then check it:
 
 1. Tap **Test print**. A sample receipt is sent to the chosen printer. You will see **Test sent to …** followed by the printer's name. If you have not picked a printer you will see **Choose a printer first.**
-2. Check the paper: the text should be clean, the lines should fit the paper width, and (in thermal mode) the paper should be cut. If you ticked the drawer option, the drawer should open.
+2. Check the paper: the text should be clean, the lines should fit the paper width, and (in thermal mode) the paper should be cut. If you ticked the drawer option, the drawer should open. If it does not, see **Setting up the cash drawer** below.
 3. If the test page prints strange symbols or nothing at all, see the printer section of the *Troubleshooting* chapter (Chapter 7).
 
 > **Android: try each paired printer.** Some Android POS devices list more than one paired printer. Try **Test print** on each and keep the one that prints. A Bluetooth printer takes one device at a time, so make sure no other phone or till is connected to it.
 
 Restaurant kitchen and bar printers are not set here; they are chosen in the restaurant's **Settings** on the floor (see the *Selling — Pharmacy and Restaurant* chapter, Chapter 4).
+
+### Setting up the cash drawer
+
+**What it is.** The drawer is not connected to the till PC. It plugs into the **receipt printer**, and the printer opens it when the till asks.
+
+1. Plug the drawer's cable (it looks like a telephone plug) into the socket marked **DK** or **Drawer** on the back of the receipt printer. Switch the printer on.
+2. Check that the drawer's own lock is not in the locked position.
+3. In **Setup & diagnostics**, choose the **Printer** and set **Print mode** to **Thermal (ESC/POS + cut)**.
+4. Tick **Open the cash drawer after each cash sale**.
+5. Tap **Test print**. The drawer should open. Then tap **Save**.
+6. Ring one small cash sale. The drawer should open as **Sale complete** appears, before anything is printed.
+
+If the test page prints but the drawer stays shut, the fault is the cable, the socket, the drawer's lock, or a drawer made for another printer. Ask whoever supplied it.
 
 ### Setting up a customer display
 

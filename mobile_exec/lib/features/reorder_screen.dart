@@ -49,11 +49,9 @@ class _ReorderScreenState extends State<ReorderScreen> {
             Cell.text(r.productName),
             Cell.text(r.productCode),
             Cell.text(_where(r)),
-            Cell.number(r.onHand, decimals: r.onHand % 1 == 0 ? 0 : 2),
-            Cell.number(r.reorderLevel,
-                decimals: r.reorderLevel % 1 == 0 ? 0 : 2),
-            Cell.number(r.suggestedQty,
-                decimals: r.suggestedQty % 1 == 0 ? 0 : 2),
+            Cell.quantity(r.onHand),
+            Cell.quantity(r.reorderLevel),
+            Cell.quantity(r.suggestedQty),
             Cell.text(r.supplierName ?? ''),
             if (cost)
               r.lastCost == null

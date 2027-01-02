@@ -19,6 +19,16 @@ class Cell {
   const Cell.number(double value, {int decimals = 0})
       : this._(null, value, decimals, null);
 
+  /// A quantity, exact up to three places: 3, 2.75, 0.125 (issue #597).
+  Cell.quantity(double value) : this._(null, value, _places(value), null);
+
+  static int _places(double v) {
+    for (var d = 0; d < 3; d++) {
+      if ((v - double.parse(v.toStringAsFixed(d))).abs() < 0.0005) return d;
+    }
+    return 3;
+  }
+
   const Cell.money(double value, {String currency = 'TZS'})
       : this._(null, value, 2, currency);
 

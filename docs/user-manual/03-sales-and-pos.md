@@ -1190,6 +1190,11 @@ The report starts with your company's name, address, TIN and VRN and a line stat
 
 - Only finalised invoices count, by the time they were finalised. Items returned at the till are deducted; credit notes are not.
 - The **Margin** column is shown only to users who can see costs (`INVENTORY.VALUATION.VIEW`), on screen and in exports. A product sold before its stock was ever costed shows *not costed* and is left out of the margin total, with a footnote saying how many.
+- **Why is a margin negative?** Margin is the sale **without VAT, less the cost**. The report says the likely reason under each negative figure, and counts them at the top:
+  - **cost may include VAT**: the sale covers the cost only when VAT is added back. Costs were probably typed with VAT in them, or the business is not registered for VAT but the company is marked as registered. Open **Administration › Set-up check** and follow its lines on VAT and costs.
+  - **given free**: nothing was charged.
+  - **sold below cost**: the price really is lower than the cost.
+- Quantities are exact, up to three decimals: 2.75 kg shows as 2.75.
 - **Export PDF**, **Export Excel** and **Export CSV** need `REPORT.EXPORT`.
 
 ### 10.6 Profitability Report
@@ -1200,7 +1205,7 @@ The report opens on the month so far. Change **From**, **To** and **Branch (opti
 
 - Summary tiles: **Gross sales**, **VAT**, **Net sales** and **Profit** (marked *partial* when some costs are unknown).
 - **By department**: for each department (or *(no department)*) — Gross sales, Discount, Net sales, Net amount, VAT amount, Vatable, Exempt, Zero rated, Cost less VAT, Net contribution, Margin % and Markup %.
-- **By item**: Code, Description, Qty sold, Gross sales, VAT, Net sales, Cost of sales and Profit, with a TOTAL row.
+- **By item**: Code, Description, Qty sold, Gross sales, VAT, Net sales, Cost of sales and Profit, with a TOTAL row. A negative profit shows its likely reason, as on the Sales Report (10.5).
 
 As the footnote says, *Gross sales include VAT; net sales are what is left after it. Profit is net sales less what the goods cost you at the time you sold them. A dash means the figure is not known — not zero.* Items returned at the till are deducted, with their cost put back. A warning banner lists items sold before their stock had ever been costed. **Print / PDF**, **Export Excel** and **Export CSV** need `REPORT.EXPORT`.
 

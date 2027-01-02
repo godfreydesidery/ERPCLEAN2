@@ -134,13 +134,12 @@ class _StockReportScreenState extends State<StockReportScreen> {
               Cell.text(r.productName.isEmpty ? r.productCode : r.productName),
               Cell.text(r.productCode),
               Cell.text(r.locationName ?? ''),
-              Cell.number(r.quantity, decimals: _decimals(r.quantity)),
+              Cell.quantity(r.quantity),
               Cell.text(view.unitOf(r)),
               if (r.reorderLevel == null)
                 const Cell.text('')
               else
-                Cell.number(r.reorderLevel!,
-                    decimals: _decimals(r.reorderLevel!)),
+                Cell.quantity(r.reorderLevel!),
             ],
         ],
         totals: [
@@ -377,5 +376,3 @@ class _ItemRow extends StatelessWidget {
     );
   }
 }
-
-int _decimals(double v) => v == v.roundToDouble() ? 0 : 2;

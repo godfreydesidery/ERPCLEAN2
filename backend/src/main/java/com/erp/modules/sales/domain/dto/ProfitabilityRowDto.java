@@ -1,5 +1,7 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.MarginNote;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 
 /**
@@ -37,6 +39,12 @@ public record ProfitabilityRowDto(
         /** The unit {@code qtySold} is counted in (RPT-01 / LSF-11). Additive. */
         String     baseUnit
 ) {
+
+    /** Why the profit is negative, or null when it is not (or is unknown). */
+    @JsonProperty("marginNote")
+    public MarginNote marginNote() {
+        return MarginNote.of(profit, vatAmount, grossSales);
+    }
 
     /** The original shape, without the base-unit label. */
     public ProfitabilityRowDto(String productCode, String productName, BigDecimal qtySold,

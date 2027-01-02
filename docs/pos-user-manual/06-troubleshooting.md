@@ -351,8 +351,9 @@ A **Windows** till prints to the printer chosen in Setup. An **Android** device 
 | The receipt prints in the wrong language | The till's **Receipt language** is set to the other one. | **☰ → Language**, choose it and **Save**. It is set on each till. |
 | The receipt says `*** COPY ***` | It is not the first print of that sale. | Nothing is wrong. Only the first print, straight after the sale, has no mark. |
 | The paper is not cut | **Plain text** mode does not cut, or the printer has no cutter. | Use **Thermal (ESC/POS + cut)** with a thermal printer that has a cutter. |
-| The cash drawer does not open after a sale | The drawer option is off, the mode is **Plain text**, the drawer cable is not in the printer's drawer port, or you did not press **Print**. | Tick **Open cash drawer after printing** with **Thermal (ESC/POS + cut)** mode, check the cable, and **Test print**. The drawer opens only when a sale's receipt prints — use the drawer key if you are not printing. |
-| The drawer does not open on a reprint, a gift receipt, a second copy or a reversed sale | By design. The drawer opens only once per sale: on the first print of the sale's own receipt, straight after the sale. A reprint from **Today's sales** or **Recent receipts**, a gift receipt, a second copy and a reversed sale put no money in, so the drawer stays shut. Drawer reports (X-read, Z-read) never open it either. | Nothing to fix. If you genuinely need the drawer open, use the drawer key and follow your branch's cash-handling rules. |
+| The cash drawer does not open after a sale | The drawer option is off, the mode is **Plain text**, the sale had no cash in it, or the drawer cable is not in the printer's drawer socket. | Tick **Open the cash drawer after each cash sale** with **Thermal (ESC/POS + cut)** mode, check the cable, and **Test print**. To open it for card and mobile sales, tick **Open it for card and mobile sales too**. |
+| **The cash drawer did not open. Use its key.** | The printer was off or unplugged when the sale completed. | The sale is complete. Open the drawer with its key, then switch the printer on. |
+| The drawer does not open on a reprint, a gift receipt, a second copy or a reversed sale | By design. The drawer opens only once per sale, as the sale completes. A reprint from **Today's sales** or **Recent receipts**, a gift receipt, a second copy and a reversed sale put no money in, so the drawer stays shut. Drawer reports (X-read, Z-read) never open it either. | Nothing to fix. If you genuinely need the drawer open, use the drawer key and follow your branch's cash-handling rules. |
 | There is no **Print** button on the X-read or Z-read | You are on the web version. | Use a Windows till or an Android device to print reports. |
 
 > A printing problem never affects the sale. The sale is already complete on the server, and the receipt is saved on this device — reprint it from **Recent receipts** or **Today's sales** once the printer is fixed.
@@ -372,6 +373,8 @@ A customer display works on the **Windows** till only and is set in **Setup & di
 | **No COM ports found…** | Windows does not see the display. | Plug it in, install its USB driver, then open Setup again. |
 | The port changed after moving the USB cable | Windows gives each USB socket its own COM number. | Choose the new port in Setup, or put the cable back in the old socket. |
 | A numbers display goes blank during a sale | An item has no price yet, or the amount is too long for 8 digits. | Read the total from the till's screen. The display never shows part of an amount. |
+
+**Asking for help with a display?** Send these five things: the display's make and model (on a label underneath), how it is connected (COM port, USB or through the printer), the till version shown on the sign-in screen, the settings you chose, and what the display showed after **Test display**.
 
 > A display problem never affects the sale. The till does not wait for the display, so keep selling and fix it when the queue is gone. The amounts on the till's screen are the ones to go by.
 
@@ -465,8 +468,8 @@ If a message stops you, read it and match it to a table in this chapter. If it i
 | Receipt prints rubbish or symbols | Thermal mode on a non-thermal printer. | **Print mode → Plain text**, or use a proper receipt printer. |
 | Lines wrap or look squashed | Wrong paper width. | Match **Paper width** to the roll. |
 | Customer display blank or showing rubbish | Cable, port, speed or type. | Keep selling; later **Server setup → Customer display → Test display**. |
-| Cash drawer does not open after a sale | Option off, plain mode, cable, or no print. | Tick the drawer option in thermal mode; check the cable; press **Print**. |
-| Cash drawer does not open on a reprint or gift receipt | By design — it opens only on the first print of a sale's own receipt. | Nothing to fix; use the drawer key if needed. |
+| Cash drawer does not open after a sale | Option off, plain mode, cable, or no cash in the sale. | Tick the drawer option in thermal mode; check the cable. |
+| Cash drawer does not open on a reprint or gift receipt | By design — it opens only as the sale completes. | Nothing to fix; use the drawer key if needed. |
 | **Refund / reverse** missing on a colleague's sale | A cashier can reverse only sales from their own open shift. | Ask a supervisor to reverse it. |
 | **Finish or clear the current sale before switching mode.** | Sale in progress. | Finish or clear the sale, then switch. |
 

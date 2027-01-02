@@ -29,18 +29,21 @@ export class InventoryValuationService {
   /**
    * Fetch the stock valuation report for the caller's company context.
    * The backend derives companyId from the JWT principal — no param needed.
+   * `branchUid` narrows it to one branch; the accounts comparison is then left out.
    * Optional `asOf` is reserved for future point-in-time queries; currently ignored.
    */
-  report(): Observable<StockValuationReportDto> {
-    return this.http.get<StockValuationReportDto>(`${this.base}/report`);
+  report(branchUid = ''): Observable<StockValuationReportDto> {
+    const params = branchUid ? new HttpParams().set('branchUid', branchUid) : new HttpParams();
+    return this.http.get<StockValuationReportDto>(`${this.base}/report`, { params });
   }
 
   /**
    * The same report as a file. Raw bytes — the ApiResponse envelope is bypassed for downloads, so
    * responseType 'blob' and no unwrapping.
    */
-  export(format: ExportFormat): Observable<Blob> {
-    const params = new HttpParams().set('format', format);
+  export(format: ExportFormat, branchUid = ''): Observable<Blob> {
+    let params = new HttpParams().set('format', format);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get(`${this.base}/report/export`, { params, responseType: 'blob' });
   }
 

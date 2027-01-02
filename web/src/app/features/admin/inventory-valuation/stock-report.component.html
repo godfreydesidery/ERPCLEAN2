@@ -20,7 +20,14 @@
   } @else {
 
     <!-- Toolbar -->
-    <div class="erp-toolbar">
+    <div class="erp-toolbar align-items-end">
+      <div style="min-width:220px">
+        <label class="form-label small mb-1" for="sr-branch">Branch</label>
+        <app-uid-picker id="sr-branch" name="sr-branch"
+                        [ngModel]="branchUid()" (ngModelChange)="onBranchChange($event)"
+                        [options]="branchOptions()"
+                        placeholder="All branches" />
+      </div>
       <button type="button" class="btn btn-primary btn-sm"
               (click)="load()"
               [disabled]="state() === 'loading'">

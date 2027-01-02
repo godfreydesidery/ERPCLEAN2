@@ -63,8 +63,7 @@ class _StockValuationScreenState extends State<StockValuationScreen> {
           [
             Cell.text(r.label),
             Cell.text(r.code),
-            Cell.number(r.quantity,
-                decimals: r.quantity == r.quantity.roundToDouble() ? 0 : 2),
+            Cell.quantity(r.quantity),
             Cell.text(view.unitOf(r)),
             if (r.unvalued)
               const Cell.text('not valued')

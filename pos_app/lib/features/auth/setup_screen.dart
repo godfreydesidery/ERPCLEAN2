@@ -49,6 +49,8 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
   int _width = AppConfig.defaultWidthCols;
   String _mode = AppConfig.defaultPrintMode;
   bool _kick = false;
+  bool _kickEvery = false;
+  bool _autoPrint = false;
   bool _printing = false;
 
   // POS-G37: the customer display (Windows only).
@@ -74,6 +76,8 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       _width = cfg.receiptWidthCols;
       _mode = cfg.printMode;
       _kick = cfg.kickDrawer;
+      _kickEvery = cfg.drawerEverySale;
+      _autoPrint = cfg.autoPrintReceipt;
       _display = cfg.customerDisplay;
     });
   }
@@ -117,6 +121,20 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       setState(() => _testing = false);
     }
   }
+
+  Widget _check(String label, bool value, ValueChanged<bool> onChanged) => InkWell(
+        borderRadius: AppRadii.brSm,
+        onTap: () => onChanged(!value),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            children: [
+              Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+              Expanded(child: Text(label, style: const TextStyle(fontSize: 13.5))),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _testPrint() async {
     final printer = _printerName;
@@ -175,6 +193,8 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
       ..receiptWidthCols = _width
       ..printMode = _mode
       ..kickDrawer = _kick
+      ..drawerEverySale = _kickEvery
+      ..autoPrintReceipt = _autoPrint
       ..customerDisplay = _display;
     await cfg.save();
     // G-64: the language takes effect at once, no restart.
@@ -312,26 +332,13 @@ class _SetupDialogState extends ConsumerState<_SetupDialog> {
                       ),
                     ),
                     const SizedBox(height: 6),
-                    InkWell(
-                      borderRadius: AppRadii.brSm,
-                      onTap: () => setState(() => _kick = !_kick),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Row(
-                          children: [
-                            Checkbox(
-                              value: _kick,
-                              onChanged: (v) =>
-                                  setState(() => _kick = v ?? false),
-                            ),
-                            Expanded(
-                              child: Text(context.l10n.setupKickDrawer,
-                                  style: TextStyle(fontSize: 13.5)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                    _check(context.l10n.setupKickDrawer, _kick,
+                        (v) => setState(() => _kick = v)),
+                    if (_kick)
+                      _check(context.l10n.setupDrawerEverySale, _kickEvery,
+                          (v) => setState(() => _kickEvery = v)),
+                    _check(context.l10n.setupAutoPrint, _autoPrint,
+                        (v) => setState(() => _autoPrint = v)),
                     const SizedBox(height: 8),
                     OrbixButton(
                         label: context.l10n.setupTestPrint,

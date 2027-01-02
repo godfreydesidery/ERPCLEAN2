@@ -47,7 +47,8 @@ export const authHeaderInterceptor: HttpInterceptorFn = (req, next) => {
   if (token) {
     headers['Authorization'] = `Bearer ${token}`;
   }
-  const branchUid = session.activeBranchUid();
+  // A screen that works on a branch of its own choosing (the stock upload) sets the header itself.
+  const branchUid = req.headers.get('X-Branch-Uid') ?? session.activeBranchUid();
   if (branchUid) {
     headers['X-Branch-Uid'] = branchUid;
   }

@@ -61,6 +61,29 @@ class SalesReportCostVisibilityTest {
     }
 
     @Test
+    void salesReport_export_keepsWeighedQuantities_andExplainsNegativeMargins() {
+        SalesReportRowDto weighed = new SalesReportRowDto("W1", "Rice", new BigDecimal("0.125"),
+                new BigDecimal("2.750000"), BigDecimal.ZERO, new BigDecimal("180"),
+                new BigDecimal("-100"), new BigDecimal("1180"), "kg", null);
+        SalesReportDto base = salesReport();
+        SalesReportDto dto = new SalesReportDto(null, base.fromDate(), base.toDate(),
+                null, null, null, base.currency(), List.of(weighed),
+                new SalesReportTotalsDto(new BigDecimal("2.750000"), BigDecimal.ZERO,
+                        new BigDecimal("180"), new BigDecimal("-100"), new BigDecimal("1180"), 0),
+                "now");
+        SalesReportController controller = new SalesReportController(null, null, null, null);
+
+        TabularRenderModel page = controller.flatten(dto, null);
+
+        assertThat(page.rows().get(0)).contains("0.125").anyMatch(c -> c.startsWith("2.75"));
+        assertThat(page.totalsRow()).contains("2.75");
+        assertThat(page.headerLines()).contains("Margin = sales without VAT, less cost",
+                "Negative margins: cost may include VAT (1)");
+        assertThat(controller.flatten(dto.withoutCost(), null).headerLines())
+                .noneMatch(l -> l.contains("argin"));
+    }
+
+    @Test
     void salesSummary_withoutCost_nullsCostMarginAndPercent() {
         SalesSummaryRowDto row = new SalesSummaryRowDto("k", "Walk-in", null, 2, TEN, TEN,
                 BigDecimal.ZERO, BigDecimal.ONE, new BigDecimal("9"), new BigDecimal("6"),

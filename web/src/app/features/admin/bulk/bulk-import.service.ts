@@ -1,4 +1,4 @@
-import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../../../environments/environment';
@@ -29,9 +29,9 @@ export class BulkImportService {
    * out of the auto-unwrap via {@link SKIP_UNWRAP} (a Blob body never matches the envelope shape
    * anyway, but the token documents that this endpoint is intentionally different).
    */
-  downloadTemplate(key: string): Observable<Blob> {
+  downloadTemplate(key: string, branchUid = ''): Observable<Blob> {
     const context = new HttpContext().set(SKIP_UNWRAP, true);
-    return this.http.get(`${this.base}/${key}/template`, { responseType: 'blob', context });
+    return this.http.get(`${this.base}/${key}/template`, { responseType: 'blob', context, headers: forBranch(branchUid) });
   }
 
   /**
@@ -40,22 +40,43 @@ export class BulkImportService {
    * `priceListCode` is only meaningful for the `prices` entity (an optional `?priceList=<code>`
    * query param); other entities need no extra params.
    */
-  exportCurrent(key: string, priceListCode?: string): Observable<Blob> {
+  exportCurrent(key: string, priceListCode?: string, branchUid = ''): Observable<Blob> {
     const context = new HttpContext().set(SKIP_UNWRAP, true);
     let params = new HttpParams();
     if (priceListCode) params = params.set('priceList', priceListCode);
-    return this.http.get(`${this.base}/${key}/export`, { responseType: 'blob', context, params });
+    return this.http.get(`${this.base}/${key}/export`, {
+      responseType: 'blob', context, params, headers: forBranch(branchUid),
+    });
   }
 
   /** Dry-run validation — nothing is written; returns the same report shape as commit(). */
-  validate(key: string, file: File, options: Record<string, string> = {}): Observable<ImportReport> {
-    return this.http.post<ImportReport>(`${this.base}/${key}/validate`, toFormData(file, options));
+  validate(
+    key: string,
+    file: File,
+    options: Record<string, string> = {},
+    branchUid = '',
+  ): Observable<ImportReport> {
+    return this.http.post<ImportReport>(`${this.base}/${key}/validate`, toFormData(file, options), {
+      headers: forBranch(branchUid),
+    });
   }
 
   /** Performs the create/update for every non-error row. */
-  commit(key: string, file: File, options: Record<string, string> = {}): Observable<ImportReport> {
-    return this.http.post<ImportReport>(`${this.base}/${key}/commit`, toFormData(file, options));
+  commit(
+    key: string,
+    file: File,
+    options: Record<string, string> = {},
+    branchUid = '',
+  ): Observable<ImportReport> {
+    return this.http.post<ImportReport>(`${this.base}/${key}/commit`, toFormData(file, options), {
+      headers: forBranch(branchUid),
+    });
   }
+}
+
+/** Stock is kept per branch, so its four calls name the branch chosen on the page (issue #599). */
+function forBranch(branchUid: string): HttpHeaders {
+  return branchUid ? new HttpHeaders({ 'X-Branch-Uid': branchUid }) : new HttpHeaders();
 }
 
 /** Field name must be `file` per the backend multipart contract. No explicit Content-Type — the

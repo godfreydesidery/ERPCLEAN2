@@ -37,6 +37,7 @@ import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { CostHintComponent } from '../products/cost-hint.component';
 /** Display label for an on-hand row — always built from the denormalised fields. */
 function rowProductLabel(row: StockOnHandDto): string {
   return `${row.productCode} — ${row.productName}`;
@@ -55,7 +56,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-stock-list',
-  imports: [RequiredFieldsDirective, EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
+  imports: [CostHintComponent, RequiredFieldsDirective, EmptyListComponent, AppDatePipe, EnumLabelPipe, FormsModule, PaginatorComponent, SerialNumbersComponent, AdjustReasonComponent, BatchFieldsComponent],
   templateUrl: './stock-list.component.html',
   styleUrl: './stock-list.component.scss',
 })

@@ -412,6 +412,8 @@
                        inputmode="decimal" placeholder="e.g. 1,000.00"
                        [ngModel]="fCostAmount()" (ngModelChange)="fCostAmount.set($event)"
                        [disabled]="saving()" autocomplete="off" />
+                <app-cost-hint [cost]="fCostAmount()" [currency]="fCostCurrency()"
+                               [typedPrices]="basePrices()" [vatStatus]="fVatStatus()" />
               </div>
               <div class="col-sm-3">
                 <label class="form-label" for="masterCostCurrency">Currency</label>

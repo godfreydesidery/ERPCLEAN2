@@ -138,7 +138,7 @@ void main() {
       expect(find.textContaining('2026-11-03T'), findsNothing);
       expect(find.text('Generated ${when('2026-11-03T06:10:00Z')}'),
           findsOneWidget);
-      expect(find.text('1,234.50'), findsOneWidget);
+      expect(find.text('1,234.5'), findsOneWidget);
       expect(find.text('1 ITEM'), findsOneWidget);
       expect(
           tester
@@ -173,9 +173,9 @@ void main() {
             : null,
       );
       await tester.open(erp, const StockValuationScreen());
-      await tester.until(find.text('2.50'));
+      await tester.until(find.text('2.5'));
       final row =
-          find.ancestor(of: find.text('2.50'), matching: find.byType(Row)).first;
+          find.ancestor(of: find.text('2.5'), matching: find.byType(Row)).first;
       expect(
           find.descendant(
               of: row, matching: find.widgetWithText(Amount, 'TZS 1,234,567,890')),

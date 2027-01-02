@@ -142,7 +142,9 @@ Future<bool> _settlePosted(BuildContext context, WidgetRef ref,
           ? context.l10n.pendingWentThrough
           : context.l10n.pendingWentThroughAs(lookup.invoiceNumber!),
       ok: true);
-  if (receipt != null) await showReceiptSheet(context, ref, receipt);
+  if (receipt != null) {
+    await showReceiptSheet(context, ref, receipt, justCompleted: false);
+  }
   return pending.exchangeOf == null;
 }
 

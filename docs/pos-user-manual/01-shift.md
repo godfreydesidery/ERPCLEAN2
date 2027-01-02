@@ -529,4 +529,4 @@ Work through this every time you finish a shift:
 7. **Reconcile (supervisor).** A supervisor, not the person who worked the shift, reconciles the session in the ERP and gives a reason for any large difference. Where people may confirm their own shift, use **Reconcile (Z-read) → Reconcile** on the till, print the Z-read and tap **Finish shift**.
 8. **Hand over the cash** per your branch's procedure, then **Sign out** (from the **Session menu** or the **Open shift** screen).
 
-> Reprinting a receipt — from **Today's sales** or **Recent receipts** — never creates a new sale, never changes your drawer figures, and never opens the cash drawer. The drawer opens only on the first print of a sale's own receipt — see Chapter 6.
+> Reprinting a receipt — from **Today's sales** or **Recent receipts** — never creates a new sale, never changes your drawer figures, and never opens the cash drawer. The drawer opens only once, when the sale itself completes — see Chapter 6.

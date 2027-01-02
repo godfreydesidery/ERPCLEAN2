@@ -13,6 +13,9 @@ import { EntityDescriptor, ImportReport } from './bulk-import.model';
 import { BulkImportService } from './bulk-import.service';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
+import { SessionStore } from '../../../core/auth/session.store';
+import { UidOption } from '../../../shared/uid-picker/uid-picker.component';
+import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 type EntitiesState = 'loading' | 'idle' | 'error' | 'forbidden';
 
 /** The entity key whose export needs a price-list picker (the export defaults to the company's
@@ -20,8 +23,7 @@ type EntitiesState = 'loading' | 'idle' | 'error' | 'forbidden';
 const PRICES_ENTITY_KEY = 'prices';
 
 /** The entity key whose import/export is scoped to the active branch (stock is branch-specific),
- * so the wizard shows a "which branch?" note — the branch comes from the global switcher, not a
- * column. */
+ * so the wizard asks which branch first. */
 const STOCK_ENTITY_KEY = 'stock';
 
 /**
@@ -48,6 +50,8 @@ export class BulkImportComponent {
   private readonly companyService = inject(CompanyService);
   private readonly organisationService = inject(OrganisationService);
   private readonly alerts = inject(AlertService);
+  private readonly filterOptions = inject(ReportFilterOptionsService);
+  private readonly session = inject(SessionStore);
 
   /** Template ref to the native file input — cleared programmatically on reset/entity change so a
    * stale filename never lingers in the OS-rendered picker after "Import another file". */
@@ -62,6 +66,18 @@ export class BulkImportComponent {
   );
   readonly isPricesEntity = computed(() => this.selectedKey() === PRICES_ENTITY_KEY);
   readonly isStockEntity = computed(() => this.selectedKey() === STOCK_ENTITY_KEY);
+  /** Products and prices are shared by every branch; said on the page, because it surprises people. */
+  readonly isCompanyWide = computed(() => ['products', PRICES_ENTITY_KEY].includes(this.selectedKey()));
+
+  // ── Branch (stock only, issue #599) ──────────────────────────────────────────
+  readonly branches = signal<UidOption[]>([]);
+  readonly stockBranchUid = signal(this.session.activeBranchUid() ?? '');
+  readonly stockBranchName = computed(
+    () => this.branches().find((b) => b.uid === this.stockBranchUid())?.label ?? 'your current branch',
+  );
+  /** What the service sends; empty for everything that is not kept per branch. */
+  private readonly targetBranch = computed(() => (this.isStockEntity() ? this.stockBranchUid() : ''));
+
   /** Upload-level settings the selected import asks for (G-52, e.g. the go-live date). */
   readonly entityOptions = computed(() => this.selectedEntity()?.options ?? []);
   readonly isAtomic = computed(() => this.selectedEntity()?.atomic === true);
@@ -126,6 +142,7 @@ export class BulkImportComponent {
         if (list.length > 0) {
           this.selectedKey.set(list[0].key);
           if (list[0].key === PRICES_ENTITY_KEY) this.ensurePriceListsLoaded();
+          this.ensureBranchesLoaded();
         }
       },
       error: (err) =>
@@ -141,6 +158,19 @@ export class BulkImportComponent {
     this.optionValues.set({});
     this.resetFileState();
     if (key === PRICES_ENTITY_KEY) this.ensurePriceListsLoaded();
+    this.ensureBranchesLoaded();
+  }
+
+  private ensureBranchesLoaded(): void {
+    if (!this.isStockEntity() || this.branches().length > 0) return;
+    this.filterOptions.activeCompanyBranchOptions().subscribe((list) => this.branches.set(list));
+  }
+
+  /** Another branch makes the checked file meaningless, so it has to be chosen again. */
+  onStockBranchChange(uid: string): void {
+    this.stockBranchUid.set(uid);
+    this.exportError.set(null);
+    this.resetFileState();
   }
 
   optionValue(key: string): string {
@@ -222,7 +252,7 @@ export class BulkImportComponent {
     if (!key || this.downloadingTemplate()) return;
     this.downloadingTemplate.set(true);
     this.templateError.set(null);
-    this.bulkService.downloadTemplate(key).subscribe({
+    this.bulkService.downloadTemplate(key, this.targetBranch()).subscribe({
       next: (blob) => {
         this.downloadingTemplate.set(false);
         triggerBlobDownload(blob, `${key}-import-template.xlsx`);
@@ -246,7 +276,7 @@ export class BulkImportComponent {
     this.exportingCurrent.set(true);
     this.exportError.set(null);
     const priceListCode = this.isPricesEntity() ? this.selectedPriceListCode() : undefined;
-    this.bulkService.exportCurrent(key, priceListCode).subscribe({
+    this.bulkService.exportCurrent(key, priceListCode, this.targetBranch()).subscribe({
       next: (blob) => {
         this.exportingCurrent.set(false);
         triggerBlobDownload(blob, `${key}-export.xlsx`);
@@ -296,6 +326,7 @@ export class BulkImportComponent {
     this.selectedKey.set(target.key);
     this.wrongEntityFile.set(null);
     if (target.key === PRICES_ENTITY_KEY) this.ensurePriceListsLoaded();
+    this.ensureBranchesLoaded();
     this.validateFile(file);
   }
 
@@ -319,7 +350,7 @@ export class BulkImportComponent {
     }
     this.validating.set(true);
     this.validateError.set(null);
-    this.bulkService.validate(key, file, this.optionValues()).subscribe({
+    this.bulkService.validate(key, file, this.optionValues(), this.targetBranch()).subscribe({
       next: (rep) => {
         this.report.set(rep);
         this.validating.set(false);
@@ -339,7 +370,9 @@ export class BulkImportComponent {
     if (!key || !file || !this.canCommit() || this.committing()) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Commit this import?',
-      message: this.isAtomic()
+      message: this.isStockEntity()
+        ? `This will change stock at ${this.stockBranchName()} only. The changes are not rolled back automatically.`
+        : this.isAtomic()
         ? 'The whole file is imported now, or nothing is if any row fails. Once imported, the changes stay: they are not undone automatically.'
         : 'Valid rows are created or updated now. The changes are not rolled back automatically.',
       confirmLabel: 'Commit import',
@@ -348,7 +381,7 @@ export class BulkImportComponent {
     if (!ok) return;
     this.committing.set(true);
     this.commitError.set(null);
-    this.bulkService.commit(key, file, this.optionValues()).subscribe({
+    this.bulkService.commit(key, file, this.optionValues(), this.targetBranch()).subscribe({
       next: (rep) => {
         this.report.set(rep);
         this.committing.set(false);

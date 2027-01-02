@@ -2,6 +2,7 @@ package com.erp.modules.reporting.export;
 
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -58,14 +59,13 @@ public final class ReportExportFormat {
         return v != null ? String.format("%,.2f%%", v) : "";
     }
 
-    /** Whole quantities print without decimals; fractional ones (weighed goods) to three places. */
+    /** Exact up to three places, with no needless zeros: 3, 2.75, 0.125. */
     public static String quantity(BigDecimal v) {
         if (v == null) {
             return "";
         }
-        return v.stripTrailingZeros().scale() <= 0
-                ? String.format("%,.0f", v)
-                : String.format("%,.3f", v);
+        BigDecimal exact = v.setScale(3, RoundingMode.HALF_UP).stripTrailingZeros();
+        return String.format("%,." + Math.max(0, exact.scale()) + "f", exact);
     }
 
     public static String text(String s) {

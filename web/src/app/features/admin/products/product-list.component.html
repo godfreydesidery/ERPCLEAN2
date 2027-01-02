@@ -232,6 +232,7 @@
                        placeholder="e.g. 1000.00"
                        [ngModel]="newCostAmount()" (ngModelChange)="newCostAmount.set($event)"
                        [disabled]="saving()" autocomplete="off" />
+                <app-cost-hint />
               </div>
               <div class="col-sm-2">
                 <label class="form-label small text-muted mb-1" for="newCostCurrency">Currency</label>

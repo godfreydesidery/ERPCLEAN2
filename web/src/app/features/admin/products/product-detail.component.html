@@ -245,6 +245,7 @@
                      placeholder="e.g. 1000.00"
                      [ngModel]="fCostAmount()" (ngModelChange)="fCostAmount.set($event)"
                      [disabled]="saving() || !canManage()" />
+              <app-cost-hint [cost]="fCostAmount()" [currency]="fCostCurrency()" [productUid]="product()?.uid" />
             </div>
             <div class="col-sm-2">
               <label class="form-label small text-muted mb-1" for="fCostCurrency">Currency</label>

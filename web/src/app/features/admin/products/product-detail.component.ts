@@ -43,6 +43,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { formatMoney } from '../../../shared/money.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { CostHintComponent } from './cost-hint.component';
 type LoadState = 'loading' | 'idle' | 'error';
 
 const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
@@ -55,7 +56,7 @@ const YIELD_ERROR = 'The usable part must be above 0 and at most 100 percent.';
  */
 @Component({
   selector: 'app-product-detail',
-  imports: [RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, RecipeCardComponent, MedicineCardComponent],
+  imports: [CostHintComponent, RequiredFieldsDirective, AppDatePipe, EnumLabelPipe, FormsModule, RouterLink, CurrencySelectComponent, RecipeCardComponent, MedicineCardComponent],
   templateUrl: './product-detail.component.html',
   styleUrl: './product-detail.component.scss',
 })

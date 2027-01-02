@@ -74,6 +74,15 @@ describe('http interceptors', () => {
     req.flush({ data: {}, errors: [] });
   });
 
+  it('keeps a branch the request names itself (the stock upload, issue #599)', () => {
+    session.setActiveBranchUid('01BRANCHUID');
+    http.get(`${environment.apiBaseUrl}/health`, { headers: { 'X-Branch-Uid': 'OTHER' } }).subscribe();
+
+    const req = httpMock.expectOne(`${environment.apiBaseUrl}/health`);
+    expect(req.request.headers.get('X-Branch-Uid')).toBe('OTHER');
+    req.flush({ data: {}, errors: [] });
+  });
+
   it('sends the client identity headers on every API call, login included', () => {
     http.get(`${environment.apiBaseUrl}/health`).subscribe();
     const a = httpMock.expectOne(`${environment.apiBaseUrl}/health`);

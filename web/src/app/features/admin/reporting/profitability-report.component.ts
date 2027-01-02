@@ -20,6 +20,7 @@ import { downloadBlob } from './reporting.utils';
 import { todayLocal } from '../../../shared/date.util';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { MarginBasisComponent, MarginNoteComponent } from './margin-note.component';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -41,7 +42,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-profitability-report',
-  imports: [LookupNoticeComponent, AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
+  imports: [MarginBasisComponent, MarginNoteComponent, LookupNoticeComponent, AppDatePipe, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './profitability-report.component.html',
   styleUrl: './profitability-report.component.scss',
 })

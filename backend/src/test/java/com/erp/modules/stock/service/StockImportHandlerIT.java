@@ -66,6 +66,7 @@ class StockImportHandlerIT extends PostgresIntegrationTest {
     @Autowired private com.erp.modules.gl.service.GlConfigService glConfigService;
     @Autowired private com.erp.modules.ap.service.ApGlSeeder apGlSeeder;
     @Autowired private StockService stockService;
+    @Autowired private StockValuationQuery valuationQuery;
     @Autowired private ProductService productService;
     @Autowired private UnitOfMeasureService unitService;
     @Autowired private StockOnHandRepository onHands;
@@ -437,6 +438,60 @@ class StockImportHandlerIT extends PostgresIntegrationTest {
 
         assertThat(o.action()).isEqualTo(RowAction.UPDATE);
         assertThat(onHand(product.id())).isEqualByComparingTo("60");
+    }
+
+    // ----- branch (issue #599) ---------------------------------------------
+
+    @Test
+    void aSheetForOneBranch_leavesTheOthersUnchanged_andIsRefusedAtAnother() {
+        ProductDto product = stockableProduct("TwoShops");
+        stockService.openingBalance(new OpeningBalanceRequest(product.uid(), new BigDecimal("50"), null));
+        Branch branchB = branches.save(new Branch(companyA, "SI-B1", "Second Shop"));
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "si_root", true, companyA.getId(), branchB.getId(), null));
+
+        Map<String, String> exported = handler.exportRows(companyA.getId(), Map.of()).stream()
+                .filter(r -> product.code().equals(r.get("Product Code"))).findFirst().orElseThrow();
+        assertThat(exported).containsEntry("Branch Code", "SI-B1").containsEntry("Current On-Hand", "0");
+        handler.process(companyA.getId(),
+                row("Product Code", product.code(), "New On-Hand Qty", "2.75", "Branch Code", "si-b1"),
+                ImportMode.COMMIT, new ImportContext());
+
+        assertThat(onHand(product.id())).as("the first branch").isEqualByComparingTo("50");
+        assertThat(onHands.findAllByCompanyIdAndBranchIdAndProductId(
+                companyA.getId(), branchB.getId(), product.id()).get(0).getQuantity())
+                .isEqualByComparingTo("2.75");
+
+        asRoot();
+        assertThatThrownBy(() -> handler.process(companyA.getId(),
+                row("Product Code", product.code(), "New On-Hand Qty", "9", "Branch Code", "SI-B1"),
+                ImportMode.COMMIT, new ImportContext()))
+                .hasMessageContaining("SI-B1").hasMessageContaining("SI-A1");
+        assertThat(onHand(product.id())).isEqualByComparingTo("50");
+    }
+
+    @Test
+    void valuationReport_forOneBranch_countsOnlyThatBranch_andSkipsTheAccountsComparison() {
+        ProductDto product = stockableProduct("Valued");
+        handler.process(companyA.getId(), row("Product Code", product.code(),
+                "New On-Hand Qty", "10", "Unit Cost", "100"), ImportMode.COMMIT, new ImportContext());
+        Branch branchB = branches.save(new Branch(companyA, "SI-B1", "Second Shop"));
+        RequestContext.set(new RequestContext.Principal(
+                rootId, "si_root", true, companyA.getId(), branchB.getId(), null));
+        handler.process(companyA.getId(), row("Product Code", product.code(),
+                "New On-Hand Qty", "3", "Unit Cost", "100"), ImportMode.COMMIT, new ImportContext());
+
+        var one = valuationQuery.report(companyA.getId(), branchB.getUid());
+        var all = valuationQuery.report(companyA.getId(), null);
+
+        assertThat(one.totalValue()).isEqualByComparingTo("300");
+        assertThat(one.branchLabel()).isEqualTo("Second Shop");
+        assertThat(one.recon()).isNull();
+        assertThat(all.totalValue()).isEqualByComparingTo("1300");
+        assertThat(all.branchLabel()).isEqualTo("All branches");
+        assertThat(all.recon()).isNotNull();
+        assertThatThrownBy(() -> valuationQuery.report(companyA.getId(), "NO-SUCH-BRANCH"))
+                .hasMessageContaining("Branch not found");
     }
 
     // -----------------------------------------------------------------------

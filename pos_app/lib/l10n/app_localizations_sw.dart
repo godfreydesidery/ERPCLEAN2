@@ -191,7 +191,18 @@ class AppLocalizationsSw extends AppLocalizations {
   String get setupModePlain => 'Maandishi ya kawaida';
 
   @override
-  String get setupKickDrawer => 'Fungua droo ya pesa baada ya kuchapisha';
+  String get setupKickDrawer =>
+      'Fungua droo ya pesa baada ya kila mauzo ya taslimu';
+
+  @override
+  String get setupDrawerEverySale => 'Ifungue pia kwa mauzo ya kadi na simu';
+
+  @override
+  String get setupAutoPrint => 'Chapisha risiti yenyewe baada ya kila mauzo';
+
+  @override
+  String get receiptViewDrawerFailed =>
+      'Droo ya pesa haikufunguka. Tumia ufunguo wake.';
 
   @override
   String get setupTestPrint => 'Chapisha majaribio';

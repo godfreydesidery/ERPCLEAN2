@@ -3,12 +3,14 @@ package com.erp.api;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
 import com.erp.modules.reporting.export.ExportResult;
+import com.erp.modules.reporting.export.ReportExportFormat;
 import com.erp.modules.reporting.export.TabularExporter;
 import com.erp.modules.reporting.export.TabularRenderModel;
 import com.erp.modules.reporting.export.TabularRenderModel.Align;
 import com.erp.modules.reporting.export.TabularRenderModel.Column;
 import com.erp.modules.sales.domain.dto.SalesReportDto;
 import com.erp.modules.sales.domain.dto.SalesReportRowDto;
+import com.erp.modules.sales.domain.enums.MarginNote;
 import com.erp.modules.sales.service.SalesReportQuery;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.platform.security.PermissionChecks;
@@ -147,6 +149,14 @@ public class SalesReportController {
         // Margin is a column only for a caller who may see cost; for anyone else it is omitted,
         // not printed blank (a blank column reads as "no margin", which is a different claim).
         boolean cost = dto.costVisible();
+        if (cost) {
+            headerLines.add(MarginNote.BASIS);
+            String negatives = MarginNote.summary(
+                    dto.rows().stream().map(SalesReportRowDto::marginNote).toList());
+            if (negatives != null) {
+                headerLines.add(negatives);
+            }
+        }
         List<Column> columns = new ArrayList<>(List.of(
                 new Column("Code", Align.LEFT),
                 new Column("Description", Align.LEFT),
@@ -218,7 +228,7 @@ public class SalesReportController {
     }
 
     private String fmtQty(BigDecimal qty) {
-        return qty != null ? String.format("%,.0f", qty) : "";
+        return ReportExportFormat.quantity(qty);
     }
 
     private static ResponseEntity<byte[]> download(ExportResult result) {

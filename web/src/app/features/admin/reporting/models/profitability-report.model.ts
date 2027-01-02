@@ -1,3 +1,4 @@
+import type { MarginNote } from '../margin-note.component';
 import { ReportCompanyHeaderDto } from '../../models/report-company-header.model';
 
 /**
@@ -25,6 +26,8 @@ export interface ProfitabilityRowDto {
   costOfSales: number | string | null;
   /** netAmount − costOfSales, or null whenever the cost is null. */
   profit: number | string | null;
+  /** Why it is negative; absent from older servers. */
+  marginNote?: MarginNote | null;
 }
 
 export interface ProfitabilityTotalsDto {

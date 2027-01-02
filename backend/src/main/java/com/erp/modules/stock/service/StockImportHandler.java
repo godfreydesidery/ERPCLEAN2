@@ -1,6 +1,8 @@
 package com.erp.modules.stock.service;
 
+import com.erp.modules.products.domain.dto.CostBasisDto;
 import com.erp.modules.products.domain.dto.ProductDto;
+import com.erp.modules.products.service.CostBasisService;
 import com.erp.modules.products.service.ProductService;
 import com.erp.modules.stock.domain.dto.AdjustStockRequest;
 import com.erp.modules.stock.domain.dto.SetOpeningValuationRequest;
@@ -24,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +40,8 @@ import org.springframework.transaction.annotation.Transactional;
  * hand-entered adjustment on the single screen. Products are addressed by their human code.
  *
  * <p><b>Branch scope.</b> Like the single Adjust screen, an import always targets the caller's
- * active branch (the {@code X-Branch-Uid} switch) — never a column. Switch branch first to update a
- * different one. A product stocked across <b>several locations</b> in the branch cannot be set to a
+ * active branch (the {@code X-Branch-Uid} switch) — never a column. The upload page
+ * sends the branch chosen there; the optional Branch Code column only refuses a sheet made for another. A product stocked across <b>several locations</b> in the branch cannot be set to a
  * single branch total this way (the underlying adjust posts to one location) — such a row is
  * reported as a {@code SKIP} pointing to the per-location screens, so the rest of the sheet still
  * imports.
@@ -80,6 +83,7 @@ public class StockImportHandler implements BulkImportHandler {
     private static final String COL_COST    = "Unit Cost";
     private static final String COL_REASON  = "Reason";
     private static final String COL_NOTE    = "Note";
+    private static final String COL_BRANCH  = "Branch Code";
 
     /** Higher-privilege capability: establishing a cost posts to the GL (ADR-0020 D-5b). */
     private static final String PERM_OPENING_SET = "INVENTORY.OPENING.SET";
@@ -92,6 +96,8 @@ public class StockImportHandler implements BulkImportHandler {
     private final PermissionResolver permissionResolver;
     private final AdjustTargetResolver adjustTargets;
     private final CompanyCalendar calendar;
+    private final CostBasisService costBasis;
+    private final JdbcTemplate jdbc;
 
     public StockImportHandler(StockService stockService,
                               ProductService productService,
@@ -99,7 +105,9 @@ public class StockImportHandler implements BulkImportHandler {
                               InventoryValuationService valuation,
                               PermissionResolver permissionResolver,
                               AdjustTargetResolver adjustTargets,
-                              CompanyCalendar calendar) {
+                              CompanyCalendar calendar,
+                              CostBasisService costBasis,
+                              JdbcTemplate jdbc) {
         this.stockService = stockService;
         this.productService = productService;
         this.onHands = onHands;
@@ -107,6 +115,8 @@ public class StockImportHandler implements BulkImportHandler {
         this.permissionResolver = permissionResolver;
         this.adjustTargets = adjustTargets;
         this.calendar      = calendar;
+        this.costBasis = costBasis;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -138,7 +148,8 @@ public class StockImportHandler implements BulkImportHandler {
                       + "current level as an adjustment. Blank = LEAVE UNCHANGED; a value equal to "
                       + "the current level is a no-op."),
                 ColumnSpec.number(COL_COST, false,
-                        "Buying price per unit, for a product that has never been valued (stock "
+                        "Buying price per unit, WITHOUT VAT when the company is registered for VAT "
+                      + "(otherwise what you paid). For a product that has never been valued (stock "
                       + "brought in outside a purchase order). Sets the opening valuation ONCE, so "
                       + "the item shows a cost and value on the stock and valuation reports and "
                       + "posts cost-of-sale when sold. Blank = leave the cost as it is. Ignored "
@@ -148,7 +159,10 @@ public class StockImportHandler implements BulkImportHandler {
                         "Adjustment reason for the difference. Blank = COUNT_CORRECTION, which needs "
                       + "the permission to post stock counts. DAMAGE, EXPIRY, SHRINKAGE and OTHER "
                       + "cannot lower a quantity: use a write-off.", reasons),
-                ColumnSpec.of(COL_NOTE, false, "Optional note recorded on the adjustment."));
+                ColumnSpec.of(COL_NOTE, false, "Optional note recorded on the adjustment."),
+                ColumnSpec.of(COL_BRANCH, false,
+                        "The branch this sheet was downloaded for. A row made for another branch is "
+                      + "refused. Blank = the branch chosen on the upload page."));
     }
 
     @Override
@@ -166,6 +180,7 @@ public class StockImportHandler implements BulkImportHandler {
             throw new IllegalArgumentException("'" + COL_NEW + "' cannot be negative.");
         }
 
+        assertForThisBranch(companyId, ImportParsers.text(row, COL_BRANCH));
         String productCode = ImportParsers.requireText(row, COL_PRODUCT).trim();
         ProductDto product = resolveProduct(companyId, productCode);
 
@@ -275,12 +290,41 @@ public class StockImportHandler implements BulkImportHandler {
                 new SetOpeningValuationRequest(soh.getUid(), unitCost),
                 // The operator's business day in the company's zone, not the server's.
                 calendar.today(companyId));
-        return new CostOutcome(true, "cost " + fmt(unitCost) + " set");
+        return new CostOutcome(true, "cost " + fmt(unitCost) + " set"
+                + belowCostNote(companyId, product, unitCost));
+    }
+
+    /** A cost above the selling price is usually one typed with its VAT (#598). Never refused. */
+    private String belowCostNote(Long companyId, ProductDto product, BigDecimal unitCost) {
+        CostBasisDto basis = costBasis.of(companyId, product.id(), null, activeBranchId());
+        return basis.belowCost(unitCost, null)
+                ? " - CHECK: the selling price without VAT (" + fmt(basis.sellingPriceNet())
+                        + ") is below this cost"
+                : "";
+    }
+
+    /** Refuses a row downloaded for another branch; sheets without the column keep working. */
+    private void assertForThisBranch(Long companyId, String code) {
+        if (code == null || code.isBlank()) {
+            return;
+        }
+        String here = branchCode(companyId, activeBranchId());
+        if (!code.trim().equalsIgnoreCase(here)) {
+            throw new IllegalArgumentException("This row is for branch " + code.trim()
+                    + ", but you are changing stock at branch " + here
+                    + ". Choose the right branch on the page, or download a new sheet.");
+        }
+    }
+
+    private String branchCode(Long companyId, Long branchId) {
+        return jdbc.queryForObject("SELECT code FROM branches WHERE id = ? AND company_id = ?",
+                String.class, branchId, companyId);
     }
 
     @Override
     public List<LinkedHashMap<String, String>> exportRows(Long companyId, Map<String, String> params) {
         Long branchId = activeBranchId();
+        String branchCode = branchCode(companyId, branchId);
 
         // Current on-hand per product at the active branch, summed across locations — one query.
         Map<Long, BigDecimal> onHandByProduct = new LinkedHashMap<>();
@@ -292,12 +336,14 @@ public class StockImportHandler implements BulkImportHandler {
         return productService.list(companyId, null, Pageable.unpaged()).getContent().stream()
                 .filter(p -> p.stockable() && p.status() == MasterStatus.ACTIVE)
                 .limit(EXPORT_MAX)
-                .map(p -> exportRow(p, onHandByProduct.getOrDefault(p.id(), BigDecimal.ZERO)))
+                .map(p -> exportRow(p, onHandByProduct.getOrDefault(p.id(), BigDecimal.ZERO),
+                        branchCode))
                 .toList();
     }
 
     /** One export row: current on-hand as read-only reference, New On-Hand Qty left blank to fill in. */
-    private static LinkedHashMap<String, String> exportRow(ProductDto p, BigDecimal current) {
+    private static LinkedHashMap<String, String> exportRow(ProductDto p, BigDecimal current,
+                                                           String branchCode) {
         LinkedHashMap<String, String> r = new LinkedHashMap<>();
         r.put(COL_PRODUCT, p.code());
         r.put(COL_NAME, p.name());
@@ -308,6 +354,7 @@ public class StockImportHandler implements BulkImportHandler {
         r.put(COL_COST, "");
         r.put(COL_REASON, "");
         r.put(COL_NOTE, "");
+        r.put(COL_BRANCH, branchCode);
         return r;
     }
 

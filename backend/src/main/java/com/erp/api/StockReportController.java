@@ -3,6 +3,7 @@ package com.erp.api;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
 import com.erp.modules.reporting.export.ExportResult;
+import com.erp.modules.reporting.export.ReportExportFormat;
 import com.erp.modules.reporting.export.TabularExporter;
 import com.erp.modules.reporting.export.TabularRenderModel;
 import com.erp.modules.reporting.export.TabularRenderModel.Align;
@@ -158,7 +159,7 @@ public class StockReportController {
     }
 
     private String fmtQty(BigDecimal qty) {
-        return qty != null ? String.format("%,.0f", qty) : "";
+        return ReportExportFormat.quantity(qty);
     }
 
     private static ResponseEntity<byte[]> download(ExportResult result) {

@@ -167,7 +167,7 @@ class ProductStockReportFlattenTest {
 
         assertThat(capture().rows().get(0).get(QTY_CELL))
                 .as("12.5 kg is not 13 kg, and the cost value beside it was never rounded")
-                .isEqualTo("12.500");
+                .isEqualTo("12.5");
     }
 
     @Test
@@ -178,20 +178,20 @@ class ProductStockReportFlattenTest {
 
         assertThat(capture().rows().get(0).get(QTY_CELL))
                 .as("\"0\" on a stock report reads as out of stock — the shop still has 400 g")
-                .isEqualTo("0.400");
+                .isEqualTo("0.4");
     }
 
     /** The foot is where a rounded quantity is least forgivable: it is the figure people quote. */
     @Test
     void aFractionalGrandTotal_keepsItsDecimalsToo() {
         ProductStockTotalsDto t = new ProductStockTotalsDto(
-                new BigDecimal("12.900"), new BigDecimal("6000.00"), new BigDecimal("9200.00"),
+                new BigDecimal("12.9"), new BigDecimal("6000.00"), new BigDecimal("9200.00"),
                 new BigDecimal("3200.00"), 0, 0, 0);
         stubReport(true, report(t, weighedRow("12.500")));
 
         controller.exportStockValue(ExportFormat.XLSX, null, null);
 
-        assertThat(capture().totalsRow().get(QTY_CELL)).isEqualTo("12.900");
+        assertThat(capture().totalsRow().get(QTY_CELL)).isEqualTo("12.9");
     }
 
     @Test

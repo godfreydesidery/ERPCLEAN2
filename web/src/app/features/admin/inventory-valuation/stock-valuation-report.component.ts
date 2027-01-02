@@ -7,6 +7,9 @@ import { downloadBlob } from '../reporting/reporting.utils';
 import { StockValuationReportDto } from './models/inventory-valuation.model';
 import { InventoryValuationService } from './inventory-valuation.service';
 import { todayLocal } from '../../../shared/date.util';
+import { FormsModule } from '@angular/forms';
+import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-picker.component';
+import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -25,18 +28,23 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-stock-valuation-report',
-  imports: [RouterLink],
+  imports: [FormsModule, UidPickerComponent, RouterLink],
   templateUrl: './stock-valuation-report.component.html',
   styleUrl: './stock-valuation-report.component.scss',
 })
 export class StockValuationReportComponent implements OnInit {
   private readonly valuationService = inject(InventoryValuationService);
+  private readonly filterOptions = inject(ReportFilterOptionsService);
   protected readonly session = inject(SessionStore);
 
   // ── State ──────────────────────────────────────────────────────────────────
   readonly report = signal<StockValuationReportDto | null>(null);
   readonly state = signal<LoadState>('idle');
   readonly exporting = signal(false);
+
+  /** Empty = every branch the caller may see. */
+  readonly branchUid = signal('');
+  readonly branchOptions = signal<UidOption[]>([]);
 
   // ── Permissions ────────────────────────────────────────────────────────────
   readonly canView = computed(() => this.session.hasPermission('INVENTORY.VALUATION.VIEW'));
@@ -48,14 +56,20 @@ export class StockValuationReportComponent implements OnInit {
 
   ngOnInit(): void {
     if (this.canView()) {
+      this.filterOptions.activeCompanyBranchOptions().subscribe((o) => this.branchOptions.set(o));
       this.load();
     }
+  }
+
+  onBranchChange(uid: string): void {
+    this.branchUid.set(uid ?? '');
+    this.load();
   }
 
   load(): void {
     this.state.set('loading');
     this.report.set(null);
-    this.valuationService.report().subscribe({
+    this.valuationService.report(this.branchUid()).subscribe({
       next: (dto) => {
         this.report.set(dto);
         this.state.set('idle');
@@ -70,7 +84,7 @@ export class StockValuationReportComponent implements OnInit {
   export(format: ExportFormat): void {
     if (this.exporting()) return;
     this.exporting.set(true);
-    this.valuationService.export(format).subscribe({
+    this.valuationService.export(format, this.branchUid()).subscribe({
       next: (blob) => {
         downloadBlob(blob, `stock-valuation_${this.today()}.${format.toLowerCase()}`);
         this.exporting.set(false);

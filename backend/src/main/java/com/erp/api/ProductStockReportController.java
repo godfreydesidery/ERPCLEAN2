@@ -1,5 +1,6 @@
 package com.erp.api;
 
+import com.erp.modules.reporting.export.ReportExportFormat;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
@@ -272,12 +273,7 @@ public class ProductStockReportController {
      * a foot made of fractional lines adds up on the page as well.
      */
     private String fmtQty(BigDecimal qty) {
-        if (qty == null) {
-            return "";
-        }
-        return qty.stripTrailingZeros().scale() <= 0
-                ? String.format("%,.0f", qty)
-                : String.format("%,.3f", qty);
+        return ReportExportFormat.quantity(qty);
     }
 
     private static ResponseEntity<byte[]> download(ExportResult result) {

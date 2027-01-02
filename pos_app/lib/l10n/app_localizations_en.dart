@@ -189,7 +189,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupModePlain => 'Plain text';
 
   @override
-  String get setupKickDrawer => 'Open cash drawer after printing';
+  String get setupKickDrawer => 'Open the cash drawer after each cash sale';
+
+  @override
+  String get setupDrawerEverySale => 'Open it for card and mobile sales too';
+
+  @override
+  String get setupAutoPrint => 'Print the receipt by itself after each sale';
+
+  @override
+  String get receiptViewDrawerFailed =>
+      'The cash drawer did not open. Use its key.';
 
   @override
   String get setupTestPrint => 'Test print';
