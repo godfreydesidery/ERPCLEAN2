@@ -12,6 +12,7 @@ import com.erp.modules.iam.repository.CompanyRepository;
 import com.erp.platform.common.api.ConflictException;
 import com.erp.platform.common.api.NotFoundException;
 import com.erp.platform.security.BranchReadGuard;
+import com.erp.platform.security.PermissionChecks;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.time.LocalDate;
@@ -47,10 +48,13 @@ public class ExpenseServiceImpl implements ExpenseService {
     private final ScopeGuard             scopeGuard;
     private final BranchReadGuard        branchGuard;
     private final JdbcTemplate           jdbc;
+    private final PermissionChecks       permissions;
 
     public ExpenseServiceImpl(CashDirectEntryService entries, ExpenseGlAccounts expenseAccounts,
                               CompanyRepository companies, ScopeGuard scopeGuard,
-                              BranchReadGuard branchGuard, JdbcTemplate jdbc) {
+                              BranchReadGuard branchGuard, JdbcTemplate jdbc,
+                              PermissionChecks permissions) {
+        this.permissions     = permissions;
         this.entries         = entries;
         this.expenseAccounts = expenseAccounts;
         this.companies       = companies;
@@ -87,7 +91,8 @@ public class ExpenseServiceImpl implements ExpenseService {
     public List<ExpenseDto> recent(Long companyId, int limit) {
         RequestContext.Principal caller = RequestContext.get();
         scopeGuard.assertCanActIn(caller, companyId);
-        return jdbc.query(SELECT
+        String own = permissions.has("CASH.VIEW") ? "" : " AND t.created_by = " + caller.userId();
+        return jdbc.query(SELECT + own
                         + branchGuard.readScope(caller, companyId, null).sql("t.branch_id")
                         + " ORDER BY t.txn_date DESC, t.id DESC LIMIT ?",
                 rowMapper(), companyId, Math.max(1, Math.min(limit, MAX_LISTED)));

@@ -83,6 +83,18 @@ class ShopkeeperMoneyIT extends PurchaseReportFixture {
     }
 
     @Test
+    void withoutTheRightToSeeCash_aPersonListsOnlyTheirOwn() {
+        spend(ExpenseKind.WAGES, "500000", "manager");
+        asClerk();
+        assertThat(expenses.recent(company.getId(), 10)).isEmpty();
+        asRoot(branchA);
+        jdbc.update("UPDATE cash_transactions SET created_by = ? WHERE company_id = ?", clerk.getId(),
+                company.getId());
+        asClerk();
+        assertThat(expenses.recent(company.getId(), 10)).extracting(ExpenseDto::note).containsExactly("manager");
+    }
+
+    @Test
     void transportAndOther_getTheirAccountOnFirstUse_outsideCostOfSales() {
         assertThat(accounts("Transport")).as("nothing is added before it is used").isZero();
         // The company already uses 5410 for something of its own.

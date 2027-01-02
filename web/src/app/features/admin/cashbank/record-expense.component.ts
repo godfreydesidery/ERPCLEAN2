@@ -22,7 +22,8 @@ import {
 
 /**
  * Record expense (ADR-0093): what for, how much, from which account, when. The server picks the
- * ledger account. Gated CASH.ENTRY.RECORD; the list and Repeat need CASH.VIEW.
+ * ledger account. Gated CASH.ENTRY.RECORD; without CASH.VIEW the list
+ * holds only what the person recorded.
  *
  * Repeat only fills the form in: nothing is recorded until a person presses the button.
  */
@@ -109,7 +110,7 @@ export class RecordExpenseComponent {
 
   private loadExpenses(): void {
     const company = this.company();
-    if (!company || !this.canView()) return;
+    if (!company) return;
     this.listFailed.set(false);
     this.cashbank.recentExpenses(company.id).subscribe({
       next: (rows) => this.expenses.set(rows),

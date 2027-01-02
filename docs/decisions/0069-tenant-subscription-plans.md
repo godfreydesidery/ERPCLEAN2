@@ -284,8 +284,8 @@ A code not matched below is **CORE** (every tier). The first matching rule wins.
 | RESTAURANT | add-on | `RESTAURANT.*` |
 | PURCHASING | Standard | `PURCHASE.*` except `PURCHASE.RECEIVE.DIRECT`, `PURCHASE.GOODS_RECEIPT.VIEW` |
 | RECEIVABLES | Standard | `AR.*` |
-| PAYABLES | Standard | `AP.*` |
-| CASH_BANK | Standard | `CASH.*`, `CHEQUE.*`, `PETTY_CASH.*` |
+| PAYABLES | Standard | `AP.*` except `AP.VIEW`, `AP.BILL.ENTER`, `AP.BILL.MATCH`, `AP.PAYMENT.RUN`, `AP.PAYMENT.REVERSE` (Basic since 2027-01-02, ADR-0093) |
+| CASH_BANK | Standard | `CASH.*`, `CHEQUE.*`, `PETTY_CASH.*` except `CASH.ENTRY.RECORD` (Basic since 2027-01-02, ADR-0093) |
 | TAX_RETURNS | Standard | `VAT.*`, `WHT.*` |
 | TRANSFERS | Standard | `STOCK.TRANSFER.*` |
 | APPROVALS | Standard | `APPROVALS.*` |

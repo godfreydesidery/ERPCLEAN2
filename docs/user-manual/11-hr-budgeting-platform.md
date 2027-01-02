@@ -933,7 +933,7 @@ Each tenant on a shared server can be given a **subscription plan**. A tenant wi
 
 | | **Basic** | **Standard** | **Premium** | **Enterprise** |
 |---|---|---|---|---|
-| Modules | Point of sale, products, stock, sales, customers and suppliers, basic reports, receiving stock (including receiving without an order), tax rates and fiscal receipts | + purchasing (orders, requisitions, RFQs, returns, landed costs), receivables, payables, cash and bank, VAT and WHT returns, transfers between branches, approvals | + general ledger and financial statements, fixed assets, costing, budgeting, foreign exchange, BI dashboard, routes and van sales, CRM | + HR and payroll, manufacturing (bills of materials, work orders), projects |
+| Modules | Point of sale, products, stock, sales, customers and suppliers, basic reports, receiving stock (including receiving without an order), supplier bills and payments, recording expenses, tax rates and fiscal receipts | + purchasing (orders, requisitions, RFQs, returns, landed costs), receivables, supplier debit notes and opening balances, cash and bank accounts, VAT and WHT returns, transfers between branches, approvals | + general ledger and financial statements, fixed assets, costing, budgeting, foreign exchange, BI dashboard, routes and van sales, CRM | + HR and payroll, manufacturing (bills of materials, work orders), projects |
 | Users | 5 | 20 | 50 | unlimited |
 | Branches | 1 | 5 | 15 | unlimited |
 | POS tills | 3 | 10 | 30 | unlimited |

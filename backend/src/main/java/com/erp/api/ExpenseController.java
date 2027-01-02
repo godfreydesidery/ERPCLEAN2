@@ -46,7 +46,8 @@ public class ExpenseController {
     }
 
     @GetMapping
-    @PreAuthorize("@perm.has('CASH.VIEW')")
+    // Without CASH.VIEW the service lists only what the caller recorded.
+    @PreAuthorize("@perm.has('CASH.VIEW') or @perm.has('CASH.ENTRY.RECORD')")
     public List<ExpenseDto> recent(@RequestParam Long companyId,
                                    @RequestParam(defaultValue = "25") int limit) {
         return service.recent(companyId, limit);
