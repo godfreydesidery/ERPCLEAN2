@@ -230,9 +230,21 @@
   "@setupModePlain": {
     "description": "Setup dialog > Print mode option"
   },
-  "setupKickDrawer": "Open cash drawer after printing",
+  "setupKickDrawer": "Open the cash drawer after each cash sale",
   "@setupKickDrawer": {
     "description": "Setup dialog checkbox"
+  },
+  "setupDrawerEverySale": "Open it for card and mobile sales too",
+  "@setupDrawerEverySale": {
+    "description": "Setup dialog checkbox, shown under setupKickDrawer"
+  },
+  "setupAutoPrint": "Print the receipt by itself after each sale",
+  "@setupAutoPrint": {
+    "description": "Setup dialog checkbox"
+  },
+  "receiptViewDrawerFailed": "The cash drawer did not open. Use its key.",
+  "@receiptViewDrawerFailed": {
+    "description": "Toast after a sale when the drawer signal could not be sent"
   },
   "setupTestPrint": "Test print",
   "@setupTestPrint": {

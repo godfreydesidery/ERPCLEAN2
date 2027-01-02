@@ -12,6 +12,8 @@ import static org.mockito.Mockito.withSettings;
 import com.erp.modules.gl.repository.JournalLineRepository;
 import com.erp.modules.stock.domain.dto.StockValuationReconDto.Status;
 import com.erp.modules.stock.domain.dto.StockValuationReportDto;
+import com.erp.platform.security.BranchReadGuard;
+import com.erp.platform.security.BranchReadScope;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -53,6 +55,7 @@ class StockValuationQueryTest {
     private JdbcTemplate          jdbc;
     private JournalLineRepository journalLines;
     private ScopeGuard            scopeGuard;
+    private final BranchReadGuard branchGuard = mock(BranchReadGuard.class);
     private StockValuationQuery   query;
 
     @BeforeEach
@@ -60,7 +63,8 @@ class StockValuationQueryTest {
         jdbc         = mock(JdbcTemplate.class, withSettings().defaultAnswer(this::dispatch));
         journalLines = mock(JournalLineRepository.class);
         scopeGuard   = mock(ScopeGuard.class);
-        query        = new StockValuationQuery(jdbc, journalLines, scopeGuard);
+        query        = new StockValuationQuery(jdbc, journalLines, scopeGuard, branchGuard);
+        when(branchGuard.readScope(any(), any(), any())).thenReturn(BranchReadScope.everyBranch());
 
         RequestContext.set(new RequestContext.Principal(1L, "storekeeper", false, COMPANY, 9L, null));
 

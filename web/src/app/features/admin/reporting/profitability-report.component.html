@@ -196,6 +196,8 @@
             </div>
           </div>
 
+          <app-margin-basis word="Profit" [rows]="r.rows" />
+
           <!-- By department first: this is the view the client reconciles, and the one their own
                report uses. The per-item table below it is unchanged. -->
           @if (r.departments && r.departments.length > 0) {
@@ -278,12 +280,12 @@
                   <tr>
                     <td class="mono">{{ row.productCode }}</td>
                     <td>{{ row.productName }}</td>
-                    <td class="num">{{ fmtQty(row.qtySold) }}@if (row.baseUnit) { <span class="muted">{{ row.baseUnit }}</span>}</td>
+                    <td class="num">{{ fmtQty(row.qtySold) }}@if (row.baseUnit) {&ngsp;<span class="muted">{{ row.baseUnit }}</span>}</td>
                     <td class="num">{{ fmtAmount(row.grossSales) }}</td>
                     <td class="num">{{ fmtAmount(row.vatAmount) }}</td>
                     <td class="num">{{ fmtAmount(row.netAmount) }}</td>
                     <td class="num">{{ fmtAmount(row.costOfSales) }}</td>
-                    <td class="num">{{ fmtAmount(row.profit) }}</td>
+                    <td class="num">{{ fmtAmount(row.profit) }}<app-margin-note [note]="row.marginNote" /></td>
                   </tr>
                 } @empty {
                   <tr>

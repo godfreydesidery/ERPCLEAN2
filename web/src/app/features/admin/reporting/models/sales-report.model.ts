@@ -1,3 +1,4 @@
+import type { MarginNote } from '../margin-note.component';
 import { ReportCompanyHeaderDto } from '../../models/report-company-header.model';
 
 /**
@@ -21,6 +22,8 @@ export interface SalesReportRowDto {
    * formatter that would turn it into 0.00.
    */
   margin: number | string | null;
+  /** Why it is negative; absent from older servers. */
+  marginNote?: MarginNote | null;
   amount: number | string | null;
 }
 

@@ -118,8 +118,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             [
               Cell.text(r.productName.isEmpty ? r.productCode : r.productName),
               Cell.text(r.productCode),
-              Cell.number(r.qtySold,
-                  decimals: r.qtySold == r.qtySold.roundToDouble() ? 0 : 2),
+              Cell.quantity(r.qtySold),
               Cell.money(r.amount, currency: data.currency),
               Cell.money(r.discount, currency: data.currency),
               Cell.money(r.vat, currency: data.currency),
@@ -134,7 +133,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
             ? [
                 DocTotal('Sales (shown)',
                     Cell.money(m.amount, currency: data.currency)),
-                DocTotal('Items sold (shown)', Cell.number(m.qtySold)),
+                DocTotal('Items sold (shown)', Cell.quantity(m.qtySold)),
                 DocTotal('Sales (whole report)',
                     Cell.money(data.total, currency: data.currency)),
               ]
@@ -149,7 +148,7 @@ class _SalesReportScreenState extends State<SalesReportScreen> {
                     data.marginUnknown
                         ? const Cell.unknown()
                         : Cell.money(data.margin, currency: data.currency)),
-                DocTotal('Items sold', Cell.number(data.qtySold)),
+                DocTotal('Items sold', Cell.quantity(data.qtySold)),
               ],
       );
   }

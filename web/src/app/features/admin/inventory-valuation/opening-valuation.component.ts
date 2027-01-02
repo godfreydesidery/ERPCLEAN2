@@ -13,6 +13,7 @@ import { StockService } from '../stock/stock.service';
 import { StockOnHandDto } from '../models/stock.model';
 import { OpeningValuationResultDto, StockValuationReportDto, StockValuationRowDto } from './models/inventory-valuation.model';
 import { InventoryValuationService } from './inventory-valuation.service';
+import { CostHintComponent } from '../products/cost-hint.component';
 
 /**
  * Unvalued-row picker shown in the select dropdown.
@@ -45,7 +46,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-opening-valuation',
-  imports: [FormsModule, RouterLink, UidPickerComponent],
+  imports: [CostHintComponent, FormsModule, RouterLink, UidPickerComponent],
   templateUrl: './opening-valuation.component.html',
   styleUrl: './opening-valuation.component.scss',
 })

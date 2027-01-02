@@ -50,7 +50,7 @@ class StockValuationControllerPermTest {
     @Test
     void reportEndpoint_usesPermHasNotHasAuthority() throws NoSuchMethodException {
         Method report = StockValuationController.class.getDeclaredMethod("report",
-                java.time.LocalDate.class);
+                java.time.LocalDate.class, String.class);
 
         PreAuthorize annotation = report.getAnnotation(PreAuthorize.class);
         assertThat(annotation)

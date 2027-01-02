@@ -3,6 +3,7 @@ package com.erp.api;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
 import com.erp.modules.reporting.export.ExportResult;
+import com.erp.modules.reporting.export.ReportExportFormat;
 import com.erp.modules.reporting.export.TabularExporter;
 import com.erp.modules.reporting.export.TabularRenderModel;
 import com.erp.modules.reporting.export.TabularRenderModel.Align;
@@ -75,8 +76,8 @@ public class StockValuationController {
      * GET /api/v1/stock/valuation/report
      *
      * <p>Returns per-product on-hand quantities, avg costs, values and a GL reconciliation bar
-     * (Σ on_hand_value vs GL 1300 balance). Branch-scoped to the caller's active branch context;
-     * the report aggregates across branches within the company unless the query narrows further.
+     * (Σ on_hand_value vs GL 1300 balance). Covers every branch the caller may see, or the one in
+     * {@code branchUid}; the reconciliation is only given for the whole company.
      *
      * <p><strong>{@code asOf} is no longer silently ignored.</strong> It used to be bound, parsed,
      * and then dropped — a user asking for 30 June got today's numbers with a 200 OK and no hint
@@ -98,10 +99,11 @@ public class StockValuationController {
     @GetMapping("/report")
     @PreAuthorize("@perm.has('INVENTORY.VALUATION.VIEW')")
     public StockValuationReportDto report(
-            @RequestParam(name = "asOf", required = false) LocalDate asOf) {
+            @RequestParam(name = "asOf", required = false) LocalDate asOf,
+            @RequestParam(required = false) String branchUid) {
         assertReportableDate(asOf);
         RequestContext.Principal principal = RequestContext.get();
-        return valuationQuery.report(principal.companyId());
+        return valuationQuery.report(principal.companyId(), branchUid);
     }
 
     /**
@@ -115,17 +117,18 @@ public class StockValuationController {
      * discloses strictly more than one screen, so it must never be reachable by a caller the screen
      * itself refuses.
      *
-     * <p>Runs the same {@code asOf} guard as {@link #report(LocalDate)} — a file that outlives the
+     * <p>Runs the same {@code asOf} guard as {@link #report(LocalDate, String)} — a file that outlives the
      * request must not be able to claim a date the figures do not honour.
      */
     @GetMapping("/report/export")
     @PreAuthorize("@perm.has('INVENTORY.VALUATION.VIEW') and @perm.has('REPORT.EXPORT')")
     public ResponseEntity<byte[]> exportReport(
             @RequestParam(name = "asOf", required = false) LocalDate asOf,
-            @RequestParam(defaultValue = "PDF") ExportFormat format) {
+            @RequestParam(defaultValue = "PDF") ExportFormat format,
+            @RequestParam(required = false) String branchUid) {
         assertReportableDate(asOf);
         RequestContext.Principal principal = RequestContext.get();
-        StockValuationReportDto dto = valuationQuery.report(principal.companyId());
+        StockValuationReportDto dto = valuationQuery.report(principal.companyId(), branchUid);
         return download(exporter.export(flatten(dto), format));
     }
 
@@ -221,6 +224,9 @@ public class StockValuationController {
                 lines.add("VRN: " + company.vrn());
             }
         }
+        if (dto.branchLabel() != null) {
+            lines.add("Branch: " + dto.branchLabel());
+        }
         lines.add("Stock position as at today; quantities are in each product's base unit");
 
         // The whole point of this report is the tie-out to GL 1300, so the recon figures belong on
@@ -278,12 +284,7 @@ public class StockValuationController {
      * ordinary data — rounding 0.4 kg to "0" would read as out of stock.
      */
     private String fmtQty(BigDecimal qty) {
-        if (qty == null) {
-            return "";
-        }
-        return qty.stripTrailingZeros().scale() <= 0
-                ? String.format("%,.0f", qty)
-                : String.format("%,.3f", qty);
+        return ReportExportFormat.quantity(qty);
     }
 
     private static ResponseEntity<byte[]> download(ExportResult result) {

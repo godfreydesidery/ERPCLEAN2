@@ -711,6 +711,8 @@ The screen is headed **Stock Valuation Report**. It is not loaded automatically 
 - **Reconciled to GL** (green) — the stock ledger and GL agree.
 - A red **Finance-grade alarm — Stock ledger and GL are out of sync** banner — there is a discrepancy. The stock total, the GL 1300 balance, and the difference amount are shown, and the **GL Reconciliation** card's status tag reads **Out of balance**. Finance review is required.
 
+**One branch.** Choose a **Branch** to see only that branch's stock; the page and the exports name it. The comparison with the accounts is then left out, because the accounts keep one stock balance for the whole company. If you work only in some branches, *All branches* covers those.
+
 Users with `REPORT.EXPORT` can **Export PDF**, **Export Excel** or **Export CSV**; users with `INVENTORY.OPENING.SET` see a **Set Opening Valuation** link to the next screen.
 
 ### 9.2 Setting an opening valuation
@@ -757,6 +759,8 @@ Shows, per item, the quantity on hand split into five age bands — **0–30**, 
 Navigate to **Inventory > Stock Report (Current Balances)** (`/admin/reports/stock`). Requires `INVENTORY.VALUATION.VIEW`.
 
 **What it is.** A printable snapshot of what you hold right now: one line per product with **Code**, **Description**, **Qty On Hand** (in the base unit), **Buying Price** (the average cost), **Selling Price** (from the default price list) and **Value** (quantity × buying price), with the **Total Value** at the foot. It answers "what is on the shelf today and what is it worth?" in a form you can hand to the owner or the auditor.
+
+Choose a **Branch** to see one branch, or leave it on *All branches*. The page and the exports say which.
 
 **How to use it.** Click **Refresh** to build it (it is not loaded automatically). The heading carries your company letterhead, the branch scope ("All branches", or your own branches if you are limited to some), the currency, and when it was generated. Users with `REPORT.EXPORT` can **Export PDF**, **Export Excel** or **Export CSV**.
 
@@ -1085,7 +1089,7 @@ An adjustment corrects a single product's quantity immediately. A stock count co
 Use **Inventory › Stock Write-offs** (section 7.5). An adjustment no longer accepts them, because a loss needs a second person's approval.
 
 **How do I set many stock levels at once?**
-Use **Data Tools › Bulk Import** with the entity type **Stock on-hand levels** (`STOCK.IMPORT`): download the sheet, type the level you want on hand in **New On-Hand Qty**, and upload it. The system posts the difference from the current level as an adjustment at your active branch. See chapter 02, *Bulk Import*.
+Use **Data Tools › Bulk Import** with the entity type **Stock on-hand levels** (`STOCK.IMPORT`): download the sheet, type the level you want on hand in **New On-Hand Qty**, and upload it. The system posts the difference from the current level as an adjustment at the branch you choose on that page, and no other. See chapter 02, *Bulk Import*.
 
 **Does reconciling a van change my stock or accounts?**
 No. A van-stock reconciliation (section 6) is record-only: neither creating, saving, nor reconciling it posts any stock movement or GL entry. It is a control worksheet that documents Loaded − Sold − Returned = Expected versus the physical count on the van, and flags variances for follow-up. If a variance must correct the books, do that separately with a stock adjustment (section 2.2) or a stock count (section 5).

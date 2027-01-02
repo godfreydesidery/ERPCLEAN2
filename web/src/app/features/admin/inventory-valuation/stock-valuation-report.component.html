@@ -26,7 +26,14 @@
   } @else {
 
     <!-- Toolbar -->
-    <div class="erp-toolbar">
+    <div class="erp-toolbar align-items-end">
+      <div style="min-width:220px">
+        <label class="form-label small mb-1" for="sv-branch">Branch</label>
+        <app-uid-picker id="sv-branch" name="sv-branch"
+                        [ngModel]="branchUid()" (ngModelChange)="onBranchChange($event)"
+                        [options]="branchOptions()"
+                        placeholder="All branches" />
+      </div>
       <button type="button" class="btn btn-primary btn-sm"
               (click)="load()"
               [disabled]="state() === 'loading'">
@@ -87,16 +94,18 @@
 
           <!-- Currency context -->
           <p class="small text-muted mb-2">
+            @if (r.branchLabel) { Branch: <strong>{{ r.branchLabel }}</strong> · }
             Currency: <strong>{{ r.currency }}</strong>
           </p>
 
           <!-- Reconciliation bar -->
-          @if (r.recon.ties) {
+          @if (r.recon; as recon) {
+          @if (recon.ties) {
             <div class="alert alert-success d-flex align-items-center gap-2 mb-3" aria-live="polite">
               <i class="bi bi-check-circle-fill fs-5" aria-hidden="true"></i>
               <div>
                 <strong>Reconciled to GL</strong> — Σ Inventory value equals the GL Inventory (1300) account balance.
-                <span class="ms-2 font-monospace">{{ fmtMoney(r.recon.computed) }} {{ r.currency }}</span>
+                <span class="ms-2 font-monospace">{{ fmtMoney(recon.computed) }} {{ r.currency }}</span>
               </div>
             </div>
           } @else {
@@ -105,13 +114,18 @@
               <div>
                 <strong>Stock value and the accounts do not agree.</strong>
                 <br />
-                Stock Σ: <span class="font-monospace">{{ fmtMoney(r.recon.computed) }}</span> |
-                GL 1300: <span class="font-monospace">{{ fmtMoney(r.recon.expected) }}</span> |
-                Difference: <span class="font-monospace text-danger">{{ fmtMoney(r.recon.difference) }}</span>
+                Stock Σ: <span class="font-monospace">{{ fmtMoney(recon.computed) }}</span> |
+                GL 1300: <span class="font-monospace">{{ fmtMoney(recon.expected) }}</span> |
+                Difference: <span class="font-monospace text-danger">{{ fmtMoney(recon.difference) }}</span>
                 <br />
                 <span class="small">Investigate posting gaps (unposted GRNs, manual adjustments, opening valuation gaps).</span>
               </div>
             </div>
+          }
+          } @else {
+            <p class="small text-muted mb-3">
+              The comparison with the accounts is only for the whole company.
+            </p>
           }
 
           <!-- Valuation table -->
@@ -132,7 +146,7 @@
                 @if (r.rows.length === 0) {
                   <tr>
                     <td colspan="6" class="text-center text-muted py-4">
-                      No stock on hand for this company.
+                      No stock on hand.
                     </td>
                   </tr>
                 }
@@ -172,31 +186,33 @@
             </table>
           </div>
 
+          @if (r.recon; as recon) {
           <!-- Recon summary card -->
           <div class="erp-card mt-3" style="max-width:480px">
             <div class="erp-card__head">
               <h2><i class="bi bi-bank me-1" aria-hidden="true"></i>GL Reconciliation</h2>
               <span class="spacer"></span>
-              <span class="status-tag" [class.status-tag--ok]="r.recon.ties" [class.status-tag--danger]="!r.recon.ties">
+              <span class="status-tag" [class.status-tag--ok]="recon.ties" [class.status-tag--danger]="!recon.ties">
                 <span class="status-tag__dot"></span>
-                {{ r.recon.ties ? 'Reconciled' : 'Out of balance' }}
+                {{ recon.ties ? 'Reconciled' : 'Out of balance' }}
               </span>
             </div>
             <div class="erp-card__body">
               <dl class="row mb-0 small">
                 <dt class="col-sm-6">Σ Inventory (stock ledger)</dt>
-                <dd class="col-sm-6 text-end font-monospace mb-1">{{ fmtMoney(r.recon.computed) }}</dd>
+                <dd class="col-sm-6 text-end font-monospace mb-1">{{ fmtMoney(recon.computed) }}</dd>
                 <dt class="col-sm-6">GL 1300 Inventory balance</dt>
-                <dd class="col-sm-6 text-end font-monospace mb-1">{{ fmtMoney(r.recon.expected) }}</dd>
+                <dd class="col-sm-6 text-end font-monospace mb-1">{{ fmtMoney(recon.expected) }}</dd>
                 <dt class="col-sm-6">Difference</dt>
                 <dd class="col-sm-6 text-end font-monospace mb-0"
-                    [class.text-success]="r.recon.ties"
-                    [class.text-danger]="!r.recon.ties">
-                  {{ fmtMoney(r.recon.difference) }}
+                    [class.text-success]="recon.ties"
+                    [class.text-danger]="!recon.ties">
+                  {{ fmtMoney(recon.difference) }}
                 </dd>
               </dl>
             </div>
           </div>
+          }
 
         }
       }

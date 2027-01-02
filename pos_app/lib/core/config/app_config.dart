@@ -32,6 +32,8 @@ class AppConfig {
     this.receiptWidthCols = defaultWidthCols,
     this.printMode = defaultPrintMode,
     this.kickDrawer = false,
+    this.drawerEverySale = false,
+    this.autoPrintReceipt = false,
     Map<String, String>? stationPrinters,
     Map<String, int>? stationWidths,
     Set<String>? agentStations,
@@ -60,8 +62,14 @@ class AppConfig {
   /// `'escpos'` (thermal, with cut) or `'plain'` (text + form feed).
   String printMode;
 
-  /// Fire the cash-drawer kick pulse after printing (ESC/POS only).
+  /// Open the cash drawer when a sale completes (ESC/POS only; issue #600).
   bool kickDrawer;
+
+  /// Open it for every sale, not only those with cash in them.
+  bool drawerEverySale;
+
+  /// Print the receipt by itself when a sale completes.
+  bool autoPrintReceipt;
 
   /// Restaurant prep-station overrides (ERP ADR-0065 D-4): station uid → the
   /// name of a printer installed on THIS device. A station listed here prints
@@ -117,6 +125,8 @@ class AppConfig {
   static const String _kWidth = 'cfg.receiptWidthCols';
   static const String _kMode = 'cfg.printMode';
   static const String _kKick = 'cfg.kickDrawer';
+  static const String _kKickEvery = 'cfg.drawerEverySale';
+  static const String _kAutoPrint = 'cfg.autoPrintReceipt';
   static const String _kStations = 'cfg.stationPrinters';
   static const String _kWidths = 'cfg.stationWidths';
   static const String _kAgent = 'cfg.agentStations';
@@ -142,6 +152,8 @@ class AppConfig {
       receiptWidthCols: prefs.getInt(_kWidth) ?? defaultWidthCols,
       printMode: prefs.getString(_kMode) ?? defaultPrintMode,
       kickDrawer: prefs.getBool(_kKick) ?? false,
+      drawerEverySale: prefs.getBool(_kKickEvery) ?? false,
+      autoPrintReceipt: prefs.getBool(_kAutoPrint) ?? false,
       stationPrinters: _decodeStations(prefs.getString(_kStations)),
       stationWidths: _decodeWidths(prefs.getString(_kWidths)),
       agentStations: (prefs.getStringList(_kAgent) ?? const []).toSet(),
@@ -168,6 +180,8 @@ class AppConfig {
     await prefs.setInt(_kWidth, receiptWidthCols);
     await prefs.setString(_kMode, printMode);
     await prefs.setBool(_kKick, kickDrawer);
+    await prefs.setBool(_kKickEvery, drawerEverySale);
+    await prefs.setBool(_kAutoPrint, autoPrintReceipt);
     final stations = {
       for (final e in stationPrinters.entries)
         if (e.value.trim().isNotEmpty) e.key: e.value.trim(),

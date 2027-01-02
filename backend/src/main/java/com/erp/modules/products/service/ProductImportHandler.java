@@ -151,7 +151,8 @@ public class ProductImportHandler implements BulkImportHandler {
                 ColumnSpec.choice(COL_SELLABLE, true, "Can this be sold?", yesNo),
                 ColumnSpec.choice(COL_STOCKABLE, true, "Is stock tracked? (Must be No for a SERVICE.)", yesNo),
                 baseUnit,
-                ColumnSpec.number(COL_COST_AMOUNT, false, "Unit cost. Requires a currency when set."),
+                ColumnSpec.number(COL_COST_AMOUNT, false, "Unit cost, without VAT when "
+                        + "the company is registered for VAT. Requires a currency when set."),
                 ColumnSpec.of(COL_COST_CURRENCY, false, "3-letter code, e.g. TZS."),
                 ColumnSpec.choice(COL_VAT, false, "Defaults to STANDARD when blank.",
                         List.of(VatStatus.STANDARD.name(), VatStatus.ZERO_RATED.name(),

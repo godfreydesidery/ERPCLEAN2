@@ -144,6 +144,7 @@
                          (ngModelChange)="openingCostStr.set($event)"
                          [disabled]="saving()"
                          required />
+                  <app-cost-hint />
                   <span class="hint">
                     Unit cost in base currency at the migration / valuation date.
                     Inventory value = on-hand quantity × this cost.

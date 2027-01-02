@@ -6,6 +6,9 @@ import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.stock.domain.dto.StockValuationReconDto;
 import com.erp.modules.stock.domain.dto.StockValuationReportDto;
 import com.erp.modules.stock.domain.dto.StockValuationRowDto;
+import com.erp.platform.common.api.NotFoundException;
+import com.erp.platform.security.BranchReadGuard;
+import com.erp.platform.security.BranchReadScope;
 import com.erp.platform.security.RequestContext;
 import com.erp.platform.security.ScopeGuard;
 import java.math.BigDecimal;
@@ -21,8 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * Stock valuation report + GL reconciliation bar (ADR-0020 D-6, FR-INV-07).
  *
- * <p>Aggregates {@code on_hand_value} per product across all branches for a company (single-location
- * v1), enriches with product code/name via a native SQL join (scalar cross-module read — same
+ * <p>Aggregates {@code on_hand_value} per product across the branches asked for, enriches with product code/name via a native SQL join (scalar cross-module read — same
  * pattern as {@code BillMatchServiceImpl} JDBC reads, ADR boundary rule: no entity import across
  * modules), and reconciles the total to the GL 1300 Inventory account balance (BR-INV-06).
  *
@@ -42,21 +44,31 @@ public class StockValuationQuery {
     private final JdbcTemplate          jdbc;
     private final JournalLineRepository journalLines;
     private final ScopeGuard            scopeGuard;
+    private final BranchReadGuard       branchGuard;
 
     public StockValuationQuery(JdbcTemplate jdbc,
                                 JournalLineRepository journalLines,
-                                ScopeGuard scopeGuard) {
+                                ScopeGuard scopeGuard,
+                                BranchReadGuard branchGuard) {
         this.jdbc         = jdbc;
         this.journalLines = journalLines;
         this.scopeGuard   = scopeGuard;
+        this.branchGuard  = branchGuard;
     }
 
     /**
      * Build the valuation report for the caller's company (assertCanActIn enforced — #1 guard).
      */
     public StockValuationReportDto report(Long companyId) {
+        return report(companyId, null);
+    }
+
+    /** @param branchUid one branch, or null/blank for every branch the caller may see (#599) */
+    public StockValuationReportDto report(Long companyId, String branchUid) {
         RequestContext.Principal principal = RequestContext.get();
         scopeGuard.assertCanActIn(principal, companyId);
+        BranchReadScope scope = branchGuard.readScope(principal, companyId,
+                resolveBranchId(companyId, branchUid));
 
         // 1. Aggregate on_hand_value + qty per product across all branches (D-6 single-location)
         //    Native SQL join to products for code/name/uid — scalar cross-module read (no entity import).
@@ -78,6 +90,8 @@ public class StockValuationQuery {
                 FROM   stock_on_hand soh
                 LEFT JOIN products p ON p.id = soh.product_id
                 WHERE  soh.company_id = ?
+                """ + scope.sql("soh.branch_id") + """
+
                 GROUP BY soh.product_id, p.uid, p.code, p.name
                 ORDER BY p.code NULLS LAST
                 """,
@@ -110,13 +124,26 @@ public class StockValuationQuery {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
         // 3. Recon bar: compare to the GL Inventory account balance (BR-INV-06)
-        StockValuationReconDto recon = reconcileToGl(companyId, totalValue);
+        //    — one balance for the whole company, so only the whole company can be compared to it.
+        StockValuationReconDto recon = scope.everyBranchOfCompany()
+                ? reconcileToGl(companyId, totalValue) : null;
 
-        return new StockValuationReportDto(companyId, loadCompanyHeader(companyId), rows,
-                totalValue, recon, CURRENCY, Instant.now().toString());
+        return new StockValuationReportDto(companyId, loadCompanyHeader(companyId),
+                scope.label(), rows, totalValue, recon, CURRENCY, Instant.now().toString());
     }
 
     // -------------------------------------------------------------------------
+
+    /** Resolved inside the company, so another tenant's branch reads as not found. */
+    private Long resolveBranchId(Long companyId, String branchUid) {
+        if (branchUid == null || branchUid.isBlank()) {
+            return null;
+        }
+        return jdbc.query("SELECT id FROM branches WHERE uid = ? AND company_id = ?",
+                        (rs, n) -> rs.getLong(1), branchUid.trim(), companyId)
+                .stream().findFirst()
+                .orElseThrow(() -> new NotFoundException("Branch not found."));
+    }
 
     /**
      * Reconciles Σ {@code on_hand_value} to the GL Inventory account balance (BR-INV-06).

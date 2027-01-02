@@ -23,6 +23,12 @@ ExportDoc _doc({List<List<Cell>>? rows}) => ExportDoc(
     );
 
 void main() {
+  test('a quantity keeps its weight, without needless zeros (issue #597)', () {
+    String show(double v) => Cell.quantity(v).display;
+    expect([show(2.75), show(0.125), show(3), show(1234.5)], ['2.75', '0.125', '3', '1,234.5']);
+    expect(Cell.quantity(2.75).csv, '2.75');
+  });
+
   group('Cell', () {
     test('a number reaches a spreadsheet bare and a person grouped', () {
       const c = Cell.number(1234567);

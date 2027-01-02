@@ -33,6 +33,8 @@ import { CompanyService } from '../company/company.service';
 import { OrganisationService } from '../organisation/organisation.service';
 import { ProductService } from '../products/product.service';
 import { BulkImportService } from './bulk-import.service';
+import { ConfirmService } from '../../../core/feedback/confirm.service';
+import { ReportFilterOptionsService } from '../reporting/report-filter-options.service';
 import { BulkImportComponent } from './bulk-import.component';
 import type { EntityDescriptor, ImportReport } from './bulk-import.model';
 import type { PriceListDto } from '../models/product.model';
@@ -183,7 +185,7 @@ describe('BulkImportComponent — downloadTemplate', () => {
     comp.downloadTemplate();
     await vi.runAllTimersAsync();
 
-    expect(svc.downloadTemplate).toHaveBeenCalledWith('PRODUCT');
+    expect(svc.downloadTemplate).toHaveBeenCalledWith('PRODUCT', '');
     expect(comp.downloadingTemplate()).toBe(false);
     expect(comp.templateError()).toBeNull();
   });
@@ -214,7 +216,7 @@ describe('BulkImportComponent — upload & validate', () => {
     comp.onFileSelected(fileChangeEvent(makeXlsxFile()));
     await vi.runAllTimersAsync();
 
-    expect(svc.validate).toHaveBeenCalledWith('PRODUCT', expect.any(File), {});
+    expect(svc.validate).toHaveBeenCalledWith('PRODUCT', expect.any(File), {}, '');
     expect(comp.report()?.mode).toBe('VALIDATE');
     expect(comp.report()?.errors).toBe(0);
   });
@@ -271,7 +273,7 @@ describe('BulkImportComponent — commit', () => {
     await comp.commit();
     await vi.runAllTimersAsync();
 
-    expect(svc.commit).toHaveBeenCalledWith('PRODUCT', expect.any(File), {});
+    expect(svc.commit).toHaveBeenCalledWith('PRODUCT', expect.any(File), {}, '');
     expect(comp.committed()).toBe(true);
     expect(comp.report()?.mode).toBe('COMMIT');
     expect(alerts.success).toHaveBeenCalledOnce();
@@ -360,7 +362,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
 
     expect(comp.selectedKey()).toBe('stock');
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('stock', expect.any(File), {});
+    expect(svc.validate).toHaveBeenCalledWith('stock', expect.any(File), {}, '');
   });
 
   it('uploads normally when the file matches the selected entity', async () => {
@@ -373,7 +375,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
     await vi.runAllTimersAsync();
 
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {});
+    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {}, '');
   });
 
   it('does not second-guess a file it did not name (backend checks the real headers)', async () => {
@@ -386,7 +388,7 @@ describe('BulkImportComponent — file belongs to another entity', () => {
     await vi.runAllTimersAsync();
 
     expect(comp.wrongEntityFile()).toBeNull();
-    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {});
+    expect(svc.validate).toHaveBeenCalledWith('customers', expect.any(File), {}, '');
   });
 });
 
@@ -422,7 +424,7 @@ describe('BulkImportComponent — exportCurrent (non-prices entity)', () => {
     comp.exportCurrent();
     await vi.runAllTimersAsync();
 
-    expect(svc.exportCurrent).toHaveBeenCalledWith('PRODUCT', undefined);
+    expect(svc.exportCurrent).toHaveBeenCalledWith('PRODUCT', undefined, '');
     expect(comp.exportingCurrent()).toBe(false);
     expect(comp.exportError()).toBeNull();
   });
@@ -464,7 +466,7 @@ describe('BulkImportComponent — prices entity export', () => {
     comp.exportCurrent();
     await vi.runAllTimersAsync();
 
-    expect(svc.exportCurrent).toHaveBeenCalledWith('prices', 'RETAIL');
+    expect(svc.exportCurrent).toHaveBeenCalledWith('prices', 'RETAIL', '');
   });
 });
 
@@ -502,14 +504,14 @@ describe('BulkImportComponent — upload options (G-52)', () => {
     expect(svc.validate).toHaveBeenLastCalledWith('opening-trial-balance', expect.any(File), {
       goLiveDate: '2026-12-31',
       acceptDifferences: 'true',
-    });
+    }, '');
 
     await comp.commit();
     await vi.runAllTimersAsync();
     expect(svc.commit).toHaveBeenCalledWith('opening-trial-balance', expect.any(File), {
       goLiveDate: '2026-12-31',
       acceptDifferences: 'true',
-    });
+    }, '');
   });
 
   it('reports an all-or-nothing commit with errors as nothing imported', async () => {
@@ -539,5 +541,40 @@ describe('BulkImportComponent — upload options (G-52)', () => {
     comp.onEntityChange('PRODUCT');
     expect(comp.optionValue('goLiveDate')).toBe('');
     expect(comp.entityOptions()).toEqual([]);
+  });
+});
+
+// ── Stock: which branch (issue #599) ──────────────────────────────────────────
+
+describe('BulkImportComponent — stock branch', () => {
+  it('sends the branch chosen on the page, names it in the confirmation, and drops a checked file on a change', async () => {
+    makeBed({ listEntitiesImpl: () => of([{ ...ENTITIES[0], key: 'stock', label: 'Stock on-hand levels' }]) });
+    const confirm = vi.fn((_: { message: string }) => Promise.resolve(true));
+    TestBed.overrideProvider(ConfirmService, { useValue: { confirm } });
+    TestBed.overrideProvider(ReportFilterOptionsService, {
+      useValue: {
+        activeCompanyBranchOptions: () => of([{ uid: 'B1', label: 'Main' }, { uid: 'B2', label: 'Second shop' }]),
+      },
+    });
+    const fixture = TestBed.createComponent(BulkImportComponent);
+    const comp = fixture.componentInstance;
+    const svc = TestBed.inject(BulkImportService) as any;
+    await vi.runAllTimersAsync();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#bulkBranch').options.length).toBe(2);
+
+    comp.onStockBranchChange('B2');
+    comp.exportCurrent();
+    expect(svc.exportCurrent).toHaveBeenCalledWith('stock', undefined, 'B2');
+    const file = makeXlsxFile('counts.xlsx');
+    comp.onFileSelected(fileChangeEvent(file));
+    expect(svc.validate).toHaveBeenCalledWith('stock', file, {}, 'B2');
+    await comp.commit();
+    expect(confirm.mock.calls[0][0].message).toContain('This will change stock at Second shop only');
+    expect(svc.commit).toHaveBeenCalledWith('stock', file, {}, 'B2');
+
+    comp.onStockBranchChange('B1');
+    expect(comp.selectedFile()).toBeNull();
+    expect(comp.report()).toBeNull();
   });
 });

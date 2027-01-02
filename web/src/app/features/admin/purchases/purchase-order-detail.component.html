@@ -490,6 +490,8 @@
                          [ngModel]="newLineUnitCost()" (ngModelChange)="onUnitCostChange($event)"
                          [attr.aria-describedby]="costSuggestion() ? 'lineUnitCostHint' : null"
                          [disabled]="addingLine()" required />
+                  <app-cost-hint [cost]="newLineUnitCost()" [currency]="po()?.currency"
+                                 [productUid]="selectedProduct()?.uid" [unitUid]="newLineUnitUid()" />
                   <!-- Provenance of the pre-filled cost. Absent (and silent) when nothing was found. -->
                   @if (costSuggestion(); as suggestion) {
                     <p id="lineUnitCostHint" class="form-text small text-muted mb-0" aria-live="polite">

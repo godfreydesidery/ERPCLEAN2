@@ -26,6 +26,7 @@ import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { ModalComponent } from '../../../shared/modal/modal.component';
 import { EmptyListComponent } from '../../../shared/empty-list/empty-list.component';
 import { RequiredFieldsDirective } from '../../../shared/required-fields/required-fields.directive';
+import { CostHintComponent } from './cost-hint.component';
 const DEFAULT_SIZE = 20;
 
 interface LoadTrigger { q: string; page: number }
@@ -38,7 +39,7 @@ interface LoadTrigger { q: string; page: number }
  */
 @Component({
   selector: 'app-product-list',
-  imports: [RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
+  imports: [CostHintComponent, RequiredFieldsDirective, EmptyListComponent, ModalComponent, EnumLabelPipe, FormsModule, RouterLink, PaginatorComponent, CurrencySelectComponent],
   templateUrl: './product-list.component.html',
   styleUrl: './product-list.component.scss',
 })

@@ -39,6 +39,12 @@ export class ReportFilterOptionsService {
     );
   }
 
+  /** The branches the caller may use in the company they are working in now. */
+  activeCompanyBranchOptions(): Observable<UidOption[]> {
+    const uid = this.session.user()?.activeCompanyUid;
+    return this.branchOptions(uid ? of({ uid } as Company) : this.company());
+  }
+
   branchOptions(company$: Observable<Company | null> = this.company()): Observable<UidOption[]> {
     return company$.pipe(
       switchMap((company) => {

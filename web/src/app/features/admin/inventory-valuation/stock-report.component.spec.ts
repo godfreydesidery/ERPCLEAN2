@@ -83,6 +83,20 @@ describe('StockReportComponent', () => {
     expect(fixture.componentInstance.state()).toBe('idle');
   });
 
+  it('reloads and exports the branch picked', () => {
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    const { reportSpy, exportSpy } = makeBed();
+    const fixture = TestBed.createComponent(StockReportComponent);
+    fixture.detectChanges();
+
+    fixture.componentInstance.onBranchChange('BR2');
+    fixture.componentInstance.export('PDF');
+
+    expect(reportSpy).toHaveBeenLastCalledWith('BR2');
+    expect(exportSpy).toHaveBeenCalledWith('PDF', 'BR2');
+  });
+
   it('does not call the service when the user lacks INVENTORY.VALUATION.VIEW', () => {
     const { reportSpy } = makeBed({ session: makeSession(false) });
     const fixture = TestBed.createComponent(StockReportComponent);
@@ -124,7 +138,7 @@ describe('StockReportComponent', () => {
 
     comp.export('XLSX');
 
-    expect(exportSpy).toHaveBeenCalledWith('XLSX');
+    expect(exportSpy).toHaveBeenCalledWith('XLSX', '');
     expect(comp.exporting()).toBe(false);
   });
 
@@ -151,6 +165,6 @@ describe('StockReportComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Branch: Kilimanjaro');
-    expect(fixture.nativeElement.textContent).not.toContain('All branches');
+    expect(fixture.nativeElement.textContent).not.toContain('Branch: All branches');
   });
 });

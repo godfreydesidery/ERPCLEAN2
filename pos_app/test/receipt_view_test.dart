@@ -1,19 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pos_app/features/receipt/receipt_text.dart';
 import 'package:pos_app/features/receipt/receipt_view.dart';
 import 'package:pos_app/models/auth.dart';
 import 'package:pos_app/models/context.dart';
 import 'package:pos_app/models/enums.dart';
 import 'package:pos_app/models/pos.dart';
 import 'package:pos_app/models/sale.dart';
+import 'package:pos_app/services/receipt_printer.dart';
 import 'package:pos_app/state/app_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// The "Sale complete" dialog renders the same text the printer gets, so the
 /// screen and the paper cannot drift apart. This drives the real dialog and
 /// fails on any layout overflow (Flutter reports those as test exceptions).
 void main() {
-  Receipt receiptOf({String? posSessionId, String? createdByName}) => Receipt(
+  Receipt receiptOf(
+          {String? posSessionId,
+          String? createdByName,
+          TenderType tender = TenderType.cash}) =>
+      Receipt(
         invoice: SalesInvoice(
           id: '1',
           uid: 'INV-UID',
@@ -55,7 +62,7 @@ void main() {
         ],
         payments: [
           InvoicePayment(
-              tenderType: TenderType.cash,
+              tenderType: tender,
               amount: 3000,
               changeAmount: 450,
               reference: null),
@@ -72,13 +79,18 @@ void main() {
       .firstWhere((s) => s.contains('RECEIPT NO:'));
 
   Future<void> open(WidgetTester tester, Size size,
-      {Receipt? r, AppData? app, bool reprint = false}) async {
+      {Receipt? r,
+      AppData? app,
+      bool reprint = false,
+      bool justCompleted = true,
+      _Printer? printer}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(ProviderScope(
       overrides: [
-        appControllerProvider.overrideWith(() => _TestApp(app ?? _app()))
+        appControllerProvider.overrideWith(() => _TestApp(app ?? _app())),
+        if (printer != null) receiptPrinterProvider.overrideWithValue(printer),
       ],
       child: MaterialApp(
         home: Consumer(
@@ -86,7 +98,7 @@ void main() {
             body: Center(
               child: ElevatedButton(
                 onPressed: () => showReceiptSheet(context, ref, r ?? receipt,
-                    reprint: reprint),
+                    reprint: reprint, justCompleted: justCompleted),
                 child: const Text('open'),
               ),
             ),
@@ -210,9 +222,107 @@ void main() {
     });
   });
 
+  group('when the sale completes (issue #600)', () {
+    const wide = Size(1366, 768);
+    final kick = [...escInit, ...escDrawerKick];
+    void till({bool every = false, bool auto = false, String mode = 'escpos', bool drawer = true}) =>
+        SharedPreferences.setMockInitialValues({
+          'cfg.receiptPrinterName': 'EPSON',
+          'cfg.printMode': mode,
+          'cfg.kickDrawer': drawer,
+          'cfg.drawerEverySale': every,
+          'cfg.autoPrintReceipt': auto,
+        });
+    bool opens(List<int> job) =>
+        String.fromCharCodes(job).contains(String.fromCharCodes(escDrawerKick));
+
+    testWidgets('the drawer opens without printing, and printing later does not open it again',
+        (tester) async {
+      till();
+      final p = _Printer();
+      await open(tester, wide, printer: p);
+      expect(p.jobs, [kick]);
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      expect(p.jobs.length, 2);
+      expect(opens(p.jobs[1]), isFalse);
+    });
+
+    testWidgets('a card sale opens it only when the till opens it for every sale',
+        (tester) async {
+      till();
+      final p = _Printer();
+      await open(tester, wide, printer: p, r: receiptOf(tender: TenderType.card));
+      expect(p.jobs, isEmpty);
+    });
+
+    testWidgets('every sale', (tester) async {
+      till(every: true);
+      final p = _Printer();
+      await open(tester, wide, printer: p, r: receiptOf(tender: TenderType.card));
+      expect(p.jobs, [kick]);
+    });
+
+    testWidgets('nothing for a reprint',
+        (tester) async {
+      final p = _Printer();
+      till(auto: true);
+      await open(tester, wide, printer: p, reprint: true);
+      expect(p.jobs, isEmpty);
+    });
+    testWidgets('nothing for a sale found to have gone through earlier', (tester) async {
+      final p = _Printer();
+      till(auto: true);
+      await open(tester, wide, printer: p, justCompleted: false);
+      expect(p.jobs, isEmpty);
+    });
+    testWidgets('nothing in plain text mode', (tester) async {
+      final p = _Printer();
+      till(mode: 'plain');
+      await open(tester, wide, printer: p);
+      expect(p.jobs, isEmpty);
+    });
+    testWidgets('nothing when the drawer is off', (tester) async {
+      final p = _Printer();
+      till(drawer: false);
+      await open(tester, wide, printer: p);
+      expect(p.jobs, isEmpty);
+    });
+
+    testWidgets('prints by itself once, opening the drawer in the same job; the next is a copy',
+        (tester) async {
+      till(auto: true);
+      final p = _Printer();
+      await open(tester, wide, printer: p);
+      expect(p.jobs.length, 1);
+      expect(opens(p.jobs.single), isTrue);
+      expect(String.fromCharCodes(p.jobs.single), isNot(contains('COPY')));
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      expect(opens(p.jobs[1]), isFalse);
+      expect(String.fromCharCodes(p.jobs[1]), contains('COPY'));
+    });
+
+    testWidgets('a printer fault leaves the sale complete, and the next print opens the drawer',
+        (tester) async {
+      till();
+      final p = _Printer()..fail = true;
+      await open(tester, wide, printer: p);
+      expect(find.text('Sale complete'), findsOneWidget);
+      expect(find.textContaining('did not open'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      p.fail = false;
+      await tester.tap(find.text('Print'));
+      await tester.pumpAndSettle();
+      expect(opens(p.jobs.single), isTrue);
+    });
+  });
+
   group('shouldKickDrawer', () {
     bool kick({
       bool configured = true,
+      bool cash = true,
+      bool everySale = false,
       bool reprint = false,
       bool gift = false,
       bool reversed = false,
@@ -220,6 +330,8 @@ void main() {
     }) =>
         shouldKickDrawer(
             configured: configured,
+            cash: cash,
+            everySale: everySale,
             reprint: reprint,
             gift: gift,
             reversed: reversed,
@@ -227,6 +339,10 @@ void main() {
 
     test('opens on the first print of the sale itself', () {
       expect(kick(), isTrue);
+    });
+    test('only for cash, unless the till opens it for every sale', () {
+      expect(kick(cash: false), isFalse);
+      expect(kick(cash: false, everySale: true), isTrue);
     });
     test('never when the till is not set to open it', () {
       expect(kick(configured: false), isFalse);
@@ -287,6 +403,20 @@ AppData _app({
               notes: null,
             ),
     );
+
+class _Printer implements ReceiptPrinter {
+  final List<List<int>> jobs = [];
+  bool fail = false;
+
+  @override
+  Future<void> printRaw(String printerName, List<int> bytes) async {
+    if (fail) throw ReceiptPrinterException('Printer is off.');
+    jobs.add(bytes);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _TestApp extends AppController {
   _TestApp(this._data);

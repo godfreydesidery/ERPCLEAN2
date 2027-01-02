@@ -1,5 +1,7 @@
 package com.erp.api;
 
+import com.erp.modules.reporting.export.ReportExportFormat;
+import com.erp.modules.sales.domain.enums.MarginNote;
 import com.erp.platform.security.BranchReadGuard;
 import com.erp.modules.reporting.domain.dto.ReportCompanyHeaderDto;
 import com.erp.modules.reporting.domain.enums.ExportFormat;
@@ -151,6 +153,13 @@ public class ProfitabilityReportController {
                 ? dto.branchName()
                 : "All branches (whole company)"));
 
+        lines.add("Profit = sales without VAT, less cost");
+        String negatives = MarginNote.summary(
+                dto.rows().stream().map(ProfitabilityRowDto::marginNote).toList());
+        if (negatives != null) {
+            lines.add(negatives);
+        }
+
         // What the totals leave out, printed on the page itself. Without this line a foot that
         // omits some cost of sales reads as complete and overstates the profit.
         ProfitabilityTotalsDto t = dto.totals();
@@ -197,12 +206,7 @@ public class ProfitabilityReportController {
     }
 
     private String fmtQty(BigDecimal qty) {
-        if (qty == null) {
-            return "";
-        }
-        return qty.stripTrailingZeros().scale() <= 0
-                ? String.format("%,.0f", qty)
-                : String.format("%,.3f", qty);
+        return ReportExportFormat.quantity(qty);
     }
 
     private static ResponseEntity<byte[]> download(ExportResult result) {

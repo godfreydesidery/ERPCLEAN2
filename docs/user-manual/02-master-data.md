@@ -984,7 +984,7 @@ When you have many products, customers, suppliers, prices, stock levels or branc
 | **Customers** | Customer master — name, TIN, VAT registration, contacts, kind, credit limit, payment terms, segment, country, default currency, tax exempt | `CUSTOMER.IMPORT` |
 | **Product prices & cost** | The selling price on a chosen price list (base unit or a pack) **and** the unit cost, in one sheet | `PRICE.MASS_UPDATE` |
 | **Products** | The product catalogue — code, name, type, sellable/stockable, base unit, cost, VAT status, reorder level and quantity, lead time, purchasable, barcode, department, brand, age restriction, Sold At, variant group and attributes | `PRODUCT.IMPORT` |
-| **Stock on-hand levels** | The quantity on hand at your active branch | `STOCK.IMPORT` |
+| **Stock on-hand levels** | The quantity on hand at one branch, which you choose on the page | `STOCK.IMPORT` |
 | **Suppliers** | Supplier master — name, TIN, contacts, kind, payment terms, country, default currency, lead time, minimum order value | `SUPPLIER.IMPORT` |
 
 If you hold none of these, the screen reads *You don't have permission to import any master data. Contact an administrator if you need access.*
@@ -1043,7 +1043,26 @@ The optional **Sold At** column applies to **new items only**: enter the branch 
 
 **Product prices & cost.** Choose the **Price List** for each row (a drop-down). The **Unit** column is blank for the base-unit price, or a unit code to set that pack's own price (the pack must already exist on the product). A blank **Selling Price** leaves the price unchanged. Changing the **Cost Amount** also needs product-management permission (`PRODUCT.MANAGE` or `PRODUCT.IMPORT`); the cost is only applied when it actually differs from the current value, so a price-only user can safely re-upload a pre-filled sheet.
 
-**Stock on-hand levels.** As the note on screen says, *Stock is updated at your currently active branch. Enter the level you want on hand in New On-Hand Qty; the system posts the difference from the current level as an adjustment. Switch branch in the top bar first if you need a different one.*
+**Which sheets change one branch, and which change all of them?**
+
+| Sheet | Changes |
+|---|---|
+| **Stock on-hand levels** | Only the branch chosen on the page |
+| **Branch menu & prices** | Only the branches written in the sheet |
+| **Products**, **Product prices & cost** | **Every branch** |
+
+To give one branch its own price, or to choose what it sells, use **Branch menu & prices**, not the products or prices sheet.
+
+**Stock on-hand levels.** To update stock for one branch:
+
+1. In step 1 choose **Stock on-hand levels**, then choose the **Branch to change**.
+2. Click **Export current data**. The sheet carries that branch's code in the **Branch Code** column.
+3. Type the level you want on hand in **New On-Hand Qty**. The system posts the difference as an adjustment.
+4. Upload the sheet. The confirmation says *This will change stock at … only*. Check the branch name, then commit.
+
+Do this once for each branch. A sheet downloaded for another branch is refused, so one branch's count cannot be loaded into another by mistake. Older sheets without the **Branch Code** column still work and change the chosen branch.
+
+- **Unit Cost** is typed **without VAT** if the company is registered for VAT; otherwise type what you paid. If the selling price without VAT is below the cost, the row says **CHECK**. It is still imported.
 
 - **Current On-Hand** is a blue reference column. A blank **New On-Hand Qty** leaves the item unchanged; a level that is already right is skipped.
 - **Reason** (default `COUNT_CORRECTION`; also `DAMAGE`, `SHRINKAGE`, `EXPIRY`, `RECEIPT_CORRECTION`, `OPENING_STOCK`, `OTHER`) and **Note** are recorded on the adjustment. The same rules apply as on the Adjust Stock form: `DAMAGE`, `EXPIRY`, `SHRINKAGE` and `OTHER` cannot lower a quantity (use a stock write-off, chapter 05), and every reason except `OPENING_STOCK` needs `STOCK.COUNT.POST`.

@@ -20,12 +20,15 @@ export class StockReportService {
   private readonly http = inject(HttpClient);
   private readonly base = `${environment.apiBaseUrl}/stock/report`;
 
-  report(): Observable<StockReportDto> {
-    return this.http.get<StockReportDto>(this.base);
+  /** @param branchUid one branch, or empty for every branch the caller may see */
+  report(branchUid = ''): Observable<StockReportDto> {
+    const params = branchUid ? new HttpParams().set('branchUid', branchUid) : new HttpParams();
+    return this.http.get<StockReportDto>(this.base, { params });
   }
 
-  export(format: ExportFormat): Observable<Blob> {
-    const params = new HttpParams().set('format', format);
+  export(format: ExportFormat, branchUid = ''): Observable<Blob> {
+    let params = new HttpParams().set('format', format);
+    if (branchUid) params = params.set('branchUid', branchUid);
     return this.http.get(`${this.base}/export`, { params, responseType: 'blob' });
   }
 }

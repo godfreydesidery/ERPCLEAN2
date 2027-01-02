@@ -198,6 +198,8 @@
                        aria-describedby="openingUnitCostHint"
                        [ngModel]="openingUnitCost()" (ngModelChange)="openingUnitCost.set($event)"
                        [disabled]="openingBusy()" />
+                <app-cost-hint [cost]="openingUnitCost()"
+                               [productUid]="openingSelectedProduct()?.uid" [unitUid]="openingUnitUid()" />
                 <div id="openingUnitCostHint" class="form-text small">Per unit chosen. Blank = the product's cost.</div>
               </div>
             }

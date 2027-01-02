@@ -176,6 +176,10 @@
             · Generated: {{ r.generatedAt | appDate:'datetime' }}
           </p>
 
+          @if (r.costVisible !== false) {
+            <app-margin-basis [rows]="r.rows" />
+          }
+
           <div class="erp-table-wrap">
             <table class="erp-table">
               <caption class="visually-hidden">Sales Report — per-product sales for the selected period</caption>
@@ -209,7 +213,7 @@
                     <td class="mono">{{ row.productCode }}</td>
                     <td>{{ row.productName }}</td>
                     <td class="num mono">{{ fmtQty(row.currentStock) }}</td>
-                    <td class="num mono">{{ fmtQty(row.qtySold) }}@if (row.baseUnit) { <span class="muted">{{ row.baseUnit }}</span>}</td>
+                    <td class="num mono">{{ fmtQty(row.qtySold) }}@if (row.baseUnit) {&ngsp;<span class="muted">{{ row.baseUnit }}</span>}</td>
                     <td class="num mono">{{ fmtMoney(row.discount) }}</td>
                     <td class="num mono">{{ fmtMoney(row.vat) }}</td>
                     @if (r.costVisible !== false) {
@@ -221,6 +225,7 @@
                               title="This product's stock was sold before any cost was recorded for it, so profit cannot be calculated.">not costed</span>
                       } @else {
                         {{ fmtMoney(row.margin) }}
+                        <app-margin-note [note]="row.marginNote" />
                       }
                     </td>
                     }

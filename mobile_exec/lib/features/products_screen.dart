@@ -70,9 +70,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
             Cell.text(r.name),
             Cell.text(r.code),
             Cell.text(view.unitOf(r)),
-            Cell.number(r.quantityOnHand,
-                decimals:
-                    r.quantityOnHand == r.quantityOnHand.roundToDouble() ? 0 : 2),
+            Cell.quantity(r.quantityOnHand),
             if (r.buyingPrice == null)
               const Cell.text('never costed')
             else

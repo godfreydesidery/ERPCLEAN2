@@ -3,6 +3,7 @@ package com.erp.api;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -45,7 +46,7 @@ class StockValuationControllerAsOfTest {
                 mock(TabularExporter.class), com.erp.platform.common.time.CompanyCalendar.fixed(
                         com.erp.platform.common.time.BusinessZone.DEFAULT, fixed));
 
-        when(valuationQuery.report(anyLong())).thenReturn(mock(StockValuationReportDto.class));
+        when(valuationQuery.report(anyLong(), any())).thenReturn(mock(StockValuationReportDto.class));
         RequestContext.set(new RequestContext.Principal(1L, "tester", true, 5L, 9L, null));
     }
 
@@ -58,14 +59,14 @@ class StockValuationControllerAsOfTest {
     void futureAsOf_isRejected() {
         LocalDate future = TODAY.plusDays(1);
 
-        assertThatThrownBy(() -> controller.report(future))
+        assertThatThrownBy(() -> controller.report(future, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("current position");
     }
 
     @Test
     void farFutureAsOf_isRejected() {
-        assertThatThrownBy(() -> controller.report(TODAY.plusYears(2)))
+        assertThatThrownBy(() -> controller.report(TODAY.plusYears(2), null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -85,29 +86,29 @@ class StockValuationControllerAsOfTest {
      */
     @Test
     void export_rejectsTheSameDatesTheScreenRejects() {
-        assertThatThrownBy(() -> controller.exportReport(TODAY.plusDays(1), ExportFormat.PDF))
+        assertThatThrownBy(() -> controller.exportReport(TODAY.plusDays(1), ExportFormat.PDF, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("current position");
-        assertThatThrownBy(() -> controller.exportReport(TODAY.minusDays(1), ExportFormat.PDF))
+        assertThatThrownBy(() -> controller.exportReport(TODAY.minusDays(1), ExportFormat.PDF, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Stock Movement report");
     }
 
     @Test
     void pastAsOf_isStillRejected() {
-        assertThatThrownBy(() -> controller.report(TODAY.minusDays(1)))
+        assertThatThrownBy(() -> controller.report(TODAY.minusDays(1), null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Stock Movement report");
     }
 
     @Test
     void todayAsOf_isAccepted() {
-        assertThatCode(() -> controller.report(TODAY)).doesNotThrowAnyException();
+        assertThatCode(() -> controller.report(TODAY, null)).doesNotThrowAnyException();
     }
 
     @Test
     void noAsOf_isAccepted() {
-        assertThatCode(() -> controller.report(null)).doesNotThrowAnyException();
+        assertThatCode(() -> controller.report(null, null)).doesNotThrowAnyException();
     }
 
     /**
@@ -124,15 +125,15 @@ class StockValuationControllerAsOfTest {
                         com.erp.platform.common.time.BusinessZone.DEFAULT, stuckInThePast));
 
         // 2020-01-02 is the future for THIS clock even though it is long past in real time.
-        assertThatThrownBy(() -> pastController.report(LocalDate.of(2020, 1, 2)))
+        assertThatThrownBy(() -> pastController.report(LocalDate.of(2020, 1, 2), null))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatCode(() -> pastController.report(LocalDate.of(2020, 1, 1)))
+        assertThatCode(() -> pastController.report(LocalDate.of(2020, 1, 1), null))
                 .doesNotThrowAnyException();
     }
 
     private String catchMessage(LocalDate asOf) {
         try {
-            controller.report(asOf);
+            controller.report(asOf, null);
             throw new AssertionError("expected the request to be rejected");
         } catch (IllegalArgumentException e) {
             return e.getMessage();

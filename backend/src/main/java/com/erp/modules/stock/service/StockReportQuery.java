@@ -36,15 +36,6 @@ public class StockReportQuery {
 
     private static final String CURRENCY_FALLBACK = "TZS";
 
-    /**
-     * What {@code branchLabel} says when no branch filter was applied (UAT, 2026-08).
-     *
-     * <p>The report used to carry no branch identity at all, so a company-wide listing and a
-     * branch-filtered one were indistinguishable in the body. An absent field is not an answer:
-     * this states the scope in words, on the screen and on the printed page.
-     */
-    private static final String ALL_BRANCHES_LABEL = "All branches";
-
     private final JdbcTemplate jdbc;
     private final ScopeGuard   scopeGuard;
     private final BranchReadGuard branchGuard;
@@ -149,7 +140,7 @@ public class StockReportQuery {
                 companyDto,
                 branch != null ? branch.uid() : null,
                 branch != null ? branch.name() : null,
-                branch != null ? branch.name() : ALL_BRANCHES_LABEL,
+                branch != null ? branch.name() : scope.label(),
                 header.baseCurrency() != null ? header.baseCurrency() : CURRENCY_FALLBACK,
                 rows, totalValue, Instant.now().toString());
     }

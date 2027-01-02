@@ -431,8 +431,26 @@ abstract class AppLocalizations {
   /// Setup dialog checkbox
   ///
   /// In en, this message translates to:
-  /// **'Open cash drawer after printing'**
+  /// **'Open the cash drawer after each cash sale'**
   String get setupKickDrawer;
+
+  /// Setup dialog checkbox, shown under setupKickDrawer
+  ///
+  /// In en, this message translates to:
+  /// **'Open it for card and mobile sales too'**
+  String get setupDrawerEverySale;
+
+  /// Setup dialog checkbox
+  ///
+  /// In en, this message translates to:
+  /// **'Print the receipt by itself after each sale'**
+  String get setupAutoPrint;
+
+  /// Toast after a sale when the drawer signal could not be sent
+  ///
+  /// In en, this message translates to:
+  /// **'The cash drawer did not open. Use its key.'**
+  String get receiptViewDrawerFailed;
 
   /// Setup dialog button
   ///

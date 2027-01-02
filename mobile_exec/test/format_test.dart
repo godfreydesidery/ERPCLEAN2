@@ -64,7 +64,7 @@ void main() {
     test('drops a trailing zero but keeps a real decimal', () {
       expect(qty(240), '240');
       expect(qty(2400), '2,400');
-      expect(qty(1.5), '1.50');
+      expect(qty(1.5), '1.5');
     });
   });
 

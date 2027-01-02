@@ -1,5 +1,7 @@
 package com.erp.modules.sales.domain.dto;
 
+import com.erp.modules.sales.domain.enums.MarginNote;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 
 /**
@@ -32,6 +34,12 @@ public record SalesReportRowDto(
          * lets a client filter or group the report (e.g. food vs drinks) without another call.
          */
         String     category) {
+
+    /** Why the margin is negative, or null when it is not (or is unknown). */
+    @JsonProperty("marginNote")
+    public MarginNote marginNote() {
+        return MarginNote.of(margin, vat, amount);
+    }
 
     /** The shape before {@code category}. */
     public SalesReportRowDto(String productCode, String productName, BigDecimal currentStock,

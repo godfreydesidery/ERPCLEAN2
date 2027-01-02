@@ -48,7 +48,10 @@ export interface StockValuationReportDto {
   rows: StockValuationRowDto[];
   /** Σ of all row values. */
   totalValue: number | string | null;
-  recon: StockValuationReconDto;
+  /** Null when the report covers less than the whole company: the accounts keep one balance. */
+  recon: StockValuationReconDto | null;
+  /** The branch or branches covered; absent from older servers. */
+  branchLabel?: string | null;
   currency: string;
   /** ISO instant the server built the report — printed on the export. */
   generatedAt: string;

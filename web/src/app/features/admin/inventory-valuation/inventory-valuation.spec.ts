@@ -218,7 +218,7 @@ describe('StockValuationReportComponent', () => {
 
     comp.export('PDF');
 
-    expect(valuationService.export).toHaveBeenCalledWith('PDF');
+    expect(valuationService.export).toHaveBeenCalledWith('PDF', '');
     expect(comp.exporting()).toBe(false);
   });
 

@@ -55,6 +55,7 @@ import {
 } from '../../../shared/money.util';
 import { todayLocal } from '../../../shared/date.util';
 import { MedicineCardComponent } from '../pharmacy/medicine-card.component';
+import { CostHintComponent, TypedPrice } from './cost-hint.component';
 
 // ── Save-sequence section status ──────────────────────────────────────────────
 
@@ -146,7 +147,7 @@ export type TabId = 'general' | 'pricing' | 'supplier' | 'stock' | 'branches';
 @Component({
   selector: 'app-product-master',
   standalone: true,
-  imports: [FormsModule, RouterLink, CurrencySelectComponent, LookupNoticeComponent, MedicineCardComponent],
+  imports: [CostHintComponent, FormsModule, RouterLink, CurrencySelectComponent, LookupNoticeComponent, MedicineCardComponent],
   templateUrl: './product-master.component.html',
   styleUrl: './product-master.component.scss',
 })
@@ -265,6 +266,17 @@ export class ProductMasterComponent implements OnInit {
   readonly fCostCurrency = signal('TZS');
   readonly priceRows = signal<PriceRow[]>([]);
   readonly priceLists = signal<PriceListDto[]>([]);
+  /** The base-unit selling prices on the form, for the warning under the cost. */
+  readonly basePrices = computed<TypedPrice[]>(() =>
+    this.priceRows()
+      .filter((r) => !r.unitUid)
+      .map((r) => ({
+        amount: r.amount,
+        currency: r.currency,
+        includesVat:
+          this.priceLists().find((pl) => pl.uid === r.priceListUid)?.priceIncludesVat ?? true,
+      })),
+  );
   /** 'forbidden' = the caller may not read price lists (LRB-01 / ADM-28), not "there are none". */
   readonly priceListsState = signal<'loading' | 'idle' | LookupFailure>('idle');
   readonly defaultPriceListUid = computed(() => {

@@ -14,11 +14,12 @@ import { UidOption, UidPickerComponent } from '../../../shared/uid-picker/uid-pi
 import { ExportFormat } from './models/reporting.model';
 import { SalesReportDto } from './models/sales-report.model';
 import { LookupFailure, LookupNoticeComponent, lookupFailure } from '../../../shared/lookup-access';
-import { ReportFilterOptionsService } from './report-filter-options.service';
+import { ReportFilterOptionsService, fmtQuantity } from './report-filter-options.service';
 import { ReportingService } from './reporting.service';
 import { downloadBlob } from './reporting.utils';
 import { todayLocal } from '../../../shared/date.util';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+import { MarginBasisComponent, MarginNoteComponent } from './margin-note.component';
 
 type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
 
@@ -33,7 +34,7 @@ type LoadState = 'idle' | 'loading' | 'error' | 'forbidden';
  */
 @Component({
   selector: 'app-sales-report',
-  imports: [LookupNoticeComponent, AppDatePipe, FormsModule, UidPickerComponent],
+  imports: [MarginBasisComponent, MarginNoteComponent, LookupNoticeComponent, AppDatePipe, FormsModule, UidPickerComponent],
   templateUrl: './sales-report.component.html',
   styleUrl: './sales-report.component.scss',
 })
@@ -208,12 +209,9 @@ export class SalesReportComponent implements OnInit {
       : '0.00';
   }
 
-  /** Quantity — 0 decimal places (task spec: "qty 0 dp"). */
+  /** Exact up to three places: 3, 2.75, 0.125 (issue #597). */
   fmtQty(v: number | string | null | undefined): string {
-    const n = +(v ?? 0);
-    return Number.isFinite(n)
-      ? n.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })
-      : '0';
+    return fmtQuantity(v);
   }
 
   addressLine(c: ReportCompanyHeaderDto): string {

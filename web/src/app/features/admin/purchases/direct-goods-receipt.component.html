@@ -209,7 +209,9 @@
                        [ngModel]="newLineCost()" (ngModelChange)="onUnitCostChange($event)"
                        [disabled]="submitting()"
                        [attr.aria-describedby]="costSuggestion() ? 'drCostHelp drCostHint' : 'drCostHelp'" required />
-                <span id="drCostHelp" class="form-text small">What you paid, per unit above.</span>
+                <app-cost-hint [cost]="newLineCost()" [currency]="currency()"
+                               [productUid]="selectedProduct()?.uid" [unitUid]="newLineUnitUid()" />
+                <span id="drCostHelp" class="form-text small">Per unit above.</span>
                 <!-- Provenance of a pre-filled cost. Absent (and silent) when nothing was found. -->
                 @if (costSuggestion(); as suggestion) {
                   <p id="drCostHint" class="form-text small text-muted mb-0" aria-live="polite">

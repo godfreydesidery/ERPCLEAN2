@@ -11,6 +11,7 @@ import '../../core/money.dart';
 import '../../l10n/l10n.dart';
 import '../../models/auth.dart';
 import '../../models/context.dart';
+import '../../models/enums.dart';
 import '../../models/sale.dart';
 import '../../models/sale_return.dart';
 import '../../offline/offline_controller.dart';
@@ -30,27 +31,46 @@ import 'return_items_dialog.dart';
 /// Recent receipts rather than straight after the sale. A reprint never opens
 /// the cash drawer: the drawer opens to take the money for a sale, and a till
 /// that pops it on every reprint is an open drawer on request.
+///
+/// [justCompleted] is false for a sale found to have gone through earlier: the
+/// drawer and the automatic print belong to the moment of sale (issue #600).
 Future<void> showReceiptSheet(
     BuildContext context, WidgetRef ref, Receipt receipt,
-    {bool reprint = false, ServedBy? served}) {
+    {bool reprint = false, bool justCompleted = true, ServedBy? served}) {
   return showDialog(
     context: context,
-    builder: (_) => _ReceiptDialog(receipt: receipt, reprint: reprint, served: served),
+    builder: (_) => _ReceiptDialog(
+        receipt: receipt,
+        reprint: reprint,
+        justCompleted: justCompleted && !reprint,
+        served: served),
   );
 }
 
-/// Whether printing this receipt should open the cash drawer: only the first
-/// print of a sale's own receipt, when the till is set to open it. Never a
+/// The printer a completed sale signals. Overridden in tests.
+final receiptPrinterProvider =
+    Provider<ReceiptPrinter>((_) => const ReceiptPrinter());
+
+/// Whether the customer paid any of [r] in cash. A receipt whose payments could
+/// not be read back still knows whether cash was handed over.
+bool paidInCash(Receipt r) => r.payments.isEmpty
+    ? r.tenderedAmount != null
+    : r.payments.any((p) => p.tenderType == TenderType.cash && p.amount > 0);
+
+/// Whether this sale should open the cash drawer: once, for the sale itself,
+/// when the till is set to open it and cash was paid (or [everySale]). Never a
 /// reprint, a gift receipt, a reversed sale, or a second copy — each of those
 /// would be an open drawer with no money going in.
 bool shouldKickDrawer({
   required bool configured,
+  required bool cash,
+  bool everySale = false,
   required bool reprint,
   required bool gift,
   required bool reversed,
   required bool alreadyOpened,
 }) =>
-    configured && !reprint && !gift && !reversed && !alreadyOpened;
+    configured && (cash || everySale) && !reprint && !gift && !reversed && !alreadyOpened;
 
 /// Builds the fiscal-header detail lines (address, Tel, Email, TIN, VRN) for
 /// [company], in printed-receipt order. Omits any field that is null/empty so
@@ -78,9 +98,14 @@ List<String> companyReceiptLines(Company company) {
 }
 
 class _ReceiptDialog extends ConsumerStatefulWidget {
-  const _ReceiptDialog({required this.receipt, this.reprint = false, this.served});
+  const _ReceiptDialog(
+      {required this.receipt,
+      this.reprint = false,
+      this.justCompleted = false,
+      this.served});
   final Receipt receipt;
   final bool reprint;
+  final bool justCompleted;
 
   /// The waiter and table of a restaurant sale, printed under the cashier.
   final ServedBy? served;
@@ -93,8 +118,8 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   bool _reversed = false;
   bool _printing = false;
 
-  /// The drawer opens at most once per sale, on the first successful print of
-  /// the original receipt. Printing a second copy does not open it again.
+  /// The drawer opens at most once per sale: as the sale completes or, if that
+  /// signal did not get through, with the first print that does.
   bool _drawerOpened = false;
 
   /// The receipt has printed once. Every later print — and every print of a
@@ -128,6 +153,9 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
   @override
   void initState() {
     super.initState();
+    if (widget.justCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _saleCompleted());
+    }
     if (r.invoice.awaitingSync) return;
     if (_hasReturns || _askAboutLaterShift) _loadReturns();
   }
@@ -492,27 +520,57 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     );
   }
 
+  /// Opens the drawer, and prints when the till is set to, as the sale
+  /// completes. The sale is already made: a fault here is only a message.
+  Future<void> _saleCompleted() async {
+    try {
+      final cfg = await AppConfig.load();
+      final printer = cfg.receiptPrinterName;
+      if (!mounted || printer == null || printer.isEmpty) return;
+      if (cfg.autoPrintReceipt) {
+        await _print(); // the same job opens the drawer first
+        return;
+      }
+      if (cfg.printMode != 'escpos' || !_kickFor(cfg)) return;
+      _drawerOpened = true;
+      try {
+        await ref
+            .read(receiptPrinterProvider)
+            .printRaw(printer, const [...escInit, ...escDrawerKick]);
+      } catch (_) {
+        _drawerOpened = false;
+        if (mounted) showToast(context, context.l10n.receiptViewDrawerFailed);
+      }
+    } catch (_) {
+      // Settings could not be read: the Print button still works.
+    }
+  }
+
+  bool _kickFor(AppConfig cfg) => shouldKickDrawer(
+      configured: cfg.kickDrawer,
+      cash: paidInCash(r),
+      everySale: cfg.drawerEverySale,
+      reprint: widget.reprint,
+      gift: _gift,
+      reversed: _reversed || r.invoice.status.isVoid,
+      alreadyOpened: _drawerOpened);
+
   /// Builds the receipt bytes (respecting configured width/mode/gift flag) and
   /// sends them to the configured Windows printer. Falls back to a nudge toward
   /// Setup when no printer is configured; toasts any spooler error friendly.
   Future<void> _print() async {
+    if (_printing) return;
     final cfg = await AppConfig.load();
+    if (!mounted || _printing) return;
     final printer = cfg.receiptPrinterName;
     if (printer == null || printer.isEmpty) {
-      if (mounted) {
-        showToast(context, context.l10n.receiptViewNoPrinter);
-      }
+      showToast(context, context.l10n.receiptViewNoPrinter);
       return;
     }
     final app = ref.read(appControllerProvider);
     final company = app.context?.company;
     final reversed = _reversed || r.invoice.status.isVoid;
-    final kick = shouldKickDrawer(
-        configured: cfg.kickDrawer,
-        reprint: widget.reprint,
-        gift: _gift,
-        reversed: reversed,
-        alreadyOpened: _drawerOpened);
+    final kick = _kickFor(cfg);
     final bytes = buildReceiptBytes(
       receipt: r,
       companyName: company?.name ?? 'OrbixPOS',
@@ -531,7 +589,7 @@ class _ReceiptDialogState extends ConsumerState<_ReceiptDialog> {
     );
     setState(() => _printing = true);
     try {
-      await const ReceiptPrinter().printRaw(printer, bytes);
+      await ref.read(receiptPrinterProvider).printRaw(printer, bytes);
       if (kick) _drawerOpened = true;
       _printedOnce = true;
       if (mounted) showToast(context, context.l10n.receiptViewPrinted, ok: true);

@@ -403,7 +403,7 @@ If a manager approves **Leave unresolved…**, the till says *"Left unresolved �
 
 ## After payment: the receipt
 
-When the sale completes, OrbixPOS shows the **Sale complete** receipt straight away — on screen, laid out exactly as it will print. It is **not printed automatically**: press **Print** to print it on the receipt printer. If the till is set to open the cash drawer, the drawer opens as this first copy prints (it does not open again for a second copy or a reprint).
+When the sale completes, OrbixPOS shows the **Sale complete** receipt straight away — on screen, laid out exactly as it will print. Press **Print** to print it on the receipt printer, unless the till is set to print it by itself. If the till is set to open the cash drawer, the drawer opens now, as a cash sale completes, whether you print or not (it does not open again for a second copy or a reprint).
 
 From the same screen you can produce a **Gift receipt** (which hides prices), or — with the right permission and while your session is open — **Refund / reverse** the whole sale (for a cashier, a manager approves it). The receipt is also saved on this device so you can reprint it later without creating a new sale.
 
