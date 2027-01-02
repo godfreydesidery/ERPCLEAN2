@@ -1,5 +1,6 @@
 package com.erp.modules.ap.service;
 
+import com.erp.modules.purchases.domain.dto.GoodsReceiptDto;
 import com.erp.modules.purchases.domain.dto.GoodsReceiptLineDto;
 import com.erp.modules.purchases.domain.dto.PurchaseOrderApprovalSnapshotDto;
 import com.erp.modules.purchases.domain.dto.PurchaseOrderDto;
@@ -86,6 +87,21 @@ public class PurchaseMatchReader {
         } catch (Exception e) {
             return Map.of();
         }
+    }
+
+    /** The goods receipt itself. Unlike the lookups here it refuses loudly: a bill is built from it. */
+    public GoodsReceiptDto receipt(String goodsReceiptUid) {
+        return goodsReceipts.getByUid(goodsReceiptUid);
+    }
+
+    /** Line id to line uid of an order; a receipt line names its order line by id. */
+    public Map<Long, String> poLineUids(String purchaseOrderUid) {
+        if (purchaseOrderUid == null) {
+            return Map.of();
+        }
+        return purchaseOrders.listLines(purchaseOrderUid).stream()
+                .collect(java.util.stream.Collectors.toMap(PurchaseOrderLineDto::id,
+                        PurchaseOrderLineDto::uid));
     }
 
     /**

@@ -6303,4 +6303,45 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get ptsTakenBack => 'Pointi zilizoondolewa';
+
+  @override
+  String get countWarnTitle => 'Kagua hesabu yako';
+
+  @override
+  String countWarnOtherInCash(String amount, String types) {
+    return 'Pesa taslimu imezidi kwa $amount, sawa kabisa na iliyolipwa kwa $types kwenye zamu hii. Hesabu pesa taslimu iliyo kwenye droo tu.';
+  }
+
+  @override
+  String countWarnSameAsOther(String types, String amount) {
+    return 'Pesa taslimu na $types ni kiasi kimoja, $amount. Hesabu pesa taslimu iliyo kwenye droo tu.';
+  }
+
+  @override
+  String countWarnLastCount(String amount) {
+    return 'Zamu iliyopita ilihesabu $amount kwenye till hii. Pesa iliyobaki ya zamu hiyo ni pesa ya kuanzia, si mauzo ya zamu hii.';
+  }
+
+  @override
+  String countWarnNotCounted(String types) {
+    return 'Zamu hii ilipokea pesa kwa $types, lakini hujaandika jumla yake.';
+  }
+
+  @override
+  String get countWarnBack => 'Rudi ukague';
+
+  @override
+  String get countWarnCloseAnyway => 'Funga hivyo hivyo';
+
+  @override
+  String get countWarnReconcile =>
+      'Kufunga hesabu huandika tofauti yote kama pesa iliyozidi au iliyopungua.';
+
+  @override
+  String shiftLastCount(String amount) {
+    return 'Zamu iliyopita kwenye till hii ilihesabu $amount. Bado ipo kwenye droo?';
+  }
+
+  @override
+  String get shiftUseLastCount => 'Tumia kama pesa ya kuanzia';
 }

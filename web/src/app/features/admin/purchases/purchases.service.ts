@@ -9,6 +9,7 @@ import {
   CreateGoodsReceiptRequest,
   CreatePurchaseOrderRequest,
   DirectGoodsReceiptRequest,
+  LastReceiptDto,
   GoodsReceiptDto,
   PurchaseOrderDto,
   PurchaseOrderLineDto,
@@ -230,6 +231,13 @@ export class PurchasesService {
   receiveDirect(request: DirectGoodsReceiptRequest): Observable<GoodsReceiptDto> {
     return this.http.post<GoodsReceiptDto>(`${this.grBase}/direct`, request, {
       context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  /** What this supplier delivered last time; null when nothing. */
+  lastDirectReceipt(companyUid: string, supplierUid: string): Observable<LastReceiptDto | null> {
+    return this.http.get<LastReceiptDto | null>(`${this.grBase}/direct/last`, {
+      params: { companyUid, supplierUid },
     });
   }
 

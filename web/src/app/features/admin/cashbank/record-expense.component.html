@@ -1,0 +1,140 @@
+<section class="admin-page" aria-label="Record expense">
+  <div class="erp-page-head">
+    <div class="erp-page-head__titles">
+      <h1>Record Expense</h1>
+      <p class="subtitle">Money the business paid out: rent, wages, electricity, transport and the like.</p>
+    </div>
+  </div>
+
+  @if (!canRecord()) {
+    <div class="alert alert-warning" role="alert">You do not have permission to record expenses.</div>
+  } @else {
+    @if (loadFailed()) {
+      <div class="alert alert-danger" role="alert">Could not load what this page needs. Refresh it and try again.</div>
+    }
+    <div class="erp-card">
+      <div class="erp-card__body">
+        <form appRequiredFields (ngSubmit)="submit()" aria-label="Record an expense">
+          @if (repeating()) {
+            <p class="alert alert-info py-2" role="status">
+              Copied from an earlier expense. Check the amount and date, then record it.
+            </p>
+          }
+          <div class="erp-form-grid">
+            @if (companies().length > 1) {
+              <div class="erp-field">
+                <label for="expCompany">Company</label>
+                <select id="expCompany" name="expCompany" class="form-select"
+                        [ngModel]="companyUid()" (ngModelChange)="onCompanyChange($event)">
+                  @for (c of companies(); track c.uid) {
+                    <option [value]="c.uid">{{ c.name }}</option>
+                  }
+                </select>
+              </div>
+            }
+            <div class="erp-field">
+              <label for="expKind">What was it for?</label>
+              <select id="expKind" name="expKind" class="form-select" required
+                      [ngModel]="kind()" (ngModelChange)="kind.set($event)">
+                <option value="">Choose…</option>
+                @for (k of kinds(); track k.kind) {
+                  <option [value]="k.kind">{{ k.label }}</option>
+                }
+              </select>
+            </div>
+            <div class="erp-field">
+              <label for="expAmount">How much was paid?</label>
+              <input id="expAmount" name="expAmount" type="text" inputmode="decimal" autocomplete="off"
+                     class="form-control" required
+                     [ngModel]="amount()" (ngModelChange)="amount.set($event)" />
+            </div>
+            <div class="erp-field">
+              <label for="expAccount">Paid from</label>
+              <select id="expAccount" name="expAccount" class="form-select" required
+                      [ngModel]="accountUid()" (ngModelChange)="accountUid.set($event)">
+                <option value="">Choose…</option>
+                @for (a of accounts(); track a.uid) {
+                  <option [value]="a.uid">{{ a.name }}</option>
+                }
+              </select>
+            </div>
+            <div class="erp-field">
+              <label for="expDate">Date paid</label>
+              <input id="expDate" name="expDate" type="date" class="form-control" required [max]="today"
+                     [ngModel]="paidOn()" (ngModelChange)="paidOn.set($event)" />
+            </div>
+            <div class="erp-field full">
+              <label for="expNote">Note (optional)</label>
+              <input id="expNote" name="expNote" type="text" class="form-control" maxlength="200"
+                     autocomplete="off" placeholder="e.g. January, receipt 1204"
+                     [ngModel]="note()" (ngModelChange)="note.set($event)" />
+            </div>
+            <div class="erp-field">
+              <label for="expVat">VAT included (optional)</label>
+              <input id="expVat" name="expVat" type="text" inputmode="decimal" autocomplete="off"
+                     class="form-control" aria-describedby="expVatHelp"
+                     [ngModel]="vatAmount()" (ngModelChange)="vatAmount.set($event)" />
+              <small id="expVatHelp" class="text-muted">Only from a tax invoice, if you are registered for VAT.</small>
+            </div>
+          </div>
+          @if (formError(); as msg) {
+            <p class="text-danger mt-2 mb-0" role="alert">{{ msg }}</p>
+          }
+          <button type="submit" class="btn btn-primary mt-3" [disabled]="saving()">
+            @if (saving()) {
+              <span class="spinner-border spinner-border-sm me-1" aria-hidden="true"></span>
+            }
+            Record expense
+          </button>
+        </form>
+        <p class="text-muted small mt-3 mb-0">
+          Paid from the till during a shift? Record it on the till instead, so the drawer still balances.
+          Wages paid through Payroll are recorded there. For another account, use
+          <a routerLink="/admin/cash/entries/record">Cash / Bank Entry</a>.
+        </p>
+      </div>
+    </div>
+
+    @if (canRecord()) {
+      <h2 class="erp-section-title mt-4">{{ canView() ? 'Recent expenses' : 'Expenses you recorded' }}</h2>
+      @if (listFailed()) {
+        <p class="text-danger" role="alert">Could not load the recent expenses.</p>
+      } @else if (expenses().length === 0) {
+        <div class="erp-empty">No expenses recorded yet.</div>
+      } @else {
+        <div class="erp-table-wrap">
+          <table class="erp-table">
+            <caption class="visually-hidden">Recent expenses</caption>
+            <thead>
+              <tr>
+                <th scope="col">Date paid</th>
+                <th scope="col">For</th>
+                <th scope="col">Note</th>
+                <th scope="col">Paid from</th>
+                <th scope="col" class="num">Amount</th>
+                <th scope="col"><span class="visually-hidden">Actions</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (e of expenses(); track e.uid) {
+                <tr>
+                  <td class="text-nowrap">{{ e.paidOn | appDate }}</td>
+                  <td>{{ e.what }}</td>
+                  <td>{{ e.note }}</td>
+                  <td>{{ e.paidFrom }}</td>
+                  <td class="num">{{ e.currency }} {{ fmtMoney(e.amount) }}</td>
+                  <td>
+                    @if (e.kind) {
+                      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="repeat(e)"
+                              [attr.aria-label]="'Repeat ' + e.what + ' of ' + fmtMoney(e.amount)">Repeat</button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</section>

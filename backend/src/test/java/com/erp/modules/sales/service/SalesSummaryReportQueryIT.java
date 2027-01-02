@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.erp.modules.sales.domain.dto.ProfitabilityReportDto;
+import com.erp.modules.sales.domain.dto.ProfitabilityRowDto;
+import com.erp.modules.sales.domain.dto.SalesReportDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryReportDto;
 import com.erp.modules.sales.domain.dto.SalesSummaryRowDto;
 import com.erp.modules.sales.domain.enums.SalesSummaryGroupBy;
@@ -13,6 +16,7 @@ import com.erp.platform.security.BranchReadGuard;
 import com.erp.support.ReportQueryTestBase;
 import com.erp.support.ReportSeed.Invoice;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.function.Function;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -26,6 +30,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 class SalesSummaryReportQueryIT extends ReportQueryTestBase {
 
     @Autowired private SalesSummaryReportQuery query;
+    @Autowired private ProfitabilityReportQuery profitability;
+    @Autowired private SalesReportQuery salesReport;
 
     @BeforeEach
     void seedSales() {
@@ -153,6 +159,22 @@ class SalesSummaryReportQueryIT extends ReportQueryTestBase {
         assertThat(rowLabelled(r, "Dish buyer").costOfSales()).isEqualByComparingTo("300");
         assertThat(rowLabelled(r, "Old dish buyer").costOfSales()).isEqualByComparingTo("300");
         assertThat(r.totals().groupsWithUnknownCost()).as("with Beta Kiosk").isEqualTo(2);
+
+        // ADR-0093: the other two sales reports read the same rule, by product.
+        LocalDate from = today().minusDays(10);
+        ProfitabilityReportDto profit = profitability.report(companyId, from, today(), null);
+        ProfitabilityRowDto plateProfit = profit.rows().stream()
+                .filter(x -> "Bought-in plate".equals(x.productName())).findFirst().orElseThrow();
+        assertThat(plateProfit.netAmount()).isEqualByComparingTo("1000");
+        assertThat(plateProfit.costOfSales()).isNull();
+        assertThat(plateProfit.profit()).isNull();
+        assertThat(profit.rows().stream().filter(x -> "Repair".equals(x.productName()))
+                .findFirst().orElseThrow().profit()).isEqualByComparingTo("1000");
+        SalesReportDto register = salesReport.report(companyId, from, today(), null, null, null, null);
+        assertThat(register.rows()).filteredOn(x -> "Bought-in plate".equals(x.productName()))
+                .singleElement().satisfies(x -> assertThat(x.margin()).isNull());
+        assertThat(register.rows()).filteredOn(x -> "Repair".equals(x.productName()))
+                .singleElement().satisfies(x -> assertThat(x.margin()).isEqualByComparingTo("1000"));
         for (SalesSummaryGroupBy by : SalesSummaryGroupBy.values()) {
             assertThat(run(by, ownBranch.getUid()).totals().unknownCostItems()).as(by.name()).isEqualTo(2);
         }

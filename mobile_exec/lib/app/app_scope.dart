@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../core/session.dart';
 import '../services/approvals_service.dart';
 import '../services/catalog_service.dart';
+import '../services/expense_service.dart';
 import '../services/money_service.dart';
 import '../services/notifications_service.dart';
 import '../services/operations_service.dart';
@@ -22,6 +23,7 @@ class AppScope extends InheritedNotifier<Session> {
         approvals = ApprovalsService(session),
         notifications = NotificationsService(session),
         money = MoneyService(session),
+        expenses = ExpenseService(session),
         super(notifier: session);
 
   final CatalogService catalog;
@@ -32,6 +34,7 @@ class AppScope extends InheritedNotifier<Session> {
   final ApprovalsService approvals;
   final NotificationsService notifications;
   final MoneyService money;
+  final ExpenseService expenses;
 
   Session get session => notifier!;
 

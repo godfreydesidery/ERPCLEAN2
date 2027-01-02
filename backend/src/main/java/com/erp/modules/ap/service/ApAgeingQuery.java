@@ -118,8 +118,11 @@ public class ApAgeingQuery {
         String currency = !base.isEmpty() && base.get(0) != null ? base.get(0) : "TZS";
 
         Map<SupplierCurrency, Map<AgeingBucket, BigDecimal>> bySupplier = new LinkedHashMap<>();
+        Map<SupplierCurrency, LocalDate> oldest = new HashMap<>();
         for (SupplierBill bill : bills.findOpenForCompany(companyId)) {
             String ccy = bill.getCurrency() != null ? bill.getCurrency().value() : currency;
+            oldest.merge(new SupplierCurrency(bill.getSupplierId(), ccy), bill.getBillDate(),
+                    (a, b) -> a.isBefore(b) ? a : b);
             bySupplier.computeIfAbsent(new SupplierCurrency(bill.getSupplierId(), ccy),
                             k -> zeroBuckets())
                     .merge(classify(bill.getDueDate(), asAt), bill.getOutstandingAmount(),
@@ -159,7 +162,8 @@ public class ApAgeingQuery {
             rows.add(new ApSupplierAgeingRowDto(e.getKey().supplierId(), n[0], n[1], n[2],
                     b.get(AgeingBucket.CURRENT), b.get(AgeingBucket.D1_30),
                     b.get(AgeingBucket.D31_60), b.get(AgeingBucket.D61_90),
-                    b.get(AgeingBucket.D90_PLUS), total, e.getKey().currency()));
+                    b.get(AgeingBucket.D90_PLUS), total, e.getKey().currency(),
+                    oldest.get(e.getKey())));
         }
         rows.sort(Comparator
                 .comparing(ApSupplierAgeingRowDto::supplierName,

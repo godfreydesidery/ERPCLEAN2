@@ -46,6 +46,8 @@ class CloseTillScreen extends StatefulWidget {
 class _CloseTillScreenState extends State<CloseTillScreen> {
   final _counted = TextEditingController();
   final _notes = TextEditingController();
+  final _mobile = TextEditingController();
+  final _card = TextEditingController();
   bool _reconcile = true;
   bool _busy = false;
 
@@ -64,37 +66,61 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
   void dispose() {
     _counted.dispose();
     _notes.dispose();
+    _mobile.dispose();
+    _card.dispose();
     super.dispose();
   }
 
   double? get _countedValue =>
       double.tryParse(_counted.text.trim().replaceAll(',', ''));
 
+  /// Mobile money and card totals; one left blank was not counted.
+  Map<String, double> get _otherCounts => {
+    for (final (type, field) in [('MOBILE_MONEY', _mobile), ('CARD', _card)])
+      type: ?double.tryParse(field.text.trim().replaceAll(',', '')),
+  };
+
   bool get _own {
     final me = AppScope.of(context).session.userId;
     return widget.ownTill || (me != null && widget.session.cashierId == me);
   }
 
-  Future<bool> _confirm(String cashier, String till) async {
+  Future<bool> _confirm(
+    String cashier,
+    String till,
+    List<String> warnings,
+  ) async {
     final own = _own;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text('Close $till?'),
-        content: Text(
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final w in warnings) ...[
+                _Warning(text: w),
+                const SizedBox(height: 12),
+              ],
+              Text(
           '${own ? 'This ends your shift. To sell again you start a new one.' : 'This ends $cashier\'s shift. Any sale they try after this is '
                     'refused and they will need to open a new session.'}\n\n'
           'Counted cash: ${tzs(_countedValue ?? 0)}',
+              ),
+            ],
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(warnings.isEmpty ? 'Cancel' : 'Go back and check'),
           ),
           FilledButton(
             style: hqInlineButton,
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Close till'),
+            child: Text(warnings.isEmpty ? 'Close till' : 'Close anyway'),
           ),
         ],
       ),
@@ -108,9 +134,19 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
     final ops = AppScope.of(context).operations;
     final notes = _notes.text.trim();
 
-    if (_closed == null &&
-        !await _confirm(widget.session.cashierName, widget.session.tillName)) {
-      return;
+    final other = _otherCounts;
+    if (_closed == null) {
+      setState(() => _busy = true);
+      final warnings = await ops.checkCount(widget.session.uid, counted, other);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      if (!await _confirm(
+        widget.session.cashierName,
+        widget.session.tillName,
+        warnings,
+      )) {
+        return;
+      }
     }
     if (!mounted) return;
     setState(() => _busy = true);
@@ -119,6 +155,7 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
         sessionUid: widget.session.uid,
         countedCash: counted,
         notes: notes,
+        otherCounts: other,
       );
       if (canReconcile && _reconcile) {
         final z = await ops.reconcile(widget.session.uid, notes: notes);
@@ -284,6 +321,22 @@ class _CloseTillScreenState extends State<CloseTillScreen> {
                         emphasise: true,
                         valueColor: overShortColor(counted - read.expectedCash),
                       ),
+                    ),
+                  ],
+                  for (final (label, field) in [
+                    ('Mobile money total', _mobile),
+                    ('Card total', _card),
+                  ]) ...[
+                    const SizedBox(height: 16),
+                    HqField(
+                      label: label,
+                      controller: field,
+                      readOnly: _closed != null,
+                      hint: 'Leave blank if there was none',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      suffixText: 'TZS',
                     ),
                   ],
                   const SizedBox(height: 16),

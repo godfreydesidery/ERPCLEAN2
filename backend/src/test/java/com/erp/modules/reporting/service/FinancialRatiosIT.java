@@ -85,7 +85,8 @@ class FinancialRatiosIT extends PostgresIntegrationTest {
                 rootId, "rat_root", true, company.getId(), branch.getId(), null));
 
         chartOfAccountService.seedDefaults(company.getId());
-        fiscalCalendarService.seedCurrentYear(company.getId());
+        // The fixed dates in this test are in 2026.
+        fiscalCalendarService.ensureCurrentAndNextYear(company.getId(), LocalDate.of(2026, 1, 1));
         glConfigService.seedDefaults(company.getId());
         for (String code : List.of("1000", "1100", "1200", "1300", "2100", "3000", "4100", "5100", "5200")) {
             acct.put(code, accountRepo.findByCompanyIdAndAccountCode(company.getId(), code)

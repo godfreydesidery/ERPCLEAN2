@@ -6,6 +6,7 @@ import { environment } from '../../../../environments/environment';
 import { SessionStore } from '../../../core/auth/session.store';
 import { SILENT_ERROR } from '../../../core/api/http-context.tokens';
 import { assertA11y } from '../../../../testing/a11y.helper';
+import { TenantHealth } from '../setup-check/setup-check.service';
 import { TenantSummary } from './tenant.model';
 import { TenantListComponent } from './tenant-list.component';
 
@@ -29,6 +30,10 @@ describe('TenantListComponent', () => {
   let http: HttpTestingController;
   let comp: TenantListComponent;
 
+  function answerHealth(rows: Partial<TenantHealth>[] = []): void {
+    http.expectOne(`${environment.apiBaseUrl}/setup-check/tenants`).flush(rows);
+  }
+
   function setup(rows: TenantSummary[] = [tenant()], perms: string[] = ['ORG.CREATE', 'ORG.SUSPEND']): void {
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     const session = TestBed.inject(SessionStore);
@@ -38,8 +43,21 @@ describe('TenantListComponent', () => {
     comp = fixture.componentInstance;
     http = TestBed.inject(HttpTestingController);
     http.expectOne(`${base}/tenants`).flush(rows);
+    answerHealth();
     fixture.detectChanges();
   }
+
+  it('shows who needs a call: open items, last use, a sign-up that stopped, a likely twin (ADR-0094)', () => {
+    setup([tenant(), tenant({ uid: 'T2', name: 'Beta' })]);
+    comp.load();
+    http.expectOne(`${base}/tenants`).flush([tenant(), tenant({ uid: 'T2', name: 'Beta' })]);
+    answerHealth([{ organisationUid: 'T1', openItems: 4, lastSaleAt: null, lastSignInAt: null, abandoned: true, possibleDuplicates: ['Beta'] }]);
+    fixture.detectChanges();
+    const rows = [...(fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr')].map((r) => r.textContent ?? '');
+    expect(rows[0]).toContain('Never got started');
+    expect(rows[0]).toContain('Possible duplicate of Beta');
+    expect(rows[1]).not.toContain('Never');
+  });
 
   const catalogue = {
     plans: [
@@ -111,6 +129,7 @@ describe('TenantListComponent', () => {
     expect(req.request.method).toBe('POST');
     req.flush({ uid: 'T1', status: 'INACTIVE' });
     http.expectOne(`${base}/tenants`).flush([tenant({ status: 'INACTIVE' })]);
+    answerHealth();
     expect(comp.confirmTarget()).toBeNull();
   });
 
@@ -120,6 +139,7 @@ describe('TenantListComponent', () => {
     comp.confirm();
     http.expectOne(`${base}/uid/T1/resume`).flush({ uid: 'T1', status: 'ACTIVE' });
     http.expectOne(`${base}/tenants`).flush([tenant()]);
+    answerHealth();
   });
 
   it('cancelling the confirm makes no request', () => {
@@ -228,6 +248,7 @@ describe('TenantListComponent', () => {
     expect(req.request.body.adminUsername).toBe('owner');
     req.flush({ uid: 'T9', name: 'Beta Ltd', alias: 'beta', status: 'ACTIVE' });
     http.expectOne(`${base}/tenants`).flush([tenant()]);
+    answerHealth();
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('[data-testid="signin-name"]').textContent).toContain('owner@beta');
     expect(comp.showForm()).toBe(false);
@@ -265,6 +286,7 @@ describe('TenantListComponent', () => {
     comp.create();
     http.expectOne(base).flush({ uid: 'T9', name: 'Beta Ltd', alias: 'beta', status: 'ACTIVE' });
     http.expectOne(`${base}/tenants`).flush([tenant()]);
+    answerHealth();
   });
 
   it('with two or more organisations, asks for no confirmation name', () => {
@@ -277,6 +299,7 @@ describe('TenantListComponent', () => {
     comp.create();
     http.expectOne(base).flush({ uid: 'T9', name: 'Beta Ltd', alias: 'beta', status: 'ACTIVE' });
     http.expectOne(`${base}/tenants`).flush([tenant()]);
+    answerHealth();
   });
 
   it('refuses to create while the tenant list has not loaded (fail closed)', () => {
@@ -468,6 +491,7 @@ describe('TenantListComponent', () => {
       expect(req.request.body.addOnOrbixHq).toBe(false);
       req.flush({ uid: 'T9', name: 'Beta Ltd', alias: 'beta', status: 'ACTIVE' });
       http.expectOne(`${base}/tenants`).flush([tenant()]);
+    answerHealth();
       expect(comp.planCode()).toBe('');
     });
   });

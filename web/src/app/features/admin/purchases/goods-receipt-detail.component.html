@@ -139,6 +139,9 @@
 
   <!-- Lines -->
   @if (gr(); as g) {
+    @if (isReceived()) {
+      <app-settle-receipt [receipt]="g" />
+    }
     <div class="mt-4">
       <h2 class="erp-section-title">Receipt Lines</h2>
       @if (lines(g).length === 0) {

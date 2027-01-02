@@ -13,6 +13,7 @@ import {
   PosPayoutRequest,
   PosSessionDto,
   PosTenderType,
+  SessionCountWarningDto,
   ReconcileSessionRequest,
   TipBalanceDto,
   XReadDto,
@@ -101,6 +102,10 @@ export class PosSessionDetailComponent {
   );
   readonly closing = signal(false);
   readonly closeError = signal<string | null>(null);
+  /** ADR-0092: what looks wrong in the count just typed; pressing close again closes anyway. */
+  readonly countWarnings = signal<SessionCountWarningDto[]>([]);
+  /** The count those warnings were about. A changed count is checked again. */
+  private warnedCount = '';
 
   // ── Reconcile ──────────────────────────────────────────────────────────────
   readonly reconciling = signal(false);
@@ -280,11 +285,34 @@ export class PosSessionDetailComponent {
     this.closing.set(true);
     this.closeError.set(null);
 
+    const key = JSON.stringify([request.countedCashAmount, counts]);
+    if (this.countWarnings().length > 0 && this.warnedCount === key) {
+      this.sendClose(request);
+      return;
+    }
+    this.countWarnings.set([]);
+    this.posService.checkCount(this.uid(), request).subscribe({
+      next: (warnings) => {
+        if (!warnings?.length) {
+          this.sendClose(request);
+          return;
+        }
+        this.warnedCount = key;
+        this.countWarnings.set(warnings);
+        this.closing.set(false);
+      },
+      // The check is a help, not a gate: when it fails the close itself says what is wrong.
+      error: () => this.sendClose(request),
+    });
+  }
+
+  private sendClose(request: CloseSessionRequest): void {
     this.posService.closeSession(this.uid(), request).subscribe({
       next: (updated) => {
         this.closing.set(false);
         this.entity.set(updated);
         this.showCloseForm.set(false);
+        this.countWarnings.set([]);
         this.alerts.success('Session closed', updated.sessionNumber ?? undefined);
       },
       error: (err: unknown) => {

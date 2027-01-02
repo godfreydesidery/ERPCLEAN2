@@ -11,6 +11,7 @@ import '../../models/pos.dart';
 import '../../offline/offline_controller.dart';
 import '../../state/app_controller.dart';
 import '../../state/providers.dart';
+import '../../widgets/count_warnings.dart';
 import '../../widgets/ui.dart';
 import '../dashboard/dashboard_screen.dart';
 import '../offline/offline_widgets.dart';
@@ -25,6 +26,9 @@ class OpenShiftScreen extends ConsumerStatefulWidget {
 class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
   final _float = TextEditingController(text: '0');
   String? _tillUid;
+
+  /// What the last shift left in the chosen till (ERP ADR-0092).
+  double? _lastCount;
   late Future<List<PosTill>> _tills;
 
   @override
@@ -37,6 +41,41 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
   void dispose() {
     _float.dispose();
     super.dispose();
+  }
+
+  /// Picks a till, and offers the cash its last shift left as the float.
+  Future<void> _choose(PosTill t) async {
+    setState(() {
+      _tillUid = t.uid;
+      _lastCount = null;
+    });
+    final last = await ref.read(sessionServiceProvider).lastTillCount(t.uid);
+    if (mounted && _tillUid == t.uid) setState(() => _lastCount = last);
+  }
+
+  /// The offer under the float; nothing once the float already says so.
+  Widget _lastCountOffer(AppData app) {
+    final last = _lastCount;
+    if (last == null || last <= 0 || parseAmount(_float.text) == last) {
+      return const SizedBox.shrink();
+    }
+    final t = context.l10n;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Wrap(
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(t.shiftLastCount(formatMoneyParts(last, app.currency)),
+              style: const TextStyle(fontSize: 13, color: AppColors.ink2)),
+          TextButton(
+            onPressed: () => setState(() => _float.text =
+                last == last.roundToDouble() ? last.toStringAsFixed(0) : '$last'),
+            child: Text(t.shiftUseLastCount),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<List<PosTill>> _loadTills() async {
@@ -55,6 +94,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     final tills = _loadTills();
     setState(() {
       _tillUid = null;
+      _lastCount = null;
       _tills = tills;
     });
     try {
@@ -396,7 +436,7 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
                 borderRadius: AppRadii.brSm,
                 onTap: occupied
                     ? () => _showOccupied(t, mine: mine, app: app)
-                    : () => setState(() => _tillUid = t.uid),
+                    : () => _choose(t),
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -573,16 +613,21 @@ class _OpenShiftScreenState extends ConsumerState<OpenShiftScreen> {
     if (phone) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [field, const SizedBox(height: 12), open],
+        children: [_lastCountOffer(app), field, const SizedBox(height: 12), open],
       );
     }
-    return Row(
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(child: field),
         const SizedBox(width: 16),
         open,
       ],
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [_lastCountOffer(app), row],
     );
   }
 
@@ -849,10 +894,19 @@ class _CashUpDialogState extends ConsumerState<CashUpDialog> {
       return;
     }
     setState(() => _busy = true);
+    final sessions = ref.read(sessionServiceProvider);
+    final warnings = await sessions.checkCount(widget.sessionUid, counted);
+    if (!mounted) return;
+    if (warnings.isNotEmpty) {
+      setState(() => _busy = false);
+      if (!await confirmCount(context, warnings, widget.currency) ||
+          !mounted) {
+        return;
+      }
+      setState(() => _busy = true);
+    }
     try {
-      final session = await ref
-          .read(sessionServiceProvider)
-          .close(widget.sessionUid, counted);
+      final session = await sessions.close(widget.sessionUid, counted);
       setState(() {
         _busy = false;
         _closed = session;

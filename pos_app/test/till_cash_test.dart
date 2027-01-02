@@ -75,6 +75,23 @@ class _Server implements ApiClient {
   dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
 }
 
+/// Answers the count check with [warnings]; everything else as [_Server].
+class _ListServer extends _Server {
+  _ListServer(super.session, this.warnings);
+  final List<Map<String, dynamic>> warnings;
+  @override
+  Future<dynamic> post(String path,
+      {Object? body,
+      Map<String, dynamic>? query,
+      String? idempotencyKey,
+      String? xRequestId,
+      bool noAuth = false}) async {
+    final answer = await super.post(path,
+        body: body, query: query, idempotencyKey: idempotencyKey);
+    return path.endsWith('/count-check') ? warnings : answer;
+  }
+}
+
 class _StepUp implements StepUpService {
   int asked = 0;
   @override
@@ -396,6 +413,38 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Counted 700.00, system 987.00, difference -287.00'),
           findsOneWidget);
+    });
+
+    testWidgets('a count that looks wrong is questioned before it closes', (t) async {
+      final warnings = <Map<String, dynamic>>[
+        {
+          'code': 'SAME_AS_OTHER_COUNT',
+          'tenderTypes': ['MOBILE_MONEY'],
+          'amount': 700,
+          'message': 'server words'
+        },
+        {'code': 'SOMETHING_NEW', 'tenderTypes': [], 'message': 'A newer rule.'},
+      ];
+      final server = _ListServer(_new(more: {'countWarnings': null}), warnings)
+        ..reply = (_) => _new(status: 'CLOSED', more: {'countedCashAmount': 700});
+      await _open(t, server);
+      await _tapRow(t, 'Close session');
+      await t.enterText(_field(0), '700');
+      await t.enterText(_field(1), '700');
+      await t.tap(find.text('Close session').last);
+      await t.pumpAndSettle();
+      expect(find.textContaining('The cash and mobile are the same amount'),
+          findsOneWidget);
+      expect(find.text('A newer rule.'), findsOneWidget);
+      await t.tap(find.text('Go back and check'));
+      await t.pumpAndSettle();
+      expect(server.posts.where((p) => p.path.endsWith('/close')), isEmpty);
+      await t.tap(find.text('Close session').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Close anyway'));
+      await t.pumpAndSettle();
+      expect(server.posts.where((p) => p.path.endsWith('/close')), hasLength(1));
+      expect(find.text('Session closed'), findsOneWidget);
     });
 
     // A small till, a phone, and a phone with its keyboard up.

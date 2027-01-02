@@ -144,7 +144,10 @@ public class SalesReportQuery {
             }
         }
         SalesReportTotalsDto totals = new SalesReportTotalsDto(
-                totalQty, totalDiscount, totalVat, totalMargin, totalAmount, marginRowsUnknown);
+                totalQty, totalDiscount, totalVat,
+                // No row has a known margin: the total is unknown too, not 0.00.
+                marginRowsUnknown > 0 && marginRowsUnknown == rows.size() ? null : totalMargin,
+                totalAmount, marginRowsUnknown);
 
         ReportCompanyHeaderDto companyDto = new ReportCompanyHeaderDto(
                 header.name(), header.legalName(),
@@ -318,8 +321,11 @@ public class SalesReportQuery {
 
     /**
      * Cost-of-sale per product = SUM of the matching SALE_ISSUE movement value across every
-     * invoice in the filtered window, less the SALE_REVERSAL value of POS item returns made in it. Unmatched lines (unvalued/service/kit) contribute 0 — margin
-     * then equals net for that portion (no fabricated cost, D-2 edge).
+     * invoice in the filtered window, less the SALE_REVERSAL value of POS item returns made in it. Services contribute 0: they have no cost.
+     * Goods with no cost recorded are counted as unknown (see {@link NoCostSql}).
+     *
+     * <p>A recipe dish or kit still contributes 0 here: its cost is on the ingredients' movements. The
+     * Profitability Report attributes it back to the dish.
      */
     /**
      * Cost of sale for one product, plus how much of it could not be costed at all.
@@ -394,6 +400,12 @@ public class SalesReportQuery {
                             soldUnvalued + rs.getLong("unvalued")));
                 },
                 params.toArray());
+
+        // ADR-0093: goods not kept in stock and without a recipe moved nothing, so there is no cost
+        // to find. Unknown, never zero.
+        NoCostSql.linesByProduct(jdbc, companyId, from, to, filterSql, filterParams)
+                .forEach((productId, count) -> result.merge(productId, new Cogs(BigDecimal.ZERO, count),
+                        (x, y) -> new Cogs(x.value(), x.unvaluedMovements() + y.unvaluedMovements())));
         return result;
     }
 

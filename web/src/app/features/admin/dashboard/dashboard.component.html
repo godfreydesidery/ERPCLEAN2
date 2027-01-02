@@ -262,6 +262,9 @@
                   <div class="erp-kpi h-100">
                     <div class="erp-kpi__label">OpEx</div>
                     <div class="erp-kpi__value">{{ +f.opex | number:'1.2-2' }}</div>
+                    @if (+f.opex === 0) {
+                      <div class="small text-muted mt-1">No expenses recorded, so profit looks higher than it is</div>
+                    }
                   </div>
                 </div>
                 <div class="col-6 col-md-4">

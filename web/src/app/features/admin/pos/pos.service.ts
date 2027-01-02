@@ -13,6 +13,8 @@ import {
   OfflineReviewStatus,
   PostedHeldSaleDto,
   OpenSessionRequest,
+  LastTillCountDto,
+  SessionCountWarningDto,
   PosPayoutRequest,
   PosSafeMoveRequest,
   PosSaleRequest,
@@ -219,6 +221,21 @@ export class PosService {
 
   listTopUps(sessionUid: string): Observable<PosTopUpDto[]> {
     return this.http.get<PosTopUpDto[]>(`${this.sessionBase}/uid/${sessionUid}/top-ups`, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  /** ADR-0092: what looks wrong in a count, before closing with it. Changes nothing. */
+  checkCount(sessionUid: string, request: CloseSessionRequest): Observable<SessionCountWarningDto[]> {
+    return this.http.post<SessionCountWarningDto[]>(`${this.sessionBase}/uid/${sessionUid}/count-check`, request, {
+      context: new HttpContext().set(SILENT_ERROR, true),
+    });
+  }
+
+  /** ADR-0092: the cash left on a till by its last shift; null when there is none. */
+  lastTillCount(tillUid: string): Observable<LastTillCountDto | null> {
+    return this.http.get<LastTillCountDto | null>(`${this.sessionBase}/last-count`, {
+      params: new HttpParams().set('tillUid', tillUid),
       context: new HttpContext().set(SILENT_ERROR, true),
     });
   }

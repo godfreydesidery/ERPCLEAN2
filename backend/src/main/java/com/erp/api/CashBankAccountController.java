@@ -96,7 +96,9 @@ public class CashBankAccountController {
             + "or @perm.has('VAT.RETURN.FILE') or @perm.has('WHT.REMIT') "
             + "or @perm.has('HR.PAYROLL.DISBURSE') or @perm.has('CASH.ACCOUNT.MANAGE') "
             // ADR-0084: the safe of a till, and the two accounts of a bank deposit.
-            + "or @perm.has('POS.TILL.MANAGE') or @perm.has('CASH.DEPOSIT.RECORD')")
+            + "or @perm.has('POS.TILL.MANAGE') or @perm.has('CASH.DEPOSIT.RECORD') "
+            // ADR-0093: "pay from" on a supplier payment.
+            + "or @perm.has('AP.PAYMENT.RUN')")
     public List<CashAccountOptionDto> listAccountOptions(@RequestParam Long companyId) {
         return service.listAccountOptions(companyId);
     }

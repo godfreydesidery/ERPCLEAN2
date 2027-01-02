@@ -7,6 +7,7 @@ import 'core/session.dart';
 import 'features/approvals_screen.dart';
 import 'features/cash_position_screen.dart';
 import 'features/change_password_screen.dart';
+import 'features/expense_screen.dart';
 import 'features/expiry_screen.dart';
 import 'features/find_serial_screen.dart';
 import 'features/lock/lock_gate.dart';
@@ -178,6 +179,7 @@ class _ShellState extends State<_Shell> {
   static const _atOneBranch = {
     'receive': 'Receive goods',
     'adjust': 'Stock adjustment',
+    'expense': 'Record expense',
     'quicksale': 'Quick sale',
   };
 
@@ -195,6 +197,7 @@ class _ShellState extends State<_Shell> {
       'valuation' => const StockValuationScreen(),
       'receive' => const ReceiveGoodsScreen(),
       'adjust' => const StockAdjustmentScreen(),
+      'expense' => const ExpenseScreen(),
       'item' => const CreateItemScreen(),
       'supplier' => const CreateSupplierScreen(),
       'packs' => const PackSizesScreen(),

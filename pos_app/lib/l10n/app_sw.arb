@@ -1700,5 +1700,15 @@
   "ptsTooMany": "Hapa zinaweza kutumika {count, plural, other{pointi}} zisizozidi {points}.",
   "ptsAtLeast": "Tumia angalau {count, plural, other{pointi}} {points}.",
   "ptsReturned": "Imerudishwa kwa pointi",
-  "ptsTakenBack": "Pointi zilizoondolewa"
+  "ptsTakenBack": "Pointi zilizoondolewa",
+  "countWarnTitle": "Kagua hesabu yako",
+  "countWarnOtherInCash": "Pesa taslimu imezidi kwa {amount}, sawa kabisa na iliyolipwa kwa {types} kwenye zamu hii. Hesabu pesa taslimu iliyo kwenye droo tu.",
+  "countWarnSameAsOther": "Pesa taslimu na {types} ni kiasi kimoja, {amount}. Hesabu pesa taslimu iliyo kwenye droo tu.",
+  "countWarnLastCount": "Zamu iliyopita ilihesabu {amount} kwenye till hii. Pesa iliyobaki ya zamu hiyo ni pesa ya kuanzia, si mauzo ya zamu hii.",
+  "countWarnNotCounted": "Zamu hii ilipokea pesa kwa {types}, lakini hujaandika jumla yake.",
+  "countWarnBack": "Rudi ukague",
+  "countWarnCloseAnyway": "Funga hivyo hivyo",
+  "countWarnReconcile": "Kufunga hesabu huandika tofauti yote kama pesa iliyozidi au iliyopungua.",
+  "shiftLastCount": "Zamu iliyopita kwenye till hii ilihesabu {amount}. Bado ipo kwenye droo?",
+  "shiftUseLastCount": "Tumia kama pesa ya kuanzia"
 }

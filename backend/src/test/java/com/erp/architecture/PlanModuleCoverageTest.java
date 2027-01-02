@@ -34,7 +34,9 @@ class PlanModuleCoverageTest {
 
     /** Codes in a sold group that are deliberately CORE (owner-approved calls, ADR-0069). */
     private static final Set<String> CORE_BY_DECISION = Set.of(
-            "PURCHASE.RECEIVE.DIRECT", "PURCHASE.GOODS_RECEIPT.VIEW", "CURRENCY.VIEW");
+            "PURCHASE.RECEIVE.DIRECT", "PURCHASE.GOODS_RECEIPT.VIEW", "CURRENCY.VIEW",
+            "AP.VIEW", "AP.BILL.ENTER", "AP.BILL.MATCH", "AP.PAYMENT.RUN", "AP.PAYMENT.REVERSE",
+            "CASH.ENTRY.RECORD");
 
     @Test
     @DisplayName("no code in a sold group falls through to CORE by accident")

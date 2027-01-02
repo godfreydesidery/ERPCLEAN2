@@ -1166,6 +1166,9 @@ class _QuickSaleScreenState extends State<QuickSaleScreen> {
     if (!status.ready) {
       return _StartPanel(
         tillName: status.tillName,
+        lastCount: status.tillUid == null
+            ? null
+            : () => AppScope.of(context).operations.lastTillCount(status.tillUid!),
         busy: _busy,
         onStart: _startSelling,
         openElsewhere: _elsewhere?.tillName,
@@ -1634,7 +1637,11 @@ class _StartPanel extends StatefulWidget {
     this.openElsewhere,
     this.refusal,
     this.onCloseOther,
+    this.lastCount,
   });
+
+  /// Reads the cash the last shift left on this till (ERP ADR-0092).
+  final Future<double?> Function()? lastCount;
 
   /// The till the user's own shift is still open on.
   final String? openElsewhere;
@@ -1654,6 +1661,18 @@ class _StartPanel extends StatefulWidget {
 
 class _StartPanelState extends State<_StartPanel> {
   final _float = TextEditingController();
+  double? _last;
+
+  @override
+  void initState() {
+    super.initState();
+    _askLast();
+  }
+
+  Future<void> _askLast() async {
+    final last = await widget.lastCount?.call();
+    if (mounted && last != null && last > 0) setState(() => _last = last);
+  }
 
   @override
   void dispose() {
@@ -1728,6 +1747,17 @@ class _StartPanelState extends State<_StartPanel> {
                 keyboardType: TextInputType.number,
                 helper: 'Leave it empty if you start with no cash.',
               ),
+              if (_last case final last?)
+                TextButton(
+                  onPressed: () => setState(
+                    () => _float.text = last == last.roundToDouble()
+                        ? last.toStringAsFixed(0)
+                        : '$last',
+                  ),
+                  child: Text(
+                    'Last shift counted ${tzs(last)}. Still in the drawer? Tap to use it.',
+                  ),
+                ),
               const SizedBox(height: 18),
               SizedBox(
                 width: double.infinity,

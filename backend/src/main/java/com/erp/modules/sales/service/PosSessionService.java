@@ -132,6 +132,16 @@ public interface PosSessionService {
      */
     TillExpenseReportDto tillExpenseReport(Long companyId, LocalDate from, LocalDate to);
 
+    /**
+     * What looks wrong in a count, before the shift is closed with it (ADR-0092). Changes nothing.
+     * A caller who may not see the expected cash gets only the warnings that say nothing about it.
+     */
+    java.util.List<com.erp.modules.sales.domain.dto.SessionCountWarningDto> checkCount(
+            String sessionUid, CloseSessionRequest request);
+
+    /** The cash last counted on a till and not banked since; null when there is none (ADR-0092). */
+    com.erp.modules.sales.domain.dto.LastTillCountDto lastTillCount(String tillUid);
+
     /** Close the session — cashier declares counted cash. */
     PosSessionDto closeSession(String sessionUid, CloseSessionRequest request);
 

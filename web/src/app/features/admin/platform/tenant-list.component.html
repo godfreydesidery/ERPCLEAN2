@@ -476,6 +476,9 @@
             Showing {{ filteredTenants().length }} of {{ tenants().length }}
           </div>
         </div>
+        @if (healthFailed()) {
+          <p class="small text-muted" role="status">Set-up items, last sale and last sign-in could not be loaded.</p>
+        }
         <div class="erp-table-wrap">
           <table class="erp-table">
             <caption class="sr-only">Tenant organisations</caption>
@@ -484,6 +487,9 @@
                 <th scope="col">Name</th>
                 <th scope="col">Alias</th>
                 <th scope="col">Status</th>
+                <th scope="col">To fix</th>
+                <th scope="col">Last sale</th>
+                <th scope="col">Last sign-in</th>
                 <th scope="col">Plan</th>
                 <th scope="col">Subscription</th>
                 <th scope="col">Created</th>
@@ -500,6 +506,12 @@
                     {{ t.name }}
                     @if (isPlatform(t)) { <span class="status-tag status-tag--neutral ms-1">Platform</span> }
                     @if (t.current) { <span class="status-tag status-tag--neutral ms-1">You are here</span> }
+                    @if (health()[t.uid]; as h) {
+                      @if (h.abandoned) { <span class="status-tag status-tag--neutral ms-1">Never got started</span> }
+                      @if (h.possibleDuplicates.length > 0) {
+                        <div class="small text-muted">Possible duplicate of {{ h.possibleDuplicates.join(', ') }}</div>
+                      }
+                    }
                   </td>
                   <td class="mono">{{ t.alias ?? 'None' }}</td>
                   <td>
@@ -509,6 +521,15 @@
                       {{ t.status === 'ACTIVE' ? 'Active' : 'Suspended' }}
                     </span>
                   </td>
+                  @if (health()[t.uid]; as h) {
+                    <td>{{ h.openItems }}</td>
+                    <td class="text-nowrap">{{ h.lastSaleAt ? (h.lastSaleAt | appDate) : 'Never' }}</td>
+                    <td class="text-nowrap">{{ h.lastSignInAt ? (h.lastSignInAt | appDate) : 'Never' }}</td>
+                  } @else {
+                    <td class="text-muted">—</td>
+                    <td class="text-muted">—</td>
+                    <td class="text-muted">—</td>
+                  }
                   @if (isPlatform(t)) {
                     <!-- The platform organisation is never under a plan (ADR-0069 D-10). -->
                     <td data-testid="tenant-plan" class="text-muted">—</td>
@@ -569,7 +590,7 @@
                 </tr>
               } @empty {
                 <tr>
-                  <td colspan="10" class="text-muted" data-testid="tenant-no-match">
+                  <td colspan="13" class="text-muted" data-testid="tenant-no-match">
                     No tenant matches this filter.
                     <button type="button" class="btn btn-link btn-sm p-0 align-baseline" (click)="clearFilter()">Clear the filter</button>
                   </td>

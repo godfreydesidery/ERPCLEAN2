@@ -1,8 +1,10 @@
 package com.erp.api;
 
+import com.erp.modules.ap.domain.dto.BillReceiptRequest;
 import com.erp.modules.ap.domain.dto.EnterBillRequest;
 import com.erp.modules.ap.domain.dto.SupplierBillDto;
 import com.erp.modules.ap.domain.enums.SupplierBillStatus;
+import com.erp.modules.ap.service.ReceiptBillService;
 import com.erp.modules.ap.service.SupplierBillCorrectionService;
 import com.erp.modules.ap.service.SupplierBillService;
 import com.erp.platform.common.api.ApiResponse;
@@ -35,11 +37,14 @@ public class SupplierBillController {
 
     private final SupplierBillService service;
     private final SupplierBillCorrectionService corrections;
+    private final ReceiptBillService receiptBills;
 
     public SupplierBillController(SupplierBillService service,
-                                  SupplierBillCorrectionService corrections) {
+                                  SupplierBillCorrectionService corrections,
+                                  ReceiptBillService receiptBills) {
         this.service = service;
         this.corrections = corrections;
+        this.receiptBills = receiptBills;
     }
 
     /**
@@ -58,6 +63,24 @@ public class SupplierBillController {
     @PreAuthorize("@perm.has('AP.BILL.ENTER')")
     public SupplierBillDto enter(@Valid @RequestBody EnterBillRequest req) {
         return service.enterBill(req);
+    }
+
+    /**
+     * ADR-0093: the bill for everything on a goods receipt, entered and matched in one step. Needs
+     * both permissions, because it does both things.
+     */
+    @PostMapping("/from-receipt")
+    @ResponseStatus(HttpStatus.CREATED)
+    @PreAuthorize("@perm.has('AP.BILL.ENTER') and @perm.has('AP.BILL.MATCH')")
+    public SupplierBillDto billReceipt(@Valid @RequestBody BillReceiptRequest req) {
+        return receiptBills.billReceipt(req);
+    }
+
+    /** Invoice numbers of the bills already entered for a goods receipt. */
+    @GetMapping("/for-receipt")
+    @PreAuthorize("@perm.has('AP.BILL.ENTER') or @perm.has('AP.VIEW')")
+    public List<String> billsForReceipt(@RequestParam String goodsReceiptUid) {
+        return receiptBills.billsFor(goodsReceiptUid);
     }
 
     @GetMapping("/uid/{uid}")

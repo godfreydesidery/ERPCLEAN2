@@ -98,7 +98,8 @@ class ApAgeingQueryIT extends PostgresIntegrationTest {
         supplierId  = sup.id();
 
         chartOfAccountService.seedDefaults(company.getId());
-        fiscalCalendarService.seedCurrentYear(company.getId());
+        // Last year too: in January these tests date bills in it.
+        fiscalCalendarService.ensureCurrentAndNextYear(company.getId(), LocalDate.now().minusYears(1));
         glConfigService.seedDefaults(company.getId());
         apGlSeeder.seedDefaults(company.getId());
     }

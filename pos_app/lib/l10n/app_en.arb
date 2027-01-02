@@ -8370,5 +8370,76 @@
     }
   },
   "ptsReturned": "Given back as points",
-  "ptsTakenBack": "Points taken back"
+  "ptsTakenBack": "Points taken back",
+  "countWarnTitle": "Check your count",
+  "@countWarnTitle": {
+    "description": "where: Close or reconcile a shift > count warning"
+  },
+  "countWarnOtherInCash": "The cash is over by {amount}, exactly the amount this shift took by {types}. Count only the cash in the drawer.",
+  "@countWarnOtherInCash": {
+    "description": "where: Close or reconcile a shift > count warning",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "types": {
+        "type": "String"
+      }
+    }
+  },
+  "countWarnSameAsOther": "The cash and {types} are the same amount, {amount}. Count only the cash in the drawer.",
+  "@countWarnSameAsOther": {
+    "description": "where: Close or reconcile a shift > count warning",
+    "placeholders": {
+      "types": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "countWarnLastCount": "The shift before this one counted {amount} on this till. Cash left from that shift belongs in the opening float, not in this shift's sales.",
+  "@countWarnLastCount": {
+    "description": "where: Close or reconcile a shift > count warning",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "countWarnNotCounted": "This shift took money by {types}, but you did not enter the total.",
+  "@countWarnNotCounted": {
+    "description": "where: Close or reconcile a shift > count warning",
+    "placeholders": {
+      "types": {
+        "type": "String"
+      }
+    }
+  },
+  "countWarnBack": "Go back and check",
+  "@countWarnBack": {
+    "description": "where: Close or reconcile a shift > count warning"
+  },
+  "countWarnCloseAnyway": "Close anyway",
+  "@countWarnCloseAnyway": {
+    "description": "where: Close or reconcile a shift > count warning"
+  },
+  "countWarnReconcile": "Reconciling books the whole difference as cash over or short.",
+  "@countWarnReconcile": {
+    "description": "where: Close or reconcile a shift > count warning"
+  },
+  "shiftLastCount": "The last shift on this till counted {amount}. Is it still in the drawer?",
+  "@shiftLastCount": {
+    "description": "where: Open shift > opening float",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "shiftUseLastCount": "Use as opening float",
+  "@shiftUseLastCount": {
+    "description": "where: Open shift > opening float"
+  }
 }

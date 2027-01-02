@@ -890,6 +890,8 @@ On a server that hosts several businesses, the operator's account should belong 
 
 Navigate to **Platform › Tenants** (`/admin/platform/tenants`). The screen is headed **Platform: Tenants** — "Every organisation on this system. Create a new one or suspend access." Permission required: `ORG.CREATE` (suspending and reactivating need `ORG.SUSPEND`; entering a tenant needs the operator's root account).
 
+Each row also shows how many set-up items the tenant has **To fix**, its **last sale** and its **last sign-in**, so you can call before the tenant complains. **Never got started** marks a sign-up older than two weeks that has never sold and that nobody uses. **Possible duplicate of** names other tenants with the same name or TIN. To see the items themselves, **Enter** the tenant and open **Set-up Check**.
+
 The table lists every organisation with **Name** (tagged **Platform** for the platform organisation and **You are here** for the one you are in), **Alias** (the suffix added to its users' sign-in names), **Status** (**Active** or **Suspended**), **Plan**, **Subscription** (the stage — see below), **Created**, **Companies**, **Users**, and the actions **Subscription**, **Enter**, **Suspend** / **Reactivate**.
 
 **Finding a tenant.** Type in **Search** (name or alias) and choose a **Status** — **All**, **Active** or **Suspended**. The line "Showing N of M" counts what is listed; **Clear** removes the filter.
@@ -931,7 +933,7 @@ Each tenant on a shared server can be given a **subscription plan**. A tenant wi
 
 | | **Basic** | **Standard** | **Premium** | **Enterprise** |
 |---|---|---|---|---|
-| Modules | Point of sale, products, stock, sales, customers and suppliers, basic reports, receiving stock (including receiving without an order), tax rates and fiscal receipts | + purchasing (orders, requisitions, RFQs, returns, landed costs), receivables, payables, cash and bank, VAT and WHT returns, transfers between branches, approvals | + general ledger and financial statements, fixed assets, costing, budgeting, foreign exchange, BI dashboard, routes and van sales, CRM | + HR and payroll, manufacturing (bills of materials, work orders), projects |
+| Modules | Point of sale, products, stock, sales, customers and suppliers, basic reports, receiving stock (including receiving without an order), supplier bills and payments, recording expenses, tax rates and fiscal receipts | + purchasing (orders, requisitions, RFQs, returns, landed costs), receivables, supplier debit notes and opening balances, cash and bank accounts, VAT and WHT returns, transfers between branches, approvals | + general ledger and financial statements, fixed assets, costing, budgeting, foreign exchange, BI dashboard, routes and van sales, CRM | + HR and payroll, manufacturing (bills of materials, work orders), projects |
 | Users | 5 | 20 | 50 | unlimited |
 | Branches | 1 | 5 | 15 | unlimited |
 | POS tills | 3 | 10 | 30 | unlimited |

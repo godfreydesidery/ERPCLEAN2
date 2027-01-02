@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app/app_scope.dart';
 import '../app/theme.dart';
+import '../services/expense_service.dart';
 import '../services/approvals_service.dart';
 import '../widgets/common.dart';
 import '../widgets/kit.dart';
@@ -44,6 +45,18 @@ class OperationsScreen extends StatelessWidget {
               subtitle: 'Sell from this phone on your own till',
               tint: HqColors.brand,
               onTap: () => onNavigate('quicksale'),
+            ),
+            const SizedBox(height: 22),
+          ],
+          if (AppScope.of(context).session.can(kExpenseRecord)) ...[
+            const SectionLabel(text: 'MONEY'),
+            const SizedBox(height: 10),
+            ActionTile(
+              icon: Icons.payments_outlined,
+              title: 'Record expense',
+              subtitle: 'Rent, wages, electricity, transport and others',
+              tint: const Color(0xFF0E9F6E),
+              onTap: () => onNavigate('expense'),
             ),
             const SizedBox(height: 22),
           ],

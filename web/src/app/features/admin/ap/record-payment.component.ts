@@ -4,7 +4,7 @@ import { Component, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { debounceTime, distinctUntilChanged, Subject, switchMap } from 'rxjs';
+import { debounceTime, distinctUntilChanged, Observable, Subject, switchMap } from 'rxjs';
 import { AlertService } from '../../../core/feedback/alert.service';
 import { SessionStore } from '../../../core/auth/session.store';
 import { Company } from '../models/company.model';
@@ -30,6 +30,9 @@ import { todayLocal } from '../../../shared/date.util';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
+/** What the "pay from" list shows of an account. */
+type PayFromAccount = Pick<CashBankAccountDto, 'uid' | 'name' | 'isDefault'> & { currency: string | null; bankAccountNo?: string | null };
+
 /**
  * Record Payment screen — AP.PAYMENT.RUN.
  *
@@ -88,7 +91,7 @@ export class RecordPaymentComponent {
 
   // ── AP-08: pay-from account ───────────────────────────────────────────────
   /** Active cash / bank / mobile-money accounts of the company. */
-  readonly cashAccounts = signal<CashBankAccountDto[]>([]);
+  readonly cashAccounts = signal<PayFromAccount[]>([]);
   /** Chosen account uid; '' = let the server use the company default account. */
   readonly cashAccountUid = signal('');
   /** The list needs CASH.VIEW; without it the payment still goes through on the default account. */
@@ -198,6 +201,8 @@ export class RecordPaymentComponent {
     const qp = this.route.snapshot?.queryParamMap;
     const billUid = qp?.get('billUid') ?? '';
     const supplierUid = qp?.get('supplierUid') ?? '';
+    // ADR-0093: goods paid for on the spot were almost always paid for in cash.
+    if (qp?.get('tender') === 'CASH') this.tenderType.set('CASH');
     if (billUid) {
       this.apService.getBill(billUid).subscribe({
         next: (bill) => {
@@ -239,7 +244,11 @@ export class RecordPaymentComponent {
   private loadCashAccounts(companyId: string): void {
     this.cashAccountUid.set('');
     this.cashAccountsUnavailable.set(false);
-    this.cashbank.listAllAccounts(companyId).subscribe({
+    // The short list (no bank numbers) for a person who may pay but not look at the accounts.
+    const accounts: Observable<PayFromAccount[]> = this.session.hasPermission('CASH.VIEW')
+      ? this.cashbank.listAllAccounts(companyId)
+      : this.cashbank.listAccountOptions(companyId);
+    accounts.subscribe({
       next: (list) => {
         this.cashAccounts.set(list);
         // Start on the company default so the clerk sees which account that actually is.
@@ -251,7 +260,7 @@ export class RecordPaymentComponent {
   }
 
   /** "CRDB Main · 0150… (TZS)" — what is printed on the cheque book / statement. */
-  cashAccountLabel(a: CashBankAccountDto): string {
+  cashAccountLabel(a: PayFromAccount): string {
     const no = a.bankAccountNo ? ` · ${a.bankAccountNo}` : '';
     return `${a.name}${no} (${a.currency})${a.isDefault ? ' — default' : ''}`;
   }
