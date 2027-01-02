@@ -14,6 +14,7 @@ import {
 } from '../models/purchases.model';
 import { DocumentsService } from '../documents/documents.service';
 import { PurchasesService } from './purchases.service';
+import { SettleReceiptComponent } from './settle-receipt.component';
 import { AppDatePipe } from '../../../shared/app-date.pipe';
 
 import { EnumLabelPipe } from '../../../shared/enum-label.pipe';
@@ -28,7 +29,7 @@ type LoadState = 'loading' | 'idle' | 'error';
  */
 @Component({
   selector: 'app-goods-receipt-detail',
-  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe],
+  imports: [RequiredFieldsDirective, EnumLabelPipe, AppDatePipe, FormsModule, RouterLink, DecimalPipe, SettleReceiptComponent],
   templateUrl: './goods-receipt-detail.component.html',
   styleUrl: './goods-receipt-detail.component.scss',
 })

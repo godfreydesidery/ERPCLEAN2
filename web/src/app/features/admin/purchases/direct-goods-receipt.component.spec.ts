@@ -70,6 +70,11 @@ function makeBed(overrides: {
         useValue: {
           receiveDirect: receiveDirectSpy,
           directCostSuggestion: directCostSuggestionSpy,
+          lastDirectReceipt: vi.fn(() => of({
+            receiptNumber: 'GRN-0300', receivedAt: null, currency: 'TZS', leftOut: 1,
+            lines: [{ productUid: 'PRD-UID-1', productCode: 'P001', productName: 'Sugar 1kg',
+              unitUid: 'UOM-UID-1', unitName: 'Piece', qty: 12, unitCostAmount: 900 }],
+          })),
         },
       },
       { provide: OrganisationService, useValue: { current: vi.fn(() => of(STUB_ORG)) } },
@@ -150,6 +155,39 @@ describe('DirectGoodsReceiptComponent', () => {
     comp.newLineCost.set('12abc');
     comp.addLine();
     expect(comp.lineFormError()).toContain('for example 1800');
+  });
+
+  // ADR-0093
+  it('a scanned item is taken straight away with quantity 1', async () => {
+    makeBed();
+    const comp = TestBed.createComponent(DirectGoodsReceiptComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.onProductSearchChange('6001234');
+    comp.onProductEnter(new Event('keydown'));
+    expect(comp.selectedProduct()?.uid).toBe('PRD-UID-1');
+    expect(comp.newLineQty()).toBe('1');
+  });
+
+  it('copies the last delivery, and refuses a quantity that was cleared', async () => {
+    const { receiveDirectSpy } = makeBed();
+    const comp = TestBed.createComponent(DirectGoodsReceiptComponent).componentInstance;
+    await vi.runAllTimersAsync();
+    comp.selectSupplier(STUB_SUPPLIER as never);
+    comp.copyLastReceipt();
+    expect(comp.stagedLines()).toHaveLength(1);
+    expect(comp.copyMessage()).toContain('GRN-0300');
+    expect(comp.copyMessage()).toContain('1 no longer in use');
+
+    comp.editLine(0, 'qty', null);
+    comp.submit();
+    expect(receiveDirectSpy).not.toHaveBeenCalled();
+    expect(comp.formError()).toContain('Sugar 1kg');
+
+    comp.editLine(0, 'qty', 7);
+    comp.submit();
+    expect(receiveDirectSpy).toHaveBeenCalledWith(expect.objectContaining({
+      lines: [expect.objectContaining({ productUid: 'PRD-UID-1', receivedQty: '7', unitCostAmount: '900' })],
+    }));
   });
 
   it('submits the supplier, currency and lines the backend expects', async () => {

@@ -1103,7 +1103,7 @@ The report opens on the month so far. Pick a **From** and **To** date, a **Group
 - **Cashier** means the user who created the invoice (at a till, the cashier who rang the sale). **Day** uses the company's time zone.
 - Cost of sales is what the goods cost at the moment of sale. When an item was sold with no cost recorded, its group's cost and margin show a dash (unknown — not zero), the group is left out of the cost and margin totals, and a yellow banner says how many groups and items are affected. This happens when stock was sold before it was ever costed, and when **goods that are not kept in stock** are sold (unless they are made from a recipe).
 - A **service** has no cost, so a group of services only shows a margin of 100%.
-- The Sales Report and the Profitability Report still show goods that are not kept in stock at zero cost.
+- The Sales Report and the Profitability Report treat these goods the same way: a dash, and left out of the margin.
 - **Print / PDF**, **Export Excel** and **Export CSV** additionally require `REPORT.EXPORT`.
 
 ### 10.2 Payment Summary (daily cash-up)

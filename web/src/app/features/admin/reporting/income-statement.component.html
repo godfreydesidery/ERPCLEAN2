@@ -249,7 +249,14 @@
                 </tr>
                 <!-- Net profit -->
                 <tr class="grand-total-row fw-bold">
-                  <td colspan="2">Net Profit</td>
+                  <td colspan="2">
+                    Net Profit
+                    @if (noExpensesRecorded()) {
+                      <span class="d-block small fw-normal text-muted">
+                        No expenses were recorded in this period, so the profit looks higher than it is.
+                      </span>
+                    }
+                  </td>
                   <td class="num"
                       [class.text-danger]="+(s.netProfit.current ?? 0) < 0">
                     {{ fmtMoney(s.netProfit.current) }}

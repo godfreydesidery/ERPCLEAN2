@@ -76,6 +76,13 @@
                   <i class="bi bi-check-circle-fill text-success small" aria-hidden="true"></i>
                   <span class="small text-muted">{{ selectedSupplier()!.label }}</span>
                 </div>
+                <button type="button" class="btn btn-sm btn-outline-secondary mt-2"
+                        [disabled]="copying() || submitting()" (click)="copyLastReceipt()">
+                  <i class="bi bi-copy me-1" aria-hidden="true"></i>Copy their last delivery
+                </button>
+                @if (copyMessage(); as msg) {
+                  <p class="small text-muted mb-0 mt-1" role="status">{{ msg }}</p>
+                }
               }
               @if (supplierResults().length > 0) {
                 <ul class="list-group position-absolute shadow-sm mt-1 w-100"
@@ -133,7 +140,8 @@
                 </label>
                 <input id="drProductSearch" name="drProductSearch" type="search"
                        class="form-control"
-                       placeholder="Search by name or code…"
+                       placeholder="Scan, or search by name or code…"
+                       (keydown.enter)="onProductEnter($event)"
                        [ngModel]="productSearchQ()"
                        (ngModelChange)="onProductSearchChange($event)"
                        [disabled]="submitting()"
@@ -267,8 +275,16 @@
                 <tr>
                   <td>{{ l.productLabel }}</td>
                   <td>{{ l.unitLabel }}</td>
-                  <td class="num">{{ +l.qty | number:'1.0-3' }}</td>
-                  <td class="num">{{ +l.unitCost | number:'1.2-2' }}</td>
+                  <td class="num">
+                    <input type="number" min="0" step="any" class="form-control form-control-sm text-end" style="width:6rem"
+                           [attr.aria-label]="'Quantity of ' + l.productLabel" [disabled]="submitting()"
+                           [ngModel]="l.qty" (ngModelChange)="editLine($index, 'qty', $event)" />
+                  </td>
+                  <td class="num">
+                    <input type="number" min="0" step="any" class="form-control form-control-sm text-end" style="width:8rem"
+                           [attr.aria-label]="'Unit cost of ' + l.productLabel" [disabled]="submitting()"
+                           [ngModel]="l.unitCost" (ngModelChange)="editLine($index, 'unitCost', $event)" />
+                  </td>
                   <td class="num">{{ lineTotal(l) | number:'1.2-2' }}</td>
                   <td class="small text-muted">{{ l.note }}</td>
                   <td>

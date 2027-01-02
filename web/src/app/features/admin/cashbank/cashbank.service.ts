@@ -20,6 +20,8 @@ import {
   ChequeDto,
   CreateCashBankAccountRequest,
   CreatePettyCashFundRequest,
+  ExpenseDto,
+  ExpenseKindDto,
   MarkClearedRequest,
   OpenDepositSessionDto,
   OpenCashCountRequest,
@@ -29,6 +31,7 @@ import {
   RecordBankDepositRequest,
   RecordDenominationsRequest,
   RecordDirectEntryRequest,
+  RecordExpenseRequest,
   RecordPettyCashTransactionRequest,
   RecordTransferRequest,
   RegisterChequeRequest,
@@ -208,6 +211,21 @@ export class CashbankService {
   }
 
   // ── Direct Entries ────────────────────────────────────────────────────────
+
+  // ── Expenses in plain words (ADR-0093) ────────────────────────────────────
+
+  expenseKinds(): Observable<ExpenseKindDto[]> {
+    return this.http.get<ExpenseKindDto[]>(`${this.base}/expenses/kinds`);
+  }
+
+  recordExpense(request: RecordExpenseRequest): Observable<ExpenseDto> {
+    return this.http.post<ExpenseDto>(`${this.base}/expenses`, request);
+  }
+
+  /** The latest expenses, newest first (CASH.VIEW). */
+  recentExpenses(companyId: string): Observable<ExpenseDto[]> {
+    return this.http.get<ExpenseDto[]>(`${this.base}/expenses`, { params: { companyId } });
+  }
 
   recordEntry(request: RecordDirectEntryRequest): Observable<CashTransactionDto> {
     return this.http.post<CashTransactionDto>(`${this.base}/entries`, request);

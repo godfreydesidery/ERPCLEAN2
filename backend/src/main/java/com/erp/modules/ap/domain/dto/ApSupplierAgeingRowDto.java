@@ -1,6 +1,7 @@
 package com.erp.modules.ap.domain.dto;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 /**
  * One creditors-ageing row per supplier and currency (AP-11; mirror of AR's
@@ -18,5 +19,7 @@ public record ApSupplierAgeingRowDto(
         BigDecimal days61to90,
         BigDecimal days91Plus,
         BigDecimal total,
-        String currency
+        String currency,
+        /** Date of the oldest bill still open; null when only credits are left. */
+        LocalDate oldestBillDate
 ) {}

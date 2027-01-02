@@ -20,6 +20,16 @@ Closing ends the cashier's shift. A sale they try after this is refused until a 
 
 If you may reconcile, you can switch on **Reconcile now** to do both at once.
 
+## Record an expense
+
+Under **Operations**, for people who may record cash entries.
+
+1. Tap **Record expense** and choose what it was for: rent, wages, electricity, transport or other.
+2. Type how much was paid, then choose where it was **paid from** and the date.
+3. Tap **Record expense**.
+
+**Repeat** copies an earlier expense into the form. Money taken from a till during a shift is recorded on that till instead.
+
 ## Closed tills and reconciling
 
 **Closed tills** lists the shifts that have ended. Those marked **Waiting to be reconciled** still need a manager.

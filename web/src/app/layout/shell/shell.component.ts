@@ -439,6 +439,7 @@ export class ShellComponent {
         { label: 'AR Reconciliation', route: '/admin/ar/reconciliation', icon: 'bi-bank', available: true, permission: 'AR.VIEW', keywords: ['ar control', 'debtors control', 'receivables reconciliation', 'sub-ledger', 'subledger', 'tie-out', '1200'] },
         { label: 'AR Opening Balance', route: '/admin/ar/opening-balance', icon: 'bi-pencil-square', available: true, permission: 'AR.OPENING.SET' },
         { label: 'Payables', route: '/admin/ap/supplier-bills', icon: 'bi-receipt-cutoff', available: true, permission: 'AP.VIEW' },
+        { label: 'Who Do We Owe', route: '/admin/ap/owed', icon: 'bi-people', available: true, permission: 'AP.VIEW', keywords: ['owe', 'debts', 'unpaid bills', 'supplier balances', 'madeni', 'deni', 'wadai'] },
         { label: 'Enter Bill', route: '/admin/ap/supplier-bills/enter', icon: 'bi-file-earmark-plus', available: true, permission: 'AP.BILL.ENTER' },
         { label: 'Record Payment', route: '/admin/ap/payments/record', icon: 'bi-cash-stack', available: true, permission: 'AP.PAYMENT.RUN' },
         { label: 'Payments', route: '/admin/ap/payments', icon: 'bi-cash-stack', available: true, permission: 'AP.VIEW' },
@@ -449,6 +450,7 @@ export class ShellComponent {
         { label: 'Cash & Bank Accounts', route: '/admin/cash/accounts', icon: 'bi-wallet2', available: true, permission: 'CASH.VIEW' },
         { label: 'Cash Transfer', route: '/admin/cash/transfers/record', icon: 'bi-arrow-left-right', available: true, permission: 'CASH.TRANSFER' },
         { label: 'Transfers', route: '/admin/cash/transfers', icon: 'bi-arrow-left-right', available: true, permission: 'CASH.VIEW' },
+        { label: 'Record Expense', route: '/admin/cash/expenses/record', icon: 'bi-wallet', available: true, permission: 'CASH.ENTRY.RECORD', keywords: ['expense', 'expenses', 'pay expense', 'matumizi', 'gharama', 'rent', 'kodi', 'wages', 'mshahara', 'electricity', 'umeme', 'water', 'maji', 'transport', 'usafiri', 'fuel', 'mafuta'] },
         // ARC-12 / LBO-17: this is where a day-to-day expense is paid out of cash, so the palette
         // must find it by what the owner calls it.
         { label: 'Cash / Bank Entry', route: '/admin/cash/entries/record', icon: 'bi-cash', available: true, permission: 'CASH.ENTRY.RECORD', keywords: ['expense', 'expenses', 'record expense', 'pay expense', 'matumizi', 'gharama', 'rent', 'kodi', 'electricity', 'umeme', 'water', 'maji', 'transport', 'usafiri', 'fuel', 'mafuta', 'cash out', 'money paid', 'money received'] },

@@ -14,6 +14,7 @@ import {
   ApSupplierAgeingRowDto,
   ApReconciliationDto,
   BillMatchResultDto,
+  BillReceiptRequest,
   EnterBillRequest,
   PaymentRunRequest,
   PaySingleBillRequest,
@@ -88,6 +89,18 @@ export class ApService {
 
   getBill(uid: string): Observable<SupplierBillDto> {
     return this.http.get<SupplierBillDto>(`${this.base}/supplier-bills/uid/${uid}`);
+  }
+
+  /** ADR-0093: the bill for everything on a goods receipt, entered and matched in one step. */
+  billReceipt(request: BillReceiptRequest): Observable<SupplierBillDto> {
+    return this.http.post<SupplierBillDto>(`${this.base}/supplier-bills/from-receipt`, request);
+  }
+
+  /** Invoice numbers of the bills already entered for a goods receipt. */
+  billsForReceipt(goodsReceiptUid: string): Observable<string[]> {
+    return this.http.get<string[]>(`${this.base}/supplier-bills/for-receipt`, {
+      params: { goodsReceiptUid },
+    });
   }
 
   enterBill(request: EnterBillRequest): Observable<SupplierBillDto> {

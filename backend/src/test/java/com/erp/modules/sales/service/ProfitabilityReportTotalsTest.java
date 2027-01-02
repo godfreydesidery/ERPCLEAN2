@@ -87,6 +87,17 @@ class ProfitabilityReportTotalsTest {
     }
 
     @Test
+    void whenNoCostIsKnown_theTotalsAreUnknown_notZero() {
+        ProfitabilityTotalsDto t = ProfitabilityReportQuery.totalsOf(List.of(
+                row("A", "100", "0", "100", null, null), row("B", "50", "0", "50", null, null)));
+
+        assertThat(t.netAmount()).isEqualByComparingTo("150");
+        assertThat(t.costOfSales()).isNull();
+        assertThat(t.profit()).isNull();
+        assertThat(t.rowsWithUnknownCost()).isEqualTo(2);
+    }
+
+    @Test
     void anEmptyPeriodIsZeros_notNulls() {
         ProfitabilityTotalsDto t = ProfitabilityReportQuery.totalsOf(List.of());
 

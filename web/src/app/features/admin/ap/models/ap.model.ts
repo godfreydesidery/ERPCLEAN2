@@ -364,6 +364,14 @@ export interface ApAgeingRowDto {
  * One creditors-ageing row per supplier and currency (AP-11), net of unapplied debit notes.
  * Backed by GET /api/v1/ap/statement/ageing/by-supplier. Amounts are wire numbers.
  */
+/** ADR-0093: bill everything on one goods receipt. A blank invoice number uses the receipt's own. */
+export interface BillReceiptRequest {
+  goodsReceiptUid: string;
+  supplierInvoiceNo?: string;
+  billDate: string;
+  vatAmount?: string;
+}
+
 export interface ApSupplierAgeingRowDto {
   supplierId: string;
   supplierUid: string | null;
@@ -376,6 +384,8 @@ export interface ApSupplierAgeingRowDto {
   days91Plus: number | string;
   total: number | string;
   currency: string;
+  /** Date of the oldest bill still open; null when only credits are left. */
+  oldestBillDate?: string | null;
 }
 
 /**

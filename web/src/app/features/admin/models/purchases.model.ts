@@ -151,6 +151,24 @@ export interface GoodsReceiptDto {
   lines: GoodsReceiptLineDto[] | null;
 }
 
+/** What a supplier delivered last time, to start the next receipt from (ADR-0093). */
+export interface LastReceiptDto {
+  receiptNumber: string;
+  receivedAt: string | null;
+  currency: string | null;
+  /** Items on it that have since been switched off. */
+  leftOut: number;
+  lines: {
+    productUid: string;
+    productCode: string;
+    productName: string;
+    unitUid: string;
+    unitName: string;
+    qty: number | string;
+    unitCostAmount: number | string;
+  }[];
+}
+
 // ── Request types ───────────────────────────────────────────────────────────────
 
 export interface AddPurchaseOrderLineRequest {

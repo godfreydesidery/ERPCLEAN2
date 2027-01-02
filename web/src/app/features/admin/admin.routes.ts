@@ -708,6 +708,12 @@ export const ADMIN_ROUTES: Routes = [
       import('./cashbank/record-transfer.component').then((m) => m.RecordTransferComponent),
   },
   {
+    path: 'cash/expenses/record',
+    canActivate: [requirePermission('CASH.ENTRY.RECORD')],
+    loadComponent: () =>
+      import('./cashbank/record-expense.component').then((m) => m.RecordExpenseComponent),
+  },
+  {
     path: 'cash/entries/record',
     canActivate: [requirePermission('CASH.ENTRY.RECORD')],
     loadComponent: () =>
@@ -1962,6 +1968,12 @@ export const ADMIN_ROUTES: Routes = [
     canActivate: [requirePermission('AR.STATEMENT.VIEW')],
     loadComponent: () =>
       import('./ar/ar-ageing.component').then((m) => m.ArAgeingComponent),
+  },
+  {
+    path: 'ap/owed',
+    canActivate: [requirePermission('AP.VIEW')],
+    loadComponent: () =>
+      import('./ap/who-we-owe.component').then((m) => m.WhoWeOweComponent),
   },
   {
     path: 'ap/ageing',

@@ -32,5 +32,5 @@ of materials, and for which the sale moved no stock. Services have no cost by na
 - Margins in past periods of the Sales Summary change from 100% to a dash where such goods were sold. Sales figures do not change. One such
   item is enough to make its group's margin unknown, as was already so for stock that was never costed.
 - The product's present settings decide, as no sale records whether the product was kept in stock at the time.
-- The Sales Report and the Profitability Report still show these goods at zero cost. Changing them was not part of this decision.
+- The Sales Report and the Profitability Report still showed these goods at zero cost. ADR-0093 changed them to the same rule.
 - The dashboard figure is worked out on the screen from the three figures the server already sends; the API is unchanged.
