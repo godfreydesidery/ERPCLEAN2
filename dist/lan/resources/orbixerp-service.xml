@@ -1,0 +1,50 @@
+<!--
+  WinSW service definition for OrbixERP.
+
+  NAMING RULE: this file must always share its base name with the wrapper executable
+  beside it (orbixerp-service.exe <-> orbixerp-service.xml). WinSW finds its config by
+  that name. Rename one and you must rename the other, or the service will not install.
+
+  The pieces that matter:
+    workingdirectory  makes the process start in this folder, which is the ONLY reason
+                      the .env beside the jar is found — the jar looks for ".\.env".
+                      Remove it and the service starts on the default profile against
+                      the default database, with no warning.
+    %BASE%            WinSW's own variable for the folder holding this file.
+    %JAVA_HOME%       must be set MACHINE-wide, not just for your user account. The
+                      service runs as LocalSystem and never sees a user-scoped variable.
+                      run\install.cmd checks this before it installs anything.
+-->
+<service>
+  <id>orbixerp</id>
+  <name>OrbixERP</name>
+  <description>OrbixERP - web interface and API in one Java service. Staff reach it on the LAN at http://(this-server):8081/</description>
+
+  <executable>%JAVA_HOME%\bin\java.exe</executable>
+  <!-- Heap is left to the JVM default (a quarter of the machine's RAM). To pin it, put
+       -Xms1g -Xmx2g before -jar. -->
+  <arguments>-jar "%BASE%\orbixerp.jar"</arguments>
+
+  <workingdirectory>%BASE%</workingdirectory>
+
+  <startmode>Automatic</startmode>
+  <!-- Start after Windows settles. On a box that also runs PostgreSQL this gives the
+       database time to accept connections first; the app exits if it cannot reach it. -->
+  <delayedAutoStart>true</delayedAutoStart>
+
+  <!-- Restart on a crash: quickly the first time, then back off. -->
+  <onfailure action="restart" delay="15 sec"/>
+  <onfailure action="restart" delay="60 sec"/>
+  <onfailure action="restart" delay="5 min"/>
+  <resetfailure>1 hour</resetfailure>
+
+  <!-- Spring needs a moment to close the connection pool cleanly. Below this, Windows
+       kills the JVM mid-shutdown. -->
+  <stoptimeout>45 sec</stoptimeout>
+
+  <logpath>%BASE%\..\logs</logpath>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>10</keepFiles>
+  </log>
+</service>
